@@ -25,6 +25,7 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIn(paid_model, by_id)
         self.assertFalse(by_id[paid_model]["free"])
         self.assertFalse(by_id[paid_model]["auto_free"])
+        self.assertIn("berbayar", by_id[paid_model]["billing_note"].lower())
         self.assertIsNotNone(pc.get_model("gemini", paid_model, cfg))
 
     def test_openrouter_paid_models_are_visible_but_not_auto_free(self):
@@ -70,6 +71,7 @@ class ProviderTierTests(unittest.TestCase):
         self.assertTrue(by_id["provider/free-model:free"]["auto_free"])
         self.assertFalse(by_id["provider/paid-model"]["free"])
         self.assertFalse(by_id["provider/paid-model"]["auto_free"])
+        self.assertIn("USD/token", by_id["provider/paid-model"]["billing_note"])
         self.assertIsNotNone(paid_selection)
 
     def test_auto_router_never_selects_paid_model_by_default(self):
@@ -114,6 +116,31 @@ class ProviderTierTests(unittest.TestCase):
         })
         self.assertIsNotNone(route)
         self.assertEqual(route["model"], "provider/free-model:free")
+
+    def test_optional_local_endpoint_is_manual_only(self):
+        cfg = pc.default_config()
+        cfg["local"]["ollama"] = {
+            "base_url": "http://127.0.0.1:11434",
+            "model_id": "llama3",
+        }
+        with patch.object(pc, "resolve_base_url", return_value="http://127.0.0.1:11434"):
+            models = pc.provider_models("ollama", cfg)
+        self.assertEqual(len(models), 1)
+        self.assertFalse(models[0]["auto_free"])
+        self.assertEqual(models[0]["billing_tier_status"], "unknown")
+
+    def test_custom_endpoint_billing_is_not_assumed_free(self):
+        cfg = pc.default_config()
+        cfg["custom"] = {
+            "base_url": "https://example.invalid/v1",
+            "model_id": "custom-model",
+        }
+        with patch.object(pc, "resolve_base_url", return_value="https://example.invalid/v1"):
+            models = pc.provider_models("custom", cfg)
+        self.assertEqual(len(models), 1)
+        self.assertFalse(models[0]["free"])
+        self.assertFalse(models[0]["auto_free"])
+        self.assertEqual(models[0]["billing_tier_status"], "unknown")
 
 
 if __name__ == "__main__":
