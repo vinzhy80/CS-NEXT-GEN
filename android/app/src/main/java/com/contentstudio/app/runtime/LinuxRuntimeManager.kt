@@ -869,77 +869,13 @@ object LinuxRuntimeManager {
                     appendLog("[2/4] edge-tts belum tersedia: ${e.message}")
                 }
 
-                // TAHAP 3: Antigravity is optional; API-based Chat/runtime must not depend on it.
-                // SUPPORTED_ABIS is preference-ordered. A secondary ARM64 translation ABI
-                // must not cause an x86_64 process to execute an ARM64 helper.
+                // TAHAP 3: CLI/OAuth adapters are opt-in. Never download a third-party
+                // agent CLI during first-run setup; API/no-auth providers are the default
+                // path and remain usable without this optional binary.
                 _setupStage.value = 3
-                val supportedAbis = Build.SUPPORTED_ABIS
-                if (isNativeArm64Runtime(supportedAbis)) {
-                    val agyBin = File(prefix, "bin/antigravity")
-                    val installDir = File(prefix, "tmp/agy_install")
-                    val archive = File(installDir, "cli_android_arm64.tar.gz")
-                    try {
-                        var agyOk = false
-                        if (agyBin.isFile) {
-                            agyOk = runBinary(context, agyBin.absolutePath, listOf("--help")) == 0
-                            if (!agyOk) agyBin.delete()
-                        }
-                        if (!agyOk) {
-                            _setupMessage.value = "Memeriksa Antigravity CLI opsional..."
-                            appendLog("[3/4] Memeriksa Antigravity CLI opsional (ARM64)...")
-                            val manifestUrl = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/android_arm64.json"
-                            val fallbackUrl = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.17-4823843970351104/android-arm/cli_android_arm64.tar.gz"
-                            var downloadUrl = fallbackUrl
-                            try {
-                                val conn = URL(manifestUrl).openConnection() as HttpURLConnection
-                                conn.connectTimeout = 8000
-                                conn.readTimeout = 8000
-                                try {
-                                    if (conn.responseCode == 200) {
-                                        val jsonText = conn.inputStream.bufferedReader().use { it.readText() }
-                                        val manifest = JSONObject(jsonText)
-                                        val parsedUrl = manifest.optString("url", "")
-                                        if (parsedUrl.isNotBlank()) downloadUrl = parsedUrl
-                                    }
-                                } finally {
-                                    conn.disconnect()
-                                }
-                            } catch (e: Exception) {
-                                appendLog("[3/4] Manifest Antigravity tidak tersedia: ${e.message}; mencoba paket cadangan.")
-                            }
-                            val binDir = File(prefix, "bin")
-                            val dlScript = listOf(
-                                "mkdir -p ${shellQuotePosixArgument(installDir.absolutePath)}",
-                                "rm -f ${shellQuotePosixArgument(archive.absolutePath)}",
-                                "curl -fsSL --retry 3 ${shellQuotePosixArgument(downloadUrl)} -o ${shellQuotePosixArgument(archive.absolutePath)}",
-                                "tar -xzf ${shellQuotePosixArgument(archive.absolutePath)} -C ${shellQuotePosixArgument(binDir.absolutePath)}",
-                                "chmod 755 ${shellQuotePosixArgument(agyBin.absolutePath)}",
-                                "rm -rf ${shellQuotePosixArgument(installDir.absolutePath)}",
-                            ).joinToString(" && ")
-                            appendLog("[3/4] Memasang helper Antigravity opsional...")
-                            val dlCode = runInPrefix(context, dlScript)
-                            if (dlCode != 0 || !agyBin.isFile) {
-                                throw RuntimeException("Unduh/ekstrak helper Antigravity gagal (exit=$dlCode)")
-                            }
-                            val verifyCode = runBinary(context, agyBin.absolutePath, listOf("--help"))
-                            if (verifyCode != 0) {
-                                throw RuntimeException("Verifikasi helper Antigravity gagal (exit=$verifyCode)")
-                            }
-                            appendLog("[3/4] Helper Antigravity opsional berhasil diverifikasi.")
-                        } else {
-                            appendLog("[3/4] Helper Antigravity ARM64 sudah siap.")
-                        }
-                    } catch (e: Exception) {
-                        // Local Bridge fallbacks keep channel extraction/publish metadata usable.
-                        agyBin.delete()
-                        installDir.deleteRecursively()
-                        appendLog("[3/4] Helper Antigravity opsional tidak tersedia: ${e.message}. Melanjutkan dengan Bridge/provider API.")
-                    }
-                } else {
-                    val abi = supportedAbis.joinToString()
-                    appendLog("[3/4] Helper Antigravity ARM64 dilewati pada ABI utama ${supportedAbis.firstOrNull() ?: "unknown"} (didukung: $abi). Bridge/provider API tetap aktif.")
-                }
-                patchShebangs(File(prefix, "bin"), prefix)
+                appendLog("[3/4] Instalasi CLI/OAuth dilewati. Provider API/no-auth siap dikonfigurasi setelah aplikasi terbuka.")
+
+                                patchShebangs(File(prefix, "bin"), prefix)
 
                 // TAHAP 4: Jalankan studio-bridge.js pada loopback lokal.
                 _setupStage.value = 4
