@@ -1000,6 +1000,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Tool ini lokal dan allowlisted; bukan shell dan tidak mempublikasikan ke platform. "
             "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
             "Project-specific operation memerlukan project_id; gunakan list_projects untuk ID. "
+            "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
+            "agar DNA Workspace, brief Project, referensi, riset, knowledge dan aset menjadi konteks kerja. "
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
             "Status content=approved hanya boleh diubah setelah persetujuan eksplisit pengguna."
         ),
@@ -1009,7 +1011,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "update_workspace_dna", "patch_workspace_dna",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
-                "list_projects", "create_project", "get_project", "update_project",
+                "list_projects", "create_project", "get_project", "get_agent_context", "update_project",
                 "list_references", "create_reference",
                 "list_research", "create_research", "update_research",
                 "create_plan", "save_plan", "get_plan", "validate_plan",
@@ -1025,6 +1027,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "patch": {"type": "object"},
             "project_id": {"type": "string"},
             "project_title": {"type": "string"},
+            "current_instruction": {"type": "string"},
             "title": {"type": "string"},
             "brief": {"type": "string"},
             "creative_overrides": {"type": "object"},
