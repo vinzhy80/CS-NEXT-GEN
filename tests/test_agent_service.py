@@ -1,0 +1,177 @@
+"""Tests for durable agent runs wired through the CS-owned orchestrator."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from engine import agent_service
+from engine.agent_orchestrator import AgentError
+from engine.bridge import CAPABILITIES, dispatch
+from engine.conversations import ensure_default_conversation, list_conversations
+from engine.workspaces import WorkspaceError, create_workspace
+
+
+class _FakeHeaders(dict):
+    def get(self, key, default=None):
+        return dict.get(self, str(key).lower(), default)
+
+
+class _FakeResponse:
+    def __init__(self, payload: dict):
+        self._raw = json.dumps(payload).encode("utf-8")
+        self.status = 200
+        self.headers = _FakeHeaders()
+
+    def read(self, limit: int = -1) -> bytes:
+        return self._raw if limit < 0 else self._raw[:limit]
+
+    def close(self):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _openai_reply(content: str = "", tool_name: str = "", arguments: dict | None = None) -> _FakeResponse:
+    message: dict = {"role": "assistant", "content": content}
+    if tool_name:
+        message["tool_calls"] = [{
+            "id": "call_1",
+            "type": "function",
+            "function": {"name": tool_name, "arguments": json.dumps(arguments or {})},
+        }]
+    return _FakeResponse({"choices": [{"message": message}], "usage": {"total_tokens": 10}})
+
+
+class AgentServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.env = patch.dict(os.environ, {
+            "CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces"),
+            "CSNEXT_DATA_DIR": str(self.base / "data"),
+            "CSNEXT_STUDIO_DIR": str(self.base / "studio"),
+        })
+        self.env.start()
+        self.workspace = create_workspace("Agent Lab")
+        self.patches = [
+            patch("engine.provider_config.load_config", return_value={}),
+            patch("engine.provider_config.is_configured", return_value=True),
+            patch("engine.provider_config.resolve_key", return_value="test-key"),
+            patch("engine.provider_config.provider_models", return_value=[{"id": "free-model"}]),
+            patch("engine.llm_hub._endpoint", return_value=(
+                "https://provider.test/v1/chat/completions",
+                {"Authorization": "Bearer test-key", "Content-Type": "application/json"},
+            )),
+        ]
+        for item in self.patches:
+            item.start()
+        self.requests = []
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.env.stop()
+        self.temp.cleanup()
+
+    def _opener(self, responses):
+        queue = list(responses)
+
+        def open_request(request, timeout=0):
+            self.requests.append(json.loads(request.data.decode("utf-8")))
+            if not queue:
+                raise AssertionError("unexpected model request")
+            return queue.pop(0)
+
+        return open_request
+
+    def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
+        opener = self._opener([
+            _openai_reply(tool_name="csnext_workspace", arguments={
+                "operation": "create_conversation", "title": "Agent Conversation", "brief": "Dibuat agen",
+            }),
+            _openai_reply(content="Konsep selesai dibuat."),
+        ])
+        run = agent_service.start_agent_run(
+            self.workspace["id"], "Buat conversation baru", provider="openrouter",
+            model="free-model", opener=opener,
+        )
+        self.assertEqual(run["status"], "completed", run)
+        self.assertEqual(run["result"]["content"], "Konsep selesai dibuat.")
+        self.assertEqual(run["provider"], "openrouter")
+        self.assertEqual(run["model"], "free-model")
+        roles = [item["role"] for item in run["messages"]]
+        self.assertEqual(roles, ["user", "tool"])
+        self.assertEqual(run["messages"][1]["name"], "csnext_workspace")
+        conversations = list_conversations(self.workspace["id"])
+        self.assertIn("Agent Conversation", [item["title"] for item in conversations])
+        # The run defaulted to the Workspace's dedicated Conversation scope.
+        created = next(item for item in conversations if item["title"] == "Agent Conversation")
+        self.assertNotEqual(created["id"], run["project_id"])
+        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(self.requests[0]["model"], "free-model")
+        self.assertTrue(self.requests[0]["tools"][0]["function"]["name"] == "csnext_workspace")
+        # Credentials never appear in persisted run records.
+        stored = json.dumps(agent_service.get_agent_run(run["run_id"]))
+        self.assertNotIn("test-key", stored)
+
+    def test_agent_tool_rejects_cross_workspace_scope(self):
+        other = create_workspace("Other WS")
+        opener = self._opener([
+            _openai_reply(tool_name="csnext_workspace", arguments={
+                "operation": "create_conversation",
+                "workspace_id": other["id"], "title": "Cross Scope",
+            }),
+        ])
+        run = agent_service.start_agent_run(
+            self.workspace["id"], "Coba lintas workspace", provider="openrouter",
+            model="free-model", opener=opener,
+        )
+        self.assertEqual(run["status"], "failed")
+        self.assertIn("scope agent run", run["error"])
+        self.assertEqual(list_conversations(other["id"])[0]["title"], "Percakapan Utama")
+
+    def test_agent_run_cancel_get_list_and_errors(self):
+        opener = self._opener([
+            _openai_reply(tool_name="csnext_workspace", arguments={
+                "operation": "list_conversations",
+            }),
+            _openai_reply(content="selesai"),
+        ])
+        run = agent_service.start_agent_run(
+            self.workspace["id"], "Daftar conversation", provider="openrouter",
+            model="free-model", opener=opener,
+        )
+        self.assertEqual(run["status"], "completed")
+        listed = agent_service.list_agent_runs(self.workspace["id"])
+        self.assertEqual([item["run_id"] for item in listed], [run["run_id"]])
+        fetched = agent_service.get_agent_run(run["run_id"])
+        self.assertEqual(fetched["status"], "completed")
+        cancelled = agent_service.cancel_agent_run(run["run_id"])
+        # Completed runs are terminal and stay completed.
+        self.assertEqual(cancelled["status"], "completed")
+        with self.assertRaises(AgentError):
+            agent_service.get_agent_run("../escape")
+        with self.assertRaises(WorkspaceError):
+            agent_service.start_agent_run("00000000-0000-4000-8000-000000000000", "x", provider="openrouter", model="free-model")
+        with self.assertRaises(AgentError):
+            agent_service.approve_agent_run(run["run_id"], "yes")
+
+    def test_bridge_exposes_durable_agent_run_actions(self):
+        self.assertIn("agent.run.start", CAPABILITIES["domain_operations"])
+        self.assertIn("agent.run.list", CAPABILITIES["domain_operations"])
+        self.assertTrue(CAPABILITIES["implemented"]["durable_agent_runs_via_orchestrator"])
+        self.assertTrue(CAPABILITIES["implemented"]["agent_run_scope_enforcement"])
+        listed = dispatch("agent.run.list", {"workspace_id": self.workspace["id"]})
+        self.assertEqual(listed["runs"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

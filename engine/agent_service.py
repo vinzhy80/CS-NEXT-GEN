@@ -1,0 +1,267 @@
+"""Durable CS-NEXT-GEN agent runs through the CS-owned orchestrator.
+
+The orchestrator owns run state, allowlisted tool execution, approval gates
+and cancellation. This module wires it to the existing provider hub for a
+single bounded non-streaming model turn and to the Conversation-aware
+csnext_workspace domain tool. Credentials come from the existing app-private
+provider config and are never stored in run records.
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from engine.agent_orchestrator import AgentError, AgentOrchestrator, JsonRunStore, ToolSpec
+from engine.workspaces import WorkspaceError
+
+
+def _agent_root() -> Path:
+    configured = os.environ.get("CSNEXT_DATA_DIR", "").strip()
+    root = Path(configured).expanduser() / "agent-runs" if configured else Path.home() / ".cs-next" / "agent-runs"
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return root
+
+
+def _tool_schema() -> dict[str, Any]:
+    from engine.llm_hub import TOOL_SCHEMAS
+
+    for item in TOOL_SCHEMAS:
+        function = item.get("function") if isinstance(item, dict) else None
+        if isinstance(function, dict) and function.get("name") == "csnext_workspace":
+            return function
+    raise AgentError("csnext_workspace tool schema is missing")
+
+
+class HubModelAdapter:
+    """One-call model adapter backed by the existing configured provider hub."""
+
+    def __init__(
+        self, provider: str = "", model: str = "",
+        opener: Callable[..., Any] | None = None,
+    ) -> None:
+        from engine import provider_config as pc
+
+        self.pc = pc
+        self.cfg = pc.load_config()
+        self.opener = opener
+        selected_provider = (provider or "").strip().lower()
+        selected_model = (model or "").strip()
+        if not selected_provider or selected_provider == "auto":
+            from engine import task_router as tr
+
+            profile = tr.classify_task("content production with tools", requires_tools=True)
+            profile["requires_tools"] = True
+            route = tr.select_best_route(profile, pc.catalog(self.cfg))
+            if not route.get("provider"):
+                raise ValueError(route.get("no_provider_reason") or "Tidak ada route AI gratis yang terverifikasi")
+            selected_provider = str(route["provider"]).lower()
+            selected_model = str(route.get("model") or "")
+        if selected_provider in pc.CLI_PROVIDERS:
+            raise ValueError(
+                "Provider CLI tidak didukung untuk agent run non-streaming; pilih provider API."
+            )
+        if selected_provider not in pc.PROVIDER_IDS:
+            raise ValueError("Provider AI tidak dikenal")
+        if not selected_model or selected_model == "smart-auto":
+            models = pc.provider_models(selected_provider, self.cfg)
+            if not models:
+                raise ValueError("Model provider tidak tersedia dalam katalog")
+            selected_model = str(models[0].get("id") or "")
+        self.provider = selected_provider
+        self.model = selected_model
+        if not pc.is_configured(selected_provider, self.cfg):
+            raise ValueError(f"Provider {selected_provider} belum dikonfigurasi atau belum terverifikasi")
+        key = pc.resolve_key(selected_provider, self.cfg)
+        if not key and selected_provider not in pc.NO_AUTH_PROVIDERS and selected_provider not in pc.LOCAL_PROVIDERS:
+            raise ValueError(f"Kredensial provider {selected_provider} belum tersedia")
+        self.key = key
+
+    def __call__(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, str]],
+    ) -> Mapping[str, Any]:
+        from engine import llm_hub as hub
+
+        schema = _tool_schema()
+        system_parts = [str(item.get("content") or "") for item in messages if item.get("role") == "system"]
+        system = "\n\n".join(part for part in system_parts if part.strip())
+        if not system:
+            system = hub._base_system_prompt("director")
+        conversation = []
+        for item in messages:
+            role = item.get("role")
+            content = str(item.get("content") or "")
+            if role == "user":
+                conversation.append({"role": "user", "content": content})
+            elif role == "assistant":
+                conversation.append({"role": "assistant", "content": content})
+            elif role == "tool":
+                conversation.append({
+                    "role": "user",
+                    "content": f"[HASIL TOOL {item.get('name', 'tool')}]\n{content}",
+                })
+        if self.provider == "gemini":
+            payload: dict[str, Any] = {
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [
+                    {
+                        "role": "model" if item["role"] == "assistant" else "user",
+                        "parts": [{"text": item["content"]}],
+                    }
+                    for item in conversation
+                ],
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
+                "tools": [{
+                    "functionDeclarations": [{
+                        "name": schema["name"],
+                        "description": schema.get("description", ""),
+                        "parameters": hub._gemini_schema_compat(schema.get("parameters", {})),
+                    }],
+                }],
+            }
+        else:
+            payload = {
+                "model": self.model,
+                "messages": ([{"role": "system", "content": system}] if system else []) + conversation,
+                "temperature": 0.4,
+                "max_tokens": 2048,
+            }
+            if self.provider not in self.pc.NO_AUTH_PROVIDERS and self.provider not in self.pc.LOCAL_PROVIDERS:
+                payload["tools"] = [{"type": "function", "function": schema}]
+                payload["tool_choice"] = "auto"
+        url, headers = hub._endpoint(self.provider, self.model, self.cfg, stream=False)
+        if self.opener is not None:
+            original = hub.urllib.request.urlopen
+            hub.urllib.request.urlopen = self.opener
+            try:
+                data = hub._post_json(self.provider, url, headers, payload, timeout=60.0)
+            finally:
+                hub.urllib.request.urlopen = original
+        else:
+            data = hub._post_json(self.provider, url, headers, payload, timeout=60.0)
+        parsed = hub._parse_gemini_response(data) if self.provider == "gemini" else hub._parse_openai_response(data)
+        calls = parsed.get("tool_calls") or []
+        if calls:
+            call = calls[0]
+            if call.get("validation_error"):
+                raise ValueError(str(call["validation_error"]))
+            return {
+                "type": "tool_call",
+                "name": call.get("name"),
+                "arguments": call.get("arguments") or {},
+            }
+        content = str(parsed.get("content") or "").strip()
+        if not content:
+            raise ValueError("Provider mengembalikan respons kosong tanpa tool call")
+        return {"type": "final", "content": content}
+
+
+def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
+    schema = _tool_schema()
+
+    def handler(args: dict[str, Any]) -> Any:
+        if not isinstance(args, dict):
+            raise ValueError("Argumen tool harus berupa objek JSON")
+        from engine.csnext_tools import execute_csnext_tool
+
+        payload = dict(args)
+        requested_ws = str(payload.get("workspace_id") or "").strip()
+        if requested_ws and requested_ws != workspace_id:
+            raise PermissionError("Tool ditolak: Workspace berbeda dari scope agent run")
+        payload["workspace_id"] = workspace_id
+        requested_conv = str(payload.get("conversation_id") or payload.get("project_id") or "").strip()
+        if project_id:
+            if requested_conv and requested_conv != project_id:
+                raise PermissionError("Tool ditolak: Conversation berbeda dari scope agent run")
+            payload.setdefault("conversation_id", project_id)
+        if payload.get("operation") in {"update_workspace_dna", "patch_workspace_dna"}:
+            raise PermissionError("Agent tidak boleh mengubah DNA Workspace secara langsung")
+        return json.loads(execute_csnext_tool(payload, workspace_id))
+
+    return [ToolSpec(
+        name=schema["name"],
+        handler=handler,
+        description=str(schema.get("description") or "CS-NEXT-GEN allowlisted domain operations"),
+    )]
+
+
+def _validate_scope(workspace_id: Any, project_id: Any) -> tuple[str, str]:
+    from engine.conversations import ensure_default_conversation
+    from engine.workspaces import get_workspace
+
+    if not isinstance(workspace_id, str) or not workspace_id.strip():
+        raise WorkspaceError("workspace_id wajib diisi")
+    workspace = get_workspace(workspace_id.strip())
+    if project_id is None or str(project_id).strip() == "":
+        conversation = ensure_default_conversation(workspace["id"])
+        return workspace["id"], conversation["id"]
+    from engine.projects import get_project
+    conversation_id = str(project_id).strip()
+    get_project(workspace["id"], conversation_id)
+    return workspace["id"], conversation_id
+
+
+def _orchestrator(
+    store: JsonRunStore, workspace_id: str, project_id: str | None,
+    model: Callable[..., Mapping[str, Any]],
+) -> AgentOrchestrator:
+    tools = _build_tools(workspace_id, project_id) if workspace_id else []
+    return AgentOrchestrator(store=store, model=model, tools=tools)
+
+
+def start_agent_run(
+    workspace_id: Any, prompt: str, conversation_id: Any = None,
+    *, provider: str = "", model: str = "",
+    opener: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    ws_id, conversation = _validate_scope(workspace_id, conversation_id)
+    adapter = HubModelAdapter(provider=provider, model=model, opener=opener)
+    store = JsonRunStore(_agent_root())
+    orchestrator = _orchestrator(store, ws_id, conversation, adapter)
+    run = orchestrator.start(ws_id, prompt, conversation)
+    run = store.get(run.run_id)
+    run.provider = adapter.provider
+    run.model = adapter.model
+    store.save(run)
+    return asdict(run)
+
+
+def _resume_orchestrator(run_id: str, opener: Callable[..., Any] | None) -> tuple[AgentOrchestrator, Any]:
+    store = JsonRunStore(_agent_root())
+    run = store.get(run_id)
+    adapter = HubModelAdapter(provider=run.provider, model=run.model, opener=opener)
+    return _orchestrator(store, run.workspace_id, run.project_id, adapter), store
+
+
+def resume_agent_run(run_id: str, *, opener: Callable[..., Any] | None = None) -> dict[str, Any]:
+    orchestrator, store = _resume_orchestrator(run_id, opener)
+    run = orchestrator.resume(run_id)
+    return asdict(store.get(run.run_id))
+
+
+def approve_agent_run(
+    run_id: str, approved: bool, *, opener: Callable[..., Any] | None = None,
+) -> dict[str, Any]:
+    if not isinstance(approved, bool):
+        raise WorkspaceError("approved harus berupa boolean")
+    orchestrator, store = _resume_orchestrator(run_id, opener)
+    run = orchestrator.approve(run_id, approved)
+    return asdict(store.get(run.run_id))
+
+
+def cancel_agent_run(run_id: str) -> dict[str, Any]:
+    store = JsonRunStore(_agent_root())
+    orchestrator = _orchestrator(store, "", None, lambda messages, tools: {"type": "final", "content": ""})
+    run = orchestrator.cancel(run_id)
+    return asdict(store.get(run.run_id))
+
+
+def get_agent_run(run_id: str) -> dict[str, Any]:
+    return asdict(JsonRunStore(_agent_root()).get(run_id))
+
+
+def list_agent_runs(workspace_id: str, limit: int = 50) -> list[dict[str, Any]]:
+    store = JsonRunStore(_agent_root())
+    return [asdict(item) for item in store.list(workspace_id, limit=limit)]

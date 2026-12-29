@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "day": "2026-12-29",
+  "month": "2026-12",
+  "providers": {
+    "openrouter": {
+      "requests_today": 0,
+      "tokens_today": 0,
+      "requests_month": 0,
+      "tokens_month": 0,
+      "last_used_at": "",
+      "models": {},
+      "limits": {},
+      "live_limits": {},
+      "retry_after_until": 0,
+      "request_timestamps": [],
+      "synced_at": "2026-12-29T18:46:16+00:00",
+      "errors": 0
+    }
+  },
+  "last_sync": ""
+}

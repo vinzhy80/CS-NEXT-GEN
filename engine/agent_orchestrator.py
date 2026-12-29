@@ -52,6 +52,8 @@ class AgentRun:
     pending_approval: dict[str, Any] | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
+    provider: str = ""
+    model: str = ""
 
 
 class JsonRunStore:

@@ -111,6 +111,8 @@ from engine.conversations import (
     migrate_legacy_projects, update_conversation,
 )
 from engine import studio as studio_domain
+from engine import agent_service
+from engine.agent_orchestrator import AgentError
 
 MAX_BODY_BYTES = 256 * 1024
 
@@ -129,6 +131,8 @@ CAPABILITIES = {
         "studio.clip.move", "studio.clip.remove", "studio.track.add", "studio.track.update",
         "studio.captions.list", "studio.captions.generate", "studio.captions.export_srt",
         "studio.render.timeline", "studio.render.timeline.verify", "studio.render.media",
+        "agent.run.start", "agent.run.resume", "agent.run.approve", "agent.run.cancel",
+        "agent.run.get", "agent.run.list",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
@@ -193,6 +197,8 @@ CAPABILITIES = {
         "studio_editing_chat": True,
         "studio_composition_editing": True,
         "studio_media_render": True,
+        "durable_agent_runs_via_orchestrator": True,
+        "agent_run_scope_enforcement": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
@@ -508,6 +514,37 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "conversation.migrate_legacy":
         return migrate_legacy_projects(w)
+
+    if action == "agent.run.start":
+        try:
+            return agent_service.start_agent_run(
+                w, data.get("prompt"), data.get("project_id"),
+                provider=data.get("provider", ""), model=data.get("model", ""),
+            )
+        except AgentError as exc:
+            raise WorkspaceError(str(exc)) from exc
+    if action == "agent.run.resume":
+        try:
+            return agent_service.resume_agent_run(item)
+        except AgentError as exc:
+            raise WorkspaceError(str(exc)) from exc
+    if action == "agent.run.approve":
+        try:
+            return agent_service.approve_agent_run(item, data.get("approved"))
+        except AgentError as exc:
+            raise WorkspaceError(str(exc)) from exc
+    if action == "agent.run.cancel":
+        try:
+            return agent_service.cancel_agent_run(item)
+        except AgentError as exc:
+            raise WorkspaceError(str(exc)) from exc
+    if action == "agent.run.get":
+        try:
+            return agent_service.get_agent_run(item)
+        except AgentError as exc:
+            raise WorkspaceError(str(exc)) from exc
+    if action == "agent.run.list":
+        return {"runs": agent_service.list_agent_runs(w, limit=data.get("limit", 50))}
 
     if action == "studio.session.create":
         return studio_domain.create_studio_session(data.get("title"), data.get("description", ""))
