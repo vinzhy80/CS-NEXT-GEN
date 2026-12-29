@@ -260,7 +260,9 @@ object StudioRepository {
             parsed
         } catch (error: Exception) {
             rethrowCancellationIfNeeded(error) { }
-            _csNextProjects.value[workspaceId].orEmpty()
+            // Keep the last known-good list, but propagate the failure so the
+            // screen can show a retryable error instead of a false empty state.
+            throw error
         }
     }
 
