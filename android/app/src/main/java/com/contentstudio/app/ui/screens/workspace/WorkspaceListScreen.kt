@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.runtime.StudioRepository
-import com.contentstudio.app.runtime.WorkspaceSummary
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
 
@@ -52,8 +51,6 @@ fun WorkspaceListScreen(
     onOpenCsNextWorkspace: (String) -> Unit,
 ) {
     val colors = StudioPalette.current
-    val workspaces by StudioRepository.workspaces.collectAsState()
-    val refreshState by StudioRepository.workspaceRefreshState.collectAsState()
     val csNextWorkspaces by StudioRepository.csNextWorkspaces.collectAsState()
     val csNextWorkspaceError by StudioRepository.csNextWorkspaceError.collectAsState()
     val scope = rememberCoroutineScope()
@@ -61,7 +58,6 @@ fun WorkspaceListScreen(
     var createError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        StudioRepository.refreshWorkspaces()
         StudioRepository.refreshCsNextWorkspaces()
     }
 
@@ -88,7 +84,7 @@ fun WorkspaceListScreen(
                     color = colors.textPrimary
                 )
                 Text(
-                    text = "${csNextWorkspaces.size} Workspace CS-next · ${workspaces.size} legacy",
+                    text = "${csNextWorkspaces.size} Workspace",
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,
                     color = colors.textSecondary
@@ -121,47 +117,6 @@ fun WorkspaceListScreen(
                 fontWeight = FontWeight.Medium,
                 color = colors.textPrimary
             )
-        }
-
-        if (!refreshState.error.isNullOrBlank() && workspaces.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.pill)
-                    .clickable {
-                        scope.launch { StudioRepository.refreshWorkspaces() }
-                    }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Daftar workspace belum berhasil diperbarui",
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.dangerText,
-                    )
-                    Text(
-                        text = refreshState.error.orEmpty(),
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 11.sp,
-                        color = colors.textSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = "COBA LAGI",
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary,
-                )
-            }
         }
 
         LazyColumn(
@@ -211,72 +166,7 @@ fun WorkspaceListScreen(
                 }
             }
 
-            item {
-                Text(
-                    text = "Workspace lama",
-                    fontFamily = FontFamily.SansSerif,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
-                )
-            }
-            if (workspaces.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surface)
-                            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = when {
-                                refreshState.loading -> "Memuat workspace..."
-                                !refreshState.error.isNullOrBlank() -> "Workspace tidak dapat dimuat"
-                                !refreshState.hasLoaded -> "Memuat workspace..."
-                                else -> "Belum ada workspace"
-                            },
-                            fontFamily = FontFamily.SansSerif,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (refreshState.error.isNullOrBlank()) colors.textPrimary else colors.dangerText
-                        )
-                        Text(
-                            text = when {
-                                refreshState.loading -> "Mengambil daftar proyek dari engine lokal."
-                                !refreshState.error.isNullOrBlank() -> refreshState.error.orEmpty()
-                                !refreshState.hasLoaded -> "Mengambil daftar proyek dari engine lokal."
-                                else -> "Buat workspace pertama untuk menampung proyek, aset, dan panduan kreatif."
-                            },
-                            fontFamily = FontFamily.SansSerif,
-                            fontSize = 12.sp,
-                            color = colors.textSecondary
-                        )
-                        if (!refreshState.error.isNullOrBlank()) {
-                            Text(
-                                text = "COBA LAGI",
-                                fontFamily = FontFamily.SansSerif,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable {
-                                        scope.launch { StudioRepository.refreshWorkspaces() }
-                                    }
-                                    .padding(vertical = 6.dp, horizontal = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
 
-            items(workspaces, key = { it.name }) { workspace ->
-                WorkspaceCard(workspace = workspace, onClick = { onOpenWorkspace(workspace.name) })
-            }
         }
     }
 
