@@ -3795,14 +3795,17 @@ async function handleHubChat(req, res, body, userMsg) {
   }
 
   const storedCsNextWorkspace = String(session.csnext_workspace_id || '').trim();
+  const storedCsNextProject = String(session.csnext_project_id || '').trim();
   if (requestedCsNextWorkspace && storedCsNextWorkspace && requestedCsNextWorkspace !== storedCsNextWorkspace) {
     return sendJson(res, 409, { status: 'error', code: 'CHAT_WORKSPACE_SCOPE_MISMATCH', error: 'Sesi ini milik Workspace CS-next lain. Buat sesi baru untuk berpindah Workspace.' });
   }
+  if (requestedCsNextWorkspace && storedCsNextWorkspace &&
+      Object.prototype.hasOwnProperty.call(body, 'csnext_project_id') &&
+      requestedCsNextProject !== storedCsNextProject) {
+    return sendJson(res, 409, { status: 'error', code: 'CHAT_PROJECT_SCOPE_MISMATCH', error: 'Sesi ini terikat ke Project CS-next lain. Buka sesi baru untuk berpindah Project.' });
+  }
   if (requestedCsNextWorkspace) session.csnext_workspace_id = requestedCsNextWorkspace;
   if (requestedCsNextWorkspace && Object.prototype.hasOwnProperty.call(body, 'csnext_project_id')) {
-    if (requestedCsNextProject && storedCsNextWorkspace && requestedCsNextWorkspace !== storedCsNextWorkspace) {
-      return sendJson(res, 409, { status: 'error', code: 'CHAT_WORKSPACE_SCOPE_MISMATCH', error: 'Project tidak cocok dengan Workspace sesi ini.' });
-    }
     session.csnext_project_id = requestedCsNextProject;
   }
   if (!saveSession(session)) {
