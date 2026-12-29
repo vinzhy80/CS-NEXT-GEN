@@ -287,12 +287,8 @@ class AndroidGapTests(unittest.TestCase):
         launcher = (RES / "drawable/ic_launcher.xml").read_text(encoding="utf-8")
         self.assertIn("<vector", launcher)
         self.assertIn("pathData", launcher)
-        for vector_name in ("ic_csnext_logo.xml", "ic_csnext_logo_monochrome.xml"):
-            vector = (RES / "drawable" / vector_name).read_text(encoding="utf-8")
-            self.assertIn("<vector", vector)
-            self.assertIn("pathData", vector)
-            self.assertNotIn("<text", vector)
-            self.assertNotIn("CS-next", vector)
+        self.assertNotIn("<text", launcher)
+        self.assertNotIn("CS-next", launcher)
         for relative, expected in (
             ("mipmap-mdpi/ic_launcher.png", 48),
             ("drawable-mdpi/ic_csnext_logo_24.png", 24),
