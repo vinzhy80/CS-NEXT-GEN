@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
-from engine.assets import get_asset
+from engine.asset_records import get_asset
 from engine.references import get_reference
 from engine.research import get_research_item
 from engine.workspace_library import get_workspace_reference, is_reference_linked
