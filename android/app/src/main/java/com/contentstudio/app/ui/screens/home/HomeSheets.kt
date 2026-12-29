@@ -25,16 +25,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.data.StudioSettings
-import com.contentstudio.app.runtime.WorkspaceSummary
 import com.contentstudio.app.ui.theme.StudioPalette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResearchModeSheet(
     current: String,
-    workspaces: List<WorkspaceSummary>,
     onSelectMode: (String) -> Unit,
-    onOpenWorkspace: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = StudioPalette.current
@@ -59,23 +56,6 @@ fun ResearchModeSheet(
                 )
             }
 
-            if (workspaces.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp)
-                        .height(1.dp)
-                        .background(colors.border)
-                )
-                SheetLabel("BUKA WORKSPACE")
-                workspaces.take(6).forEach { ws ->
-                    SheetRow(
-                        title = ws.name,
-                        subtitle = "${ws.filesCount} proyek · ${ws.aspectRatio}",
-                        onClick = { onOpenWorkspace(ws.name) }
-                    )
-                }
-            }
         }
     }
 }
