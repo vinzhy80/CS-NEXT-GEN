@@ -648,6 +648,16 @@ private fun ProviderCard(
         }
 
         if (expanded && ready) {
+            val paidCount = provider.models.count { !it.free }
+            if (paidCount > 0) {
+                Text(
+                    text = "$paidCount model berbayar/manual tersedia. Auto Router tetap memprioritaskan model gratis; model berbayar hanya berjalan saat dipilih secara eksplisit.",
+                    fontSize = 9.sp,
+                    color = PickerWarn,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -679,6 +689,7 @@ private fun ProviderCard(
                             modifier = Modifier.weight(1f)
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            MiniTag(if (model.free) "Gratis" else "Berbayar")
                             if (model.multimodal) MiniTag("Vision")
                             if (model.tools) MiniTag("Tools")
                             if (model.reasoning) MiniTag("Reason")
