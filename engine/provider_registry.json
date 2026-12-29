@@ -1,0 +1,128 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-18",
+  "note": "Sumber kebenaran tunggal daftar provider untuk engine Python, Android, dan web. Web memakai field web_id.",
+  "providers": [
+    {
+      "id": "gemini",
+      "label": "Google Gemini",
+      "kind": "direct",
+      "format": "gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "default_base_url": null,
+      "env_keys": ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_API_KEY"],
+      "free_status": "free_tier",
+      "key_required": true,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": "gemini_free"
+    },
+    {
+      "id": "groq",
+      "label": "Groq",
+      "kind": "direct",
+      "format": "openai",
+      "base_url": "https://api.groq.com/openai/v1",
+      "default_base_url": null,
+      "env_keys": ["GROQ_API_KEY"],
+      "free_status": "free_tier",
+      "key_required": true,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": null
+    },
+    {
+      "id": "cerebras",
+      "label": "Cerebras (Trial)",
+      "kind": "direct",
+      "format": "openai",
+      "base_url": "https://api.cerebras.ai/v1",
+      "default_base_url": null,
+      "env_keys": ["CEREBRAS_API_KEY"],
+      "free_status": "trial",
+      "key_required": true,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": null
+    },
+    {
+      "id": "openrouter",
+      "label": "OpenRouter",
+      "kind": "direct",
+      "format": "openai",
+      "base_url": "https://openrouter.ai/api/v1",
+      "default_base_url": null,
+      "env_keys": ["OPENROUTER_API_KEY"],
+      "free_status": "free_tier",
+      "key_required": true,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": null
+    },
+    {
+      "id": "kilo",
+      "label": "Kilo Gateway (Publik)",
+      "kind": "no-auth",
+      "format": "openai",
+      "base_url": "https://ai-gateway.kilo.ai/api/v1",
+      "default_base_url": null,
+      "env_keys": [],
+      "free_status": "free_best_effort",
+      "key_required": false,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": "kilo_free",
+      "default_models": [
+        {"id": "kilo-auto/free", "multimodal": true, "tools": false, "speed": "fast"}
+      ]
+    },
+    {
+      "id": "horde",
+      "label": "AI Horde (Publik)",
+      "kind": "no-auth",
+      "format": "openai",
+      "base_url": "https://oai.aihorde.net/v1",
+      "default_base_url": null,
+      "env_keys": [],
+      "free_status": "free_best_effort",
+      "key_required": false,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": "horde_free",
+      "default_models": [
+        {"id": "koboldcpp/Llama-3.2-3B-Instruct", "multimodal": false, "tools": false, "speed": "slow"},
+        {"id": "koboldcpp/Qwen3-0.6B", "multimodal": false, "tools": false, "speed": "slow"},
+        {"id": "koboldcpp/L3-8B-Stheno-v3.4-Q4_K_M", "multimodal": false, "tools": false, "speed": "slow"}
+      ]
+    },
+    {
+      "id": "ollama",
+      "label": "Ollama (Lokal)",
+      "kind": "local",
+      "format": "openai",
+      "base_url": "",
+      "default_base_url": "http://127.0.0.1:11434/v1",
+      "env_keys": ["OLLAMA_BASE_URL"],
+      "free_status": "free_local",
+      "key_required": false,
+      "login_supported": false,
+      "enabled_by_default": false,
+      "web_id": "ollama_local",
+      "default_models": []
+    },
+    {
+      "id": "custom",
+      "label": "Custom Endpoint",
+      "kind": "direct",
+      "format": "openai",
+      "base_url": "",
+      "default_base_url": null,
+      "env_keys": ["CUSTOM_API_KEY", "CUSTOM_BASE_URL", "CUSTOM_MODEL"],
+      "free_status": "manual",
+      "key_required": false,
+      "login_supported": false,
+      "enabled_by_default": true,
+      "web_id": null
+    }
+  ]
+}
