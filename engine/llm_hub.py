@@ -932,7 +932,7 @@ def _base_system_prompt(mode: str = "director") -> str:
         "researcher": "Mode PENELITI: fokus pada pencarian, perbandingan, dan verifikasi sumber untuk berbagai output.",
         "fast": "Mode CEPAT: selesaikan permintaan langsung dalam bentuk yang diminta.",
     }.get(mode, "Mode Creative Producer.")
-    return (
+    prompt = (
         "Kamu adalah Content Studio Creative Producer dan AI Agent serbaguna.\n"
         f"{mode_line}\n"
         "Pahami apakah output yang diminta berupa video, gambar, carousel, artikel, caption/posting sosial, audio, atau kombinasi; jangan mengubah format tanpa alasan.\n"
@@ -949,6 +949,20 @@ def _base_system_prompt(mode: str = "director") -> str:
         "Untuk impor audio, gunakan URL file langsung atau mode extract-audio sesuai metadata sumber; teruskan atribusi yang tersedia dan jangan mengarangnya.\n"
         "Ikuti bahasa dan format yang paling membantu pengguna.\n"
     )
+    active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
+    active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    if active_workspace_id:
+        prompt += (
+            "\\nACTIVE CS-NEXT WORKSPACE ID: " + active_workspace_id +
+            "\\nGunakan ID Workspace ini sebagai scope default untuk semua tool csnext_workspace. "
+            "Jangan memilih Workspace lain atau meminta ID ulang kecuali pengguna memang meminta berpindah."
+        )
+    if active_project_id:
+        prompt += (
+            "\\nACTIVE CS-NEXT PROJECT ID: " + active_project_id +
+            "\\nGunakan ID Project ini sebagai scope default untuk operasi yang memerlukan Project."
+        )
+    return prompt
 
 
 TOOL_SCHEMAS: List[Dict[str, Any]] = [
@@ -1346,7 +1360,8 @@ def _execute_tool(name: str, args: Dict[str, Any], workspace: str = "") -> str:
         if name == "csnext_workspace":
             from engine.csnext_tools import execute_csnext_tool
             _emit_step(f"CS-NEXT-GEN Workspace operation: {str(args.get('operation') or '')}")
-            return execute_csnext_tool(args, workspace)
+            active_csnext_workspace = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
+            return execute_csnext_tool(args, active_csnext_workspace or workspace)
 
         if name == "workspace_read_write_artifact":
             filename = _artifact_filename(args.get("path"))
