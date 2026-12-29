@@ -23,7 +23,7 @@ The Android shell, local runtime manager, authenticated bridge, pinned Termux bo
 The policy is **free-first, paid-capable**:
 
 - Auto Router prioritizes providers/models explicitly verified as free and with suitable task capabilities.
-- Paid models remain available for explicit manual selection. The picker marks paid models; the app does not silently switch from a free model to a paid one.
+- Paid models remain available for explicit manual selection. The picker labels paid or unverified billing tiers and shows available price notes; the app does not silently switch from a free model to a paid one.
 - The provider registry supports direct API, public/no-auth, optional local endpoint, and custom OpenAI-compatible providers. A provider framework is not an inference service.
 - Provider API keys are stored in the private application runtime config with restrictive file permissions. Never commit, log, export or include keys in run records.
 - Configure provider-side spend limits before using paid models. Application-side usage tracking is advisory and is not a guaranteed hard billing cap.
