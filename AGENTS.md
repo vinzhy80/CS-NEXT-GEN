@@ -1,48 +1,70 @@
 # CS-NEXT-GEN Agent Operating Rules
 
-## Source of truth
-- This repository, branch `main`, is the destination implementation and its current source of truth.
-- Read the product constitution, architecture decisions, acceptance matrix and current code before changing behavior.
-- `vinzhy80/CS` and `vinzhy80/CS-next` are selective source repositories. Never assume either source tree is automatically the destination truth.
-- Preserve user data and working behavior. Re-evaluate old components openly; retain only what gives value and does not block evolution.
+## Authority and source of truth
+- This repository and its current `main` branch are the implementation source of truth.
+- The product model in `docs/architecture/PRODUCT_CONSTITUTION.md` is authoritative for product behavior. The completion plan in `docs/CS_NEXT_GEN_COMPLETION_PLAN.md` is the single execution tracker.
+- Read these documents and inspect the actual code before changing behavior. Existing code and older documents are evidence of current implementation, not authority to override the product model.
+- Re-evaluate inherited components and architecture. Keep only what provides real value and does not constrain the approved direction. Preserve user data and working capabilities unless a safe migration is implemented.
 
-## Product direction
-- Deliver an installable Android APK as the primary product, with a native Kotlin/Jetpack Compose UI and private embedded ARM64 Debian-compatible Linux userspace/runtime.
-- Core local workflows must not depend on Vercel, a hosted web runtime, laptop, ADB, USB debugging, or a separately installed Termux app.
-- Keep runtime services on loopback only and authenticate every bridge request.
-- Chat is the primary control surface. Workspace owns durable DNA, references, knowledge, media, accounts and outputs. Projects scope work. Research, reference analysis, planning, production, editing, QC and export are capabilities orchestrated through Chat. Editor and Gallery remain focused visual areas.
-- Support multiple content types, formats, genres, platforms and output families. Do not narrow the product to one example or niche.
-- Workspace DNA guides creative output; it must not block research, tools, engineering or legitimate user overrides.
-- User retains final approval for publishing and consequential external actions. Manual export/posting packages are baseline; direct platform APIs are optional.
+## Product model — mandatory
+- **Workspace** is the content-production environment. Each Workspace has its own dedicated Conversation and DNA. Its Conversation is where research, reference discovery/deconstruction, content learning, concept development, scripting, scene planning, production, asset preparation, review and approval take place.
+- **Conversation** is the durable unit of work inside a Workspace. Do not introduce a second user-facing Project layer that duplicates or conflicts with Workspace/Conversation. Migrate or adapt legacy Project-scoped records and code behind the scenes where needed; preserve existing user data and provenance.
+- **Studio** is a standalone editing/post-production environment, not nested inside Workspace and not a second content-production pipeline. Studio has its own dedicated editing Chat. Users may explicitly transfer selected Workspace outputs to Studio; preserve source Workspace/Conversation identity, assets, metadata and provenance.
+- Studio is flexible and capability-driven, not a mandatory linear sequence. Image editing, video editing, audio editing and graphics can be invoked independently or combined on a shared composition/timeline as appropriate. Rendering/export are finalization operations.
+- Backend services perform actual research, source collection, media preparation, processing, editing and rendering. Frontend provides orchestration, configuration, visual controls, timeline, preview, monitoring, review and approval. Chat is an instruction/control surface, not a substitute for backend capability.
+- Workspace DNA guides creative decisions but must not block research, experimentation, technical work or explicit user overrides.
+- Support diverse content types, formats, genres and platforms. Do not narrow the product to one example or niche.
+- Manual publishing/export packages are baseline. Final publishing and consequential external actions require user approval; direct platform APIs are optional.
+
+## Primary platform and runtime
+- Primary deliverable: installable Android APK with native-feeling Kotlin/Jetpack Compose UI and private embedded ARM64 Linux userspace/runtime.
+- Target practical operation around 4 GB available RAM. Do not require an on-device LLM, laptop, ADB, USB debugging, root, separately installed Termux, Vercel runtime or Replit.
+- The approved runtime target is Debian-compatible ARM64 userspace. If current implementation uses another bootstrap/rootfs, report the gap accurately and close it; do not relabel it as Debian.
+- Runtime services bind to loopback only and authenticate bridge requests.
+
+## Required product capabilities
+- Research and broad source discovery; scraping within legal, privacy, access-control and rate-limit boundaries.
+- Reference analysis and Content Learning that deconstruct transferable creative techniques without copying protected expression.
+- Evidence/provenance ledger; distinguish verified facts, source claims, opinion, inference and uncertainty.
+- Concept development, anti-cliché differentiation, scripts and scene plans.
+- Media acquisition/import, metadata, previews, asset management and rights/provenance tracking.
+- Production orchestration with durable jobs, progress, retry, cancellation and restart recovery.
+- Dedicated image editing, professional multi-layer video/timeline editing, audio, graphics, compositing and motion capabilities.
+- QC of actual output media, rendering, export, reusable knowledge and prompt library.
+- Workspace account metadata and performance feedback loop.
+- AI provider/model routing and cost controls.
 
 ## AI and provider policy
-- Use free-first routing for startup cost control, while supporting optional paid models for quality, speed, capacity and reliability.
-- Never silently route to a paid model. Paid models remain available for explicit manual selection with visible paid/unknown-billing labels and available price notes. Configure a provider-side spending cap before paid use; any app-side cost estimate is advisory and must never be described as a hard billing limit; do not claim cost tracking exists unless implemented and verified.
-- No mandatory local LLM on the phone. Hosted inference and provider adapters are replaceable.
+- Free-first by default, but paid-capable. Support legitimate hosted free tiers, BYOK, CLI/OAuth and no-key routes where genuinely available and verified.
+- No mandatory local LLM on the phone. Provider adapters must be replaceable.
+- Never silently select or fall back to a paid provider. Paid use requires explicit user selection/opt-in and clear billing disclosure.
 - A framework/gateway is not itself a free inference provider. Verify actual endpoint/model pricing, quotas, privacy and tool support.
-- Store API credentials using Android Keystore-backed encryption where available. Otherwise keep them only in app-private internal storage protected by Android app sandboxing, atomic writes, restrictive 0600 permissions and no external/shared-storage copies. Never claim file permissions are Keystore encryption. Never commit, log, export, or put credentials in run history.
-- Never claim a provider is configured or working without a real credential and a successful connection check.
+- Store credentials only in app-private storage with appropriate encryption/protection. Never commit, log, export or put credentials in run history. Do not claim Keystore encryption unless it is actually implemented.
+- Never claim a provider is configured or working without a successful real connection check.
 
-## Engineering execution
-- Every task must result in an update, fix, or addition. If genuinely blocked, record SKIP with the reason and revisit condition, then continue independent work.
-- Make focused checks during implementation. Perform broad final acceptance after implementation; do not use the absence of final testing as a reason to stop unrelated development.
-- Do not claim a build, test, provider call, APK artifact, device flow, or feature works unless that exact check ran against the exact commit/runtime and passed.
-- Use PASS, FAIL, NOT VERIFIED, and SKIPPED accurately. A source file, test file, compile, server start, or CI workflow submission is not proof of end-to-end product completion.
-- Keep code, test, and docs changes aligned. Avoid documentation-only work where a real implementation can be made.
-- Prefer small, reversible commits on `main`; do not force-push or replace the repository tree.
-- Do not add arbitrary paid services, subscriptions, hosted dependencies, or new agent sidecars without a concrete need and explicit cost assessment.
+## Execution contract — one assignment, continuous completion
+- The user gives one consolidated mandate. Execute the full approved scope end-to-end; do not stop after audit, planning, documentation, or one workstream.
+- Work directly on `main` using serialized, focused changes and small reversible commits. Do not create per-task/per-agent branches or parallel writers. Never force-push or replace the repository tree.
+- Maintain `docs/CS_NEXT_GEN_COMPLETION_PLAN.md` as the single progress/checkpoint record. Update it with each meaningful commit: completed work, evidence, current commit, blockers and exact next action.
+- If a session, context or connection is interrupted, resume from the latest commit and completion plan. Re-check the code before continuing; do not restart completed work or ask the user to repeat the mandate.
+- Resolve technical choices independently when consistent with this constitution. Ask only when a genuinely product-level decision is missing or an action needs user authorization.
+- Prioritize by dependency and risk, not by mechanically finishing every P0 item before touching independent P1 work. Do not stop unrelated work because one item is blocked.
+- Every task must produce a code/test/config/documentation change that advances delivery. If truly blocked, record evidence, impact, attempted remedies and revisit condition, then continue independent tasks.
+- Do not claim a feature is done because a screen, module, stub or test file exists. Require integrated behavior and relevant evidence.
+- Do not claim a build, test, provider call, APK artifact, device flow or feature works unless that exact check ran against the exact commit/runtime and passed. Use PASS, FAIL, NOT VERIFIED and SKIPPED accurately.
+- Do not substitute reports or repeated plans for implementation. Keep the final report concise and evidence-based.
 
 ## Security and reliability
-- Enforce Workspace/Project isolation, input validation, bounded payloads/timeouts, atomic persistence, cancellation, retries and recoverable job states.
-- Tool execution is allowlisted. Never expose arbitrary shell execution or unrestricted filesystem access to the model.
-- Destructive actions, publishing and external account mutations require user approval. Approval must originate from a user-initiated UI action; never trust a model-supplied boolean or tool argument as proof of consent.
-- Preserve provenance and rights metadata for sourced assets. Do not bypass DRM, paywalls, authentication, or anti-bot controls.
-- Bridge binds only to 127.0.0.1; never 0.0.0.0. Never put bridge tokens in logs.
-- Keep APK data in private app storage and provide explicit export/backup paths.
-- Render jobs created by short-lived API/Chat subprocesses must be persisted without starting daemon worker threads. The Android bridge owns one persistent, process-locked render worker; preserve `CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER` handoff and cross-process cancellation behavior.
+- Enforce Workspace/Conversation isolation, input validation, bounded payloads/timeouts, atomic persistence, cancellation, retries and recoverable job states.
+- Tool execution is allowlisted. Never expose arbitrary shell execution or unrestricted filesystem access to a model.
+- Destructive actions, publishing and external account mutations require approval originating from a user-initiated UI action; never trust a model-supplied boolean as consent.
+- Preserve provenance and rights metadata. Do not bypass DRM, paywalls, authentication, CAPTCHA or technical access controls; do not collect private personal data without authorization.
+- Bridge binds only to 127.0.0.1, never 0.0.0.0. Never put bridge tokens in logs.
+- Keep app data in private storage and provide explicit export/backup paths.
+- Preserve durable render-queue ownership, process locking and cross-process cancellation when changing worker lifecycle.
 
 ## UI constraints
 - Mobile-first, calm, compact, native-feeling, legible and Indonesian-first.
 - No orange accent/dominant color unless the owner explicitly selects it.
-- Avoid generic AI dashboard layouts, giant cards, excessive rounded containers, decorative emoji, loud gradients, heavy shadows, subscription cards and meaningless statistics.
+- Avoid generic AI dashboards, giant cards, excessive rounded containers, decorative emoji, loud gradients, heavy shadows, subscription cards and meaningless statistics.
 - Keep one primary action per context, with truthful loading, empty, error, blocked and success states.
