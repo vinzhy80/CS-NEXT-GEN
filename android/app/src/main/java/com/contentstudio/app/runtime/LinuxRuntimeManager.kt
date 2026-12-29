@@ -43,6 +43,8 @@ data class ChatSessionSummary(
     val updatedAt: Long,
     val messageCount: Int,
     val workspace: String = "",
+    val csNextWorkspaceId: String = "",
+    val csNextProjectId: String = "",
 )
 
 data class VoiceProfile(
@@ -407,23 +409,29 @@ object LinuxRuntimeManager {
 
     private val _activeCsNextWorkspaceId = MutableStateFlow("")
     val activeCsNextWorkspaceId: StateFlow<String> = _activeCsNextWorkspaceId.asStateFlow()
+    private val _activeCsNextProjectId = MutableStateFlow("")
+    val activeCsNextProjectId: StateFlow<String> = _activeCsNextProjectId.asStateFlow()
 
     fun setApplicationContext(context: Context) {
         if (appContext == null) {
             appContext = context.applicationContext
-            _activeCsNextWorkspaceId.value = appContext
-                ?.getSharedPreferences("csnext_workspace_state", Context.MODE_PRIVATE)
-                ?.getString("active_workspace_id", "")
-                .orEmpty()
+            val state = appContext?.getSharedPreferences("csnext_workspace_state", Context.MODE_PRIVATE)
+            _activeCsNextWorkspaceId.value = state?.getString("active_workspace_id", "").orEmpty()
+            _activeCsNextProjectId.value = state?.getString("active_project_id", "").orEmpty()
         }
     }
 
     /** Persist the selected CS-next Workspace independently of legacy workspace state. */
-    fun setActiveCsNextWorkspaceId(workspaceId: String?) {
-        val clean = workspaceId?.trim().orEmpty()
-        _activeCsNextWorkspaceId.value = clean
+    fun setActiveCsNextWorkspaceId(workspaceId: String?, projectId: String? = null) {
+        val cleanWorkspace = workspaceId?.trim().orEmpty()
+        val cleanProject = if (cleanWorkspace.isBlank()) "" else projectId?.trim().orEmpty()
+        _activeCsNextWorkspaceId.value = cleanWorkspace
+        _activeCsNextProjectId.value = cleanProject
         appContext?.getSharedPreferences("csnext_workspace_state", Context.MODE_PRIVATE)
-            ?.edit()?.putString("active_workspace_id", clean)?.apply()
+            ?.edit()
+            ?.putString("active_workspace_id", cleanWorkspace)
+            ?.putString("active_project_id", cleanProject)
+            ?.apply()
     }
 
     /**
@@ -2615,6 +2623,11 @@ object LinuxRuntimeManager {
                 put("message", message)
                 if (!workspace.isNullOrBlank()) {
                     put("workspace", workspace)
+                }
+                val csNextWorkspace = _activeCsNextWorkspaceId.value.trim()
+                if (csNextWorkspace.isNotBlank()) {
+                    put("csnext_workspace_id", csNextWorkspace)
+                    put("csnext_project_id", _activeCsNextProjectId.value.trim())
                 }
                 if (!mode.isNullOrBlank()) {
                     put("mode", mode)
