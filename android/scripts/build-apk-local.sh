@@ -39,7 +39,7 @@ bash "$ANDROID_DIR/scripts/download-bootstrap.sh" aarch64
 printf '\n[3/4] Menyiapkan engine dan membangun APK ARM64...\n'
 cd "$ANDROID_DIR"
 chmod +x ./gradlew
-./gradlew --no-daemon --stacktrace --console=plain :app:assembleDebug
+./gradlew --no-daemon --stacktrace --console=plain :app:testDebugUnitTest :app:assembleDebug
 
 APK_SOURCE="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 [ -s "$APK_SOURCE" ] || fail "Gradle selesai tanpa menghasilkan APK."
