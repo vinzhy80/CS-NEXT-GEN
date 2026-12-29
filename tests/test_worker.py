@@ -1,4 +1,4 @@
-"""Bounded Job worker and Cybara chat executor tests."""
+"""Bounded CS-NEXT-GEN Job worker tests; no external agent gateway."""
 from __future__ import annotations
 
 import json
@@ -10,28 +10,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
-from engine.cybara_adapter import CybaraError
 from engine.jobs import create_job, get_job
 from engine.projects import create_project
-from engine.runtime_settings import create_runtime_setting, select_runtime_setting
 from engine.worker import (
-    JobExecutionError, make_cybara_executor, recover_expired_jobs, run_loop,
-    run_once,
+    JobExecutionError, make_csnext_executor, recover_expired_jobs, run_loop, run_once,
 )
-from engine.workspaces import WorkspaceError, create_workspace
-
-
-class _FakeClient:
-    def __init__(self, reply=None, error=None):
-        self.reply = reply or {"session_id": "sess-1", "response": "ok", "truncated": False}
-        self.error = error
-        self.calls = []
-
-    def chat(self, agent_id, message, *, session_id=None):
-        self.calls.append((agent_id, message, session_id))
-        if self.error is not None:
-            raise self.error
-        return self.reply
+from engine.workspaces import create_workspace
 
 
 class WorkerTests(unittest.TestCase):
@@ -49,7 +33,7 @@ class WorkerTests(unittest.TestCase):
         self.env.stop()
         self.temp.cleanup()
 
-    def create(self, *, job_type="cybara.chat", title="Chat", input_data=None):
+    def create(self, *, job_type="test.job", title="Test", input_data=None):
         return create_job(
             self.ws, self.p, job_type, title=title,
             input_data={"message": "Halo"} if input_data is None else input_data,
@@ -76,12 +60,12 @@ class WorkerTests(unittest.TestCase):
     def test_retryable_failure_requeues_until_attempt_limit(self):
         job = self.create()
         def failing(item):
-            raise JobExecutionError("gateway down", retryable=True)
+            raise JobExecutionError("worker temporarily unavailable", retryable=True)
 
         first = run_once(self.ws, self.p, executor=failing, heartbeat_interval=60)["processed"]
         self.assertEqual(first["status"], "queued")
         self.assertEqual(first["attempt"], 1)
-        self.assertEqual(first["error"], "gateway down")
+        self.assertEqual(first["error"], "worker temporarily unavailable")
         run_once(self.ws, self.p, executor=failing, heartbeat_interval=60)
         third = run_once(self.ws, self.p, executor=failing, heartbeat_interval=60)["processed"]
         self.assertEqual(third["status"], "failed")
@@ -92,10 +76,10 @@ class WorkerTests(unittest.TestCase):
     def test_non_retryable_and_unexpected_failure_mark_job_failed(self):
         first = self.create(title="Non retryable")
         def fatal(item):
-            raise JobExecutionError("provider belum dipilih", retryable=False)
+            raise JobExecutionError("invalid job payload", retryable=False)
         done = run_once(self.ws, self.p, executor=fatal, heartbeat_interval=60)["processed"]
         self.assertEqual(done["status"], "failed")
-        self.assertEqual(done["error"], "provider belum dipilih")
+        self.assertEqual(done["error"], "invalid job payload")
 
         second = self.create(title="Unexpected")
         def crash(item):
@@ -114,7 +98,6 @@ class WorkerTests(unittest.TestCase):
 
     def test_expired_lease_is_recovered_then_reclaimed(self):
         job = self.create()
-        # Claim manually, then expire the lease.
         from engine.jobs import claim_job
         claim_job(self.ws, self.p, job["id"], "dead-worker", lease_seconds=30)
         path = self.root / self.ws / "projects" / self.p / "jobs" / f"{job['id']}.json"
@@ -168,67 +151,12 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_loop(self.ws, self.p, executor=lambda item: {}, max_jobs=0)
 
-    def test_cybara_executor_requires_selected_provider_setting(self):
-        job = self.create()
-        client = _FakeClient()
-        executor = make_cybara_executor(client, self.ws, default_agent_id="agent-1")
+    def test_csnext_executor_rejects_unregistered_job_types(self):
+        self.create(job_type="unregistered.external_agent")
+        executor = make_csnext_executor(self.ws, self.p)
         done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
         self.assertEqual(done["status"], "failed")
-        self.assertIn("Provider/model belum dipilih", done["error"])
-        self.assertEqual(client.calls, [])
-        self.assertEqual(get_job(self.ws, self.p, job["id"])["status"], "failed")
-
-    def test_cybara_executor_runs_chat_with_selected_setting(self):
-        setting = create_runtime_setting(
-            self.ws, "openrouter", "model/name:free", free_tier_confirmed=True,
-        )
-        select_runtime_setting(self.ws, setting["id"])
-        self.create(input_data={"message": "Ringkas brief"})
-        client = _FakeClient()
-        executor = make_cybara_executor(client, self.ws, default_agent_id="agent-1")
-        done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
-        self.assertEqual(done["status"], "succeeded")
-        self.assertEqual(done["result"], {
-            "engine": "cybara", "provider": "openrouter", "model": "model/name:free",
-            "tier": "free", "session_id": "sess-1", "response": "ok", "truncated": False,
-        })
-        self.assertEqual(client.calls, [("agent-1", "Ringkas brief", None)])
-
-    def test_cybara_executor_rejects_unsupported_job_type_and_missing_message(self):
-        setting = create_runtime_setting(
-            self.ws, "groq", "llama-3.3-70b-versatile", free_tier_confirmed=True,
-        )
-        select_runtime_setting(self.ws, setting["id"])
-        client = _FakeClient()
-        executor = make_cybara_executor(client, self.ws, default_agent_id="agent-1")
-        self.create(job_type="research", title="Other")
-        done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
-        self.assertEqual(done["status"], "failed")
-        self.assertIn("tidak didukung", done["error"])
-        self.create(input_data={"message": "  "}, title="Empty message")
-        done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
-        self.assertEqual(done["status"], "failed")
-        self.assertIn("message", done["error"])
-        self.assertEqual(client.calls, [])
-
-    def test_cybara_executor_maps_gateway_errors_to_retry_policy(self):
-        setting = create_runtime_setting(
-            self.ws, "groq", "llama-3.3-70b-versatile", free_tier_confirmed=True,
-        )
-        select_runtime_setting(self.ws, setting["id"])
-        self.create(input_data={"message": "Halo", "agent_id": "agent-2", "session_id": "sess-0"})
-        client = _FakeClient(error=CybaraError("gateway HTTP 503", retryable=True))
-        executor = make_cybara_executor(client, self.ws)
-        done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
-        self.assertEqual(done["status"], "queued")
-        self.assertEqual(done["attempt"], 1)
-        self.assertEqual(done["error"], "gateway HTTP 503")
-        self.assertEqual(client.calls, [("agent-2", "Halo", "sess-0")])
-
-        client = _FakeClient(error=CybaraError("gateway HTTP 400", retryable=False))
-        executor = make_cybara_executor(client, self.ws)
-        done = run_once(self.ws, self.p, executor=executor, heartbeat_interval=60)["processed"]
-        self.assertEqual(done["status"], "failed")
+        self.assertIn("tidak diizinkan", done["error"])
 
 
 if __name__ == "__main__":
