@@ -992,6 +992,75 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "args": {"type": "array", "items": {"type": "string"},
                      "description": "Wajib berupa array argv: satu token CLI per item. Impor BGM langsung: ['audio','import-bgm','--project','demo','--url','<downloadUrl>','--credit','<credit>','--license','<license>','--license-url','<licenseUrl>','--source-url','<sourcePageUrl>','--attribution-required','true|false']. downloadUrl adalah URL file audio langsung (directAudioUrl). Untuk hasil halaman/platform downloadMode=extract-audio, gunakan download URL yang sama dan tambahkan --extract-audio. sourcePageUrl hanya untuk --source-url. Jangan gunakan field command, cmd, argv, atau input."}},
             "required": ["args"], "additionalProperties": False}}},
+    {"type": "function", "function": {
+        "name": "csnext_workspace",
+        "description": (
+            "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Project, " 
+            "Reference Library, riset berbukti, planning, edit project, QC, content, dan export. "
+            "Tool ini lokal dan allowlisted; bukan shell dan tidak mempublikasikan ke platform. "
+            "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
+            "Project-specific operation memerlukan project_id; gunakan list_projects untuk ID. "
+            "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
+            "Status content=approved hanya boleh diubah setelah persetujuan eksplisit pengguna."
+        ),
+        "parameters": {"type": "object", "properties": {
+            "operation": {"type": "string", "enum": [
+                "list_workspaces", "create_workspace", "get_workspace",
+                "update_workspace_dna", "patch_workspace_dna",
+                "list_workspace_references", "create_workspace_reference",
+                "list_workspace_knowledge", "create_workspace_knowledge",
+                "list_projects", "create_project", "get_project", "update_project",
+                "list_references", "create_reference",
+                "list_research", "create_research", "update_research",
+                "create_plan", "save_plan", "get_plan", "validate_plan",
+                "build_edit_from_plan", "list_edits", "get_edit", "quality_check",
+                "create_content", "list_content", "get_content", "update_content",
+                "list_exports", "create_archive_export"
+            ]},
+            "workspace_id": {"type": "string"},
+            "workspace_name": {"type": "string"},
+            "name": {"type": "string"},
+            "description": {"type": "string"},
+            "dna": {"type": "object"},
+            "patch": {"type": "object"},
+            "project_id": {"type": "string"},
+            "project_title": {"type": "string"},
+            "title": {"type": "string"},
+            "brief": {"type": "string"},
+            "creative_overrides": {"type": "object"},
+            "project_status": {"type": "string"},
+            "source_url": {"type": "string"},
+            "source_type": {"type": "string"},
+            "creator": {"type": "string"},
+            "notes": {"type": "string"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "source_reference_ids": {"type": "array", "items": {"type": "string"}},
+            "statement": {"type": "string"},
+            "category": {"type": "string"},
+            "knowledge_status": {"type": "string", "enum": ["candidate", "accepted", "deprecated"]},
+            "claim": {"type": "string"},
+            "assessment": {"type": "string"},
+            "reference_ids": {"type": "array", "items": {"type": "string"}},
+            "verdict": {"type": "string", "enum": ["unverified", "supported", "partially_supported", "contradicted", "insufficient_evidence"]},
+            "limitations": {"type": "string"},
+            "research_id": {"type": "string"},
+            "concept": {"type": "object"},
+            "script": {"type": "array", "items": {"type": "object"}},
+            "scenes": {"type": "array", "items": {"type": "object"}},
+            "settings": {"type": "object"},
+            "scene_plan_revision": {"type": "integer"},
+            "edit_id": {"type": "string"},
+            "render_id": {"type": "string"},
+            "content_id": {"type": "string"},
+            "content_type": {"type": "string"},
+            "body": {"type": "string"},
+            "summary": {"type": "string"},
+            "content_status": {"type": "string", "enum": ["idea", "draft", "in_review", "approved", "scheduled", "published", "archived"]},
+            "approval_confirmed": {"type": "boolean"},
+            "language": {"type": "string"},
+            "media_asset_ids": {"type": "array", "items": {"type": "string"}},
+            "platform_variants": {"type": "array", "items": {"type": "object"}}
+        }, "required": ["operation"], "additionalProperties": False}}},
 ]
 
 
@@ -1252,6 +1321,11 @@ def _execute_tool(name: str, args: Dict[str, Any], workspace: str = "") -> str:
             if data.get("status") != "ok":
                 return f"[ERR] Probe media gagal: {data.get('error')}"
             return json.dumps(data, ensure_ascii=False)[:4000]
+
+        if name == "csnext_workspace":
+            from engine.csnext_tools import execute_csnext_tool
+            _emit_step(f"CS-NEXT-GEN Workspace operation: {str(args.get('operation') or '')}")
+            return execute_csnext_tool(args, workspace)
 
         if name == "workspace_read_write_artifact":
             filename = _artifact_filename(args.get("path"))
