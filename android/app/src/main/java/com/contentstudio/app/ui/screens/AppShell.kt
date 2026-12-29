@@ -143,6 +143,13 @@ fun AppShell(
                     if (sticky != null) openWorkspace(sticky)
                 }
 
+                is StudioRoute.CsNextWorkspace -> {
+                    stack.removeAt(stack.lastIndex)
+                    if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
+                        stack.add(StudioRoute.WorkspaceList)
+                    }
+                }
+
                 else -> {
                     // Kembali ke Workspace selalu membuka 3B terakhir (sticky state).
                     val sticky = stickyWorkspace
