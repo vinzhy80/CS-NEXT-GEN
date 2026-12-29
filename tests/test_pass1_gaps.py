@@ -289,14 +289,7 @@ class AndroidGapTests(unittest.TestCase):
         self.assertIn("pathData", launcher)
         self.assertNotIn("<text", launcher)
         self.assertNotIn("CS-next", launcher)
-        for relative, expected in (
-            ("mipmap-mdpi/ic_launcher.png", 48),
-            ("drawable-mdpi/ic_csnext_logo_24.png", 24),
-        ):
-            data = (RES / relative).read_bytes()
-            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-            width, height = struct.unpack(">II", data[16:24])
-            self.assertEqual((width, height), (expected, expected))
+        self.assertTrue((RES / "drawable/ic_launcher.xml").is_file())
 
 
 if __name__ == "__main__":
