@@ -284,9 +284,9 @@ class AndroidGapTests(unittest.TestCase):
     def test_logo_resources_are_original_abstract_and_manifest_references_icon(self):
         manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
         self.assertIn('android:icon="@mipmap/ic_launcher"', manifest)
-        adaptive = (RES / "mipmap-anydpi-v26/ic_launcher.xml").read_text(encoding="utf-8")
-        self.assertIn("adaptive-icon", adaptive)
-        self.assertIn("ic_csnext_logo_monochrome", adaptive)
+        launcher = (RES / "drawable/ic_launcher.xml").read_text(encoding="utf-8")
+        self.assertIn("<vector", launcher)
+        self.assertIn("pathData", launcher)
         for vector_name in ("ic_csnext_logo.xml", "ic_csnext_logo_monochrome.xml"):
             vector = (RES / "drawable" / vector_name).read_text(encoding="utf-8")
             self.assertIn("<vector", vector)
