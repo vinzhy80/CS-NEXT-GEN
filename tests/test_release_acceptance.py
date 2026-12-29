@@ -238,6 +238,11 @@ class ReleaseAcceptanceTests(unittest.TestCase):
             "platform_variants": [{"platform": "Instagram", "format": "feed", "caption": "Kopi tubruk"}],
         })
 
+        # Approval is a user action, not an AI bridge operation. Exercise the
+        # domain transition directly here before verifying the export pipeline.
+        from engine.content import update_content
+        update_content(self.ws, self.pr, content["id"], status="approved")
+
         # Scenario 4: Gallery index search/filter and no full Content body.
         gallery = self.post("gallery.list", {
             "workspace_id": self.ws, "project_id": self.pr, "search": "kopi",
