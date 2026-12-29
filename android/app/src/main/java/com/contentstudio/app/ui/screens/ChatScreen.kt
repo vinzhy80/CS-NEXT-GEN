@@ -172,11 +172,10 @@ fun ChatScreen(
     val isStreaming by ChatController.isStreaming.collectAsState()
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
-    val legacyActiveWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
     val activeCsNextWorkspaceId by ChatController.activeCsNextWorkspaceId.collectAsState()
-    // CS-next has its own UUID-scoped domain. Never feed a legacy Workspace name
-    // into its Chat context, memories, or project actions.
-    val activeWorkspace = if (activeCsNextWorkspaceId.isBlank()) legacyActiveWorkspace else ""
+    // This Chat surface is CS-next only. Legacy Workspace state remains stored
+    // separately but is never selected or injected into the current agent context.
+    val activeWorkspace = ""
     val lastError by ChatController.lastError.collectAsState()
     val thinkingStartMs by ChatController.thinkingStartTimeMs.collectAsState()
     val thinkingEntries by ChatController.thinkingEntries.collectAsState()
@@ -208,14 +207,7 @@ fun ChatScreen(
         key1 = activeWorkspace,
         key2 = activeCsNextWorkspaceId,
     ) {
-        value = if (activeCsNextWorkspaceId.isNotBlank()) emptyList()
-        else LinuxRuntimeManager.getProjectContextItems(context, activeWorkspace)
-    }
-
-    LaunchedEffect(activeWorkspace, activeCsNextWorkspaceId) {
-        if (activeCsNextWorkspaceId.isBlank()) {
-            ChatController.refreshMemories(activeWorkspace)
-        }
+        value = emptyList()
     }
 
     val listState = rememberLazyListState()
@@ -278,25 +270,6 @@ fun ChatScreen(
 
     LaunchedEffect(Unit) {
         ChatController.ensureInitialized()
-        withContext(Dispatchers.IO) {
-            val loaded = parseWorkspacesJson(LinuxRuntimeManager.listWorkspaces())
-            withContext(Dispatchers.Main) {
-                projectsList.clear()
-                projectsList.addAll(loaded)
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        ChatController.uiSyncEvents.collect {
-            withContext(Dispatchers.IO) {
-                val loaded = parseWorkspacesJson(LinuxRuntimeManager.listWorkspaces())
-                withContext(Dispatchers.Main) {
-                    projectsList.clear()
-                    projectsList.addAll(loaded)
-                }
-            }
-        }
     }
 
     // Prompt dari Beranda: sesi baru sudah disiapkan, lalu langsung auto-kirim.
@@ -387,7 +360,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(MatteSurface)
-                    .clickable(enabled = activeCsNextWorkspaceId.isBlank()) {
+                    .clickable(enabled = false) {
                         scope.launch(Dispatchers.IO) {
                             val loaded = parseWorkspacesJson(LinuxRuntimeManager.listWorkspaces())
                             withContext(Dispatchers.Main) {
@@ -418,7 +391,7 @@ fun ChatScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 96.dp)
                     )
-                    if (activeCsNextWorkspaceId.isBlank()) {
+                    if (false) {
                         Icon(
                             imageVector = Icons.Outlined.ExpandMore,
                             contentDescription = "Switch Project",
