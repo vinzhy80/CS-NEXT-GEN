@@ -196,12 +196,7 @@ fun ChatScreen(
     var scriptSavedToast by remember { mutableStateOf<String?>(null) }
     var showMentionPicker by remember { mutableStateOf(false) }
     var previewMediaTarget by remember { mutableStateOf<StockMediaItem?>(null) }
-    val projectMemories by ChatController.projectMemories.collectAsState()
-    val globalMemories by ChatController.globalMemories.collectAsState()
-    var showAddMemoryDialog by remember { mutableStateOf(false) }
-    var newMemoryNote by remember { mutableStateOf("") }
-    var newMemoryCategory by remember { mutableStateOf("decision") }
-    var attachmentError by remember { mutableStateOf<String?>(null) }
+
     val contextItems by produceState(
         initialValue = listOf("@script", "@scenes", "@channel_dna", "@memory"),
         key1 = activeWorkspace,
@@ -212,7 +207,7 @@ fun ChatScreen(
 
     val listState = rememberLazyListState()
 
-    val chatHasOverlay = showProjectSheet || showHistorySheet || showToolsSheet || showModelPicker || showMentionPicker || showAddMemoryDialog || editMessageTarget != null || previewMediaTarget != null
+    val chatHasOverlay = showProjectSheet || showHistorySheet || showToolsSheet || showModelPicker || showMentionPicker || editMessageTarget != null || previewMediaTarget != null
     BackHandler(enabled = chatHasOverlay) {
         when {
             showProjectSheet -> showProjectSheet = false
@@ -220,7 +215,6 @@ fun ChatScreen(
             showToolsSheet -> showToolsSheet = false
             showModelPicker -> showModelPicker = false
             showMentionPicker -> showMentionPicker = false
-            showAddMemoryDialog -> showAddMemoryDialog = false
             editMessageTarget != null -> editMessageTarget = null
             previewMediaTarget != null -> previewMediaTarget = null
         }
@@ -1481,7 +1475,7 @@ fun ChatScreen(
         )
     }
 
-    // ── MODAL SHEET: AGENT TOOLS STATUS & PROJECT MEMORY ──────────────────────
+    // ── MODAL SHEET: CS-NEXT CAPABILITIES ───────────────────────────────────
     if (showToolsSheet) {
         ModalBottomSheet(
             onDismissRequest = { showToolsSheet = false },
@@ -1493,136 +1487,32 @@ fun ChatScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
                     .padding(top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Kemampuan & Engine Agent",
+                    text = "Kemampuan CS-next",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary
                 )
-
-                ToolStatusRow("Project & Script Engine", "Active", StudioSage)
-                ToolStatusRow("Voice & Render Engine", "Active", StudioSage)
-                ToolStatusRow("Stock Media Search", "Active", StudioSage)
-                ToolStatusRow(
-                    "Cross-Session Memory",
-                    if (activeWorkspace.isNotBlank()) "Attached: $activeWorkspace" else "Global Only",
-                    StudioSage
+                Text(
+                    text = if (activeCsNextWorkspaceId.isNotBlank()) {
+                        "Workspace aktif: ${activeCsNextWorkspaceId.take(8)}"
+                    } else {
+                        "Belum ada Workspace CS-next yang dipilih. Buka Workspace untuk mengatur DNA dan Project."
+                    },
+                    fontSize = 12.sp,
+                    color = TextSecondary
                 )
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                // Project Memory & Rules section
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (activeWorkspace.isNotBlank()) "Project Memory & Rules (${projectMemories.size})" else "Global Preferences (${globalMemories.size})",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary
-                    )
-                    if (activeWorkspace.isNotBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(MatteElevated)
-                                .clickable {
-                                    newMemoryNote = ""
-                                    newMemoryCategory = "decision"
-                                    showAddMemoryDialog = true
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Add Rule",
-                                    tint = TextPrimary,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "Add Rule",
-                                    fontSize = 11.sp,
-                                    color = TextPrimary,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (activeWorkspace.isBlank()) {
-                    Text(
-                        text = "Pilih proyek di menu atas untuk melihat dan mengelola memory proyek spesifik.",
-                        fontSize = 12.sp,
-                        color = TextMuted
-                    )
-                } else if (projectMemories.isEmpty()) {
-                    Text(
-                        text = "Belum ada rule atau preferensi tersimpan untuk proyek ini. Agent akan mencatat keputusan penting otomatis atau Anda bisa menambahkannya manual.",
-                        fontSize = 12.sp,
-                        color = TextMuted
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 200.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        projectMemories.forEach { mem ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(MatteElevated)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 8.dp)
-                                ) {
-                                    Text(
-                                        text = mem.note,
-                                        fontSize = 12.sp,
-                                        color = TextPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = mem.category.uppercase(),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 9.sp,
-                                        color = TextMuted
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Hapus Memory",
-                                    tint = TextMuted,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clickable {
-                                            ChatController.deleteMemory(activeWorkspace, mem.id)
-                                        }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
+                ToolStatusRow("Research & sumber bukti", "Tersedia", StudioSage)
+                ToolStatusRow("Konsep, script & scene plan", "Tersedia", StudioSage)
+                ToolStatusRow("Timeline, render queue & QC", "Tersedia; render perlu FFmpeg", StudioSage)
+                ToolStatusRow("Ekspor & publikasi", "Paket manual; unggah oleh pengguna", StudioSage)
+                Text(
+                    text = "Model publik tanpa autentikasi pada umumnya hanya mendukung chat. Eksekusi tool memerlukan provider/model yang mendukung function calling. CS-next tidak akan mengaku menjalankan aksi jika model tidak menjalankannya.",
+                    fontSize = 12.sp,
+                    color = TextMuted
+                )
                 StudioPrimaryButton(
                     text = "Buka Skills & MCP",
                     onClick = {
@@ -1633,77 +1523,6 @@ fun ChatScreen(
                 )
             }
         }
-    }
-
-    // ── DIALOG: ADD MEMORY RULE ──────────────────────────────────────────────
-    if (showAddMemoryDialog && activeWorkspace.isNotBlank()) {
-        AlertDialog(
-            onDismissRequest = { showAddMemoryDialog = false },
-            containerColor = StudioSurface,
-            shape = RoundedCornerShape(10.dp),
-            title = {
-                Text(
-                    text = "Tambah Project Rule / Memory",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StudioTextField(
-                        value = newMemoryNote,
-                        onValueChange = { newMemoryNote = it },
-                        placeholder = "Catatan atau aturan untuk agent...",
-                        singleLine = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 60.dp, max = 120.dp)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf("decision", "style", "rejected", "fact").forEach { cat ->
-                            val isSelected = newMemoryCategory == cat
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(if (isSelected) MatteElevated else MatteSurface)
-                                    .clickable { newMemoryCategory = cat }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = cat,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (isSelected) TextPrimary else TextMuted
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                StudioPrimaryButton(
-                    text = "Simpan",
-                    onClick = {
-                        val note = newMemoryNote.trim()
-                        if (note.isNotBlank()) {
-                            ChatController.addMemory(activeWorkspace, note, newMemoryCategory)
-                        }
-                        showAddMemoryDialog = false
-                    }
-                )
-            },
-            dismissButton = {
-                StudioSecondaryButton(
-                    text = "Batal",
-                    onClick = { showAddMemoryDialog = false }
-                )
-            }
-        )
     }
 
     // ── DIALOG: EDIT & RESEND ────────────────────────────────────────────────
