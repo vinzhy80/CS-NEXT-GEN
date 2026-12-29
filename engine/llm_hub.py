@@ -189,18 +189,20 @@ def _emit_meta(meta: Dict[str, Any]) -> None:
 
 def _ffmpeg_bin() -> Optional[str]:
     env_bin = os.environ.get("FFMPEG_BIN")
-    if env_bin and os.path.exists(env_bin):
+    if env_bin and os.path.isfile(env_bin) and os.access(env_bin, os.X_OK):
         return env_bin
     found = shutil.which("ffmpeg")
     if found:
         return found
+    home = os.path.expanduser(os.environ.get("HOME") or "~")
+    prefix = os.environ.get("PREFIX", "").strip()
     candidates = [
-        os.path.join(os.path.expanduser("~"), ".cache", "bin", "ffmpeg"),
-        "/data/user/0/com.agy/files/usr/bin/ffmpeg",
+        os.path.join(prefix, "bin", "ffmpeg") if prefix else "",
+        os.path.join(home, ".cache", "bin", "ffmpeg"),
     ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
     return None
 
 
