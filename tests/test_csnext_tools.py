@@ -203,6 +203,35 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertEqual(result["capture"]["text_excerpt"], "Captured primary source text.")
             self.assertEqual(result["reference"]["analysis"]["capture_status"], "captured")
 
+    def test_render_queue_is_exposed_without_external_agent_runtime(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Render Studio"
+            }))
+            project = json.loads(execute_csnext_tool({
+                "operation": "create_project",
+                "workspace_id": workspace["id"],
+                "title": "Render test",
+            }))
+            render_data = {"title": "Preview render", "operation": "timeline"}
+            with patch(
+                "engine.render_queue.submit_render_job",
+                return_value={"id": "render-1", "status": "queued"},
+            ) as submit:
+                result = json.loads(execute_csnext_tool({
+                    "operation": "submit_render",
+                    "workspace_id": workspace["id"],
+                    "project_id": project["id"],
+                    "render_kind": "timeline",
+                    "render_data": render_data,
+                }))
+            self.assertEqual(result["status"], "queued")
+            submit.assert_called_once_with(
+                workspace["id"], project["id"], "timeline", render_data
+            )
+
     def test_unknown_operations_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "tidak dikenal"):
             execute_csnext_tool({"operation": "arbitrary_shell"})
