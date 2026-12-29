@@ -778,10 +778,13 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "content.list":
         return {"content": list_contents(w, p, content_type=data.get("content_type"), status=data.get("status"))}
     if action == "content.create":
+        content_status = str(data.get("status", "draft")).lower()
+        if content_status == "approved" and data.get("approval_confirmed") is not True:
+            raise PermissionError("Status approved memerlukan persetujuan eksplisit pengguna")
         return create_content(
             w, p, data.get("title"), content_type=data.get("content_type"),
             body=data.get("body", ""), summary=data.get("summary", ""),
-            status=data.get("status", "draft"), language=data.get("language", "id"),
+            status=content_status, language=data.get("language", "id"),
             tags=data.get("tags", []), media_asset_ids=data.get("media_asset_ids", []),
             platform_variants=data.get("platform_variants", []),
             source_artifact_id=data.get("source_artifact_id"),
@@ -790,9 +793,12 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "content.get":
         return get_content(w, p, item)
     if action == "content.update":
+        content_status = data.get("status")
+        if str(content_status or "").lower() == "approved" and data.get("approval_confirmed") is not True:
+            raise PermissionError("Status approved memerlukan persetujuan eksplisit pengguna")
         return update_content(
             w, p, item, title=data.get("title"), content_type=data.get("content_type"),
-            body=data.get("body"), summary=data.get("summary"), status=data.get("status"),
+            body=data.get("body"), summary=data.get("summary"), status=content_status,
             language=data.get("language"), tags=data.get("tags"),
             media_asset_ids=data.get("media_asset_ids"),
             platform_variants=data.get("platform_variants"),
