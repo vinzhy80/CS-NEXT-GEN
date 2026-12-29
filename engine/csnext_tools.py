@@ -141,9 +141,15 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
     active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
     if active_workspace_id:
-        scoped_args.setdefault("workspace_id", active_workspace_id)
+        requested_workspace_id = str(scoped_args.get("workspace_id") or "").strip()
+        if requested_workspace_id and requested_workspace_id != active_workspace_id:
+            raise PermissionError("Tool ditolak: Workspace ID berbeda dari scope CS-next yang sedang dipilih.")
+        scoped_args["workspace_id"] = active_workspace_id
     if active_project_id:
-        scoped_args.setdefault("project_id", active_project_id)
+        requested_project_id = str(scoped_args.get("project_id") or "").strip()
+        if requested_project_id and requested_project_id != active_project_id:
+            raise PermissionError("Tool ditolak: Project ID berbeda dari scope CS-next yang sedang dipilih.")
+        scoped_args["project_id"] = active_project_id
     args = scoped_args
     operation = _required_text(args, "operation")
     if operation not in KNOWN_OPERATIONS:
