@@ -99,6 +99,7 @@ class AgentContextTests(unittest.TestCase):
         result = build_agent_context(
             self.workspace_id, self.project_id,
             current_instruction="Buat konsep baru tanpa menyalin topik referensi.",
+            agent_interface="mcp",
         )
         self.assertIn("DNA_MARKER_CONTEXT_42", result["system_prompt"])
         self.assertIn("cs.inspect_reference_media", result["system_prompt"])
