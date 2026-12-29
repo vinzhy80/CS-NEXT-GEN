@@ -1049,7 +1049,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     auto_free=False,
                     billing_tier_status="paid",
                     billing_note=(
-                        f"Berbayar • input ${prompt_price:g} USD/token • output ${completion_price:g} USD/token. "
+                        f"Berbayar • input ${prompt_price} USD/token • output ${completion_price} USD/token. "
                         "Periksa tarif dan spend limit terkini di OpenRouter."
                     ),
                 )
