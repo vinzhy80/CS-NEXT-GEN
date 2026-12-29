@@ -1,9 +1,10 @@
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
-from engine.agent_orchestrator import AgentError, AgentOrchestrator, JsonRunStore, ToolSpec
+from engine.agent_orchestrator import AgentError, AgentOrchestrator, AgentRun, JsonRunStore, ToolSpec
 
 
 class AgentOrchestratorTests(unittest.TestCase):
@@ -53,8 +54,11 @@ class AgentOrchestratorTests(unittest.TestCase):
         self.assertEqual(denied.status, "denied")
 
     def test_cancel_is_terminal(self):
+        now = time.time()
+        run = AgentRun("8e1f9d6a-25c4-4b5f-8b0e-47f3f2a8c6a1", "workspace-a", None,
+                       "running", "test", now, now)
+        self.store.save(run)
         agent = AgentOrchestrator(self.store, lambda m, t: {"type": "final", "content": "x"})
-        run = agent.start("workspace-a", "test")
         cancelled = agent.cancel(run.run_id)
         self.assertEqual(cancelled.status, "cancelled")
 
