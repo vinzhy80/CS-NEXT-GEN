@@ -320,12 +320,7 @@ fun AppShell(
                 )
 
                 is StudioRoute.Chat -> ChatScreen(
-                    onOpenBoard = {
-                        val workspaceName = stickyWorkspace?.takeIf { it.isNotBlank() }
-                            ?: activeWorkspace.takeIf { it.isNotBlank() }
-                        if (workspaceName != null) push(StudioRoute.Board(workspaceName))
-                        else push(StudioRoute.WorkspaceList)
-                    },
+                    onOpenWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
                     onNavigateToExtensions = { push(StudioRoute.Extensions) },
                     onOpenSettings = { push(StudioRoute.Settings) },
                 )
