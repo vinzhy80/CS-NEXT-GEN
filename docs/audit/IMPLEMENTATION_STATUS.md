@@ -15,8 +15,10 @@
 - Current CS provider registry, provider settings, model catalogue, task router, LLM hub, CLI, media acquisition, asset workers and usage tracker.
 - CS-next Workspace/Project, reference, research/evidence, planning, content, asset library, edit timeline, render queue, QC, knowledge, account metadata and export domain modules.
 - Namespace collision between the legacy `engine/assets/` worker package and CS-next project asset registry resolved by moving the CS-next registry to `engine/asset_records.py`.
-- `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project/DNA, source discovery and capture, research ledger, planning, render queue, QC, content and manual export operations; it also exposes bounded evidence-backed Project context. No arbitrary shell or third-party publishing.
-- Android Workspace list now surfaces CS-next Workspace records; details show and edit Workspace DNA, list Projects, allow Project creation, and pass the selected Workspace/Project IDs into Chat.
+- `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project, source discovery/capture, text reference breakdown and persistence, research ledger, planning, render queue, QC, content and manual export operations; it also exposes bounded evidence-backed Project context. DNA writes are blocked from model tools and proposed changes must be saved in the Workspace UI. No arbitrary shell or third-party publishing.
+- Auto Router now hard-requires verified function-calling capability for tool-dependent direct/no-auth/local model routes; CLI adapters retain their own execution contract.
+- The scoped MCP server has a distinct context profile with multimodal reference-inspection tools; internal Chat is instructed only about tools it actually exposes. MCP DNA changes are proposal-only.
+- Android Workspace navigation now surfaces CS-next Workspace records only; legacy Workspace records remain stored but are not mixed into the CS-next Workspace list or Home research selector. Details show/edit DNA, list Projects, allow Project creation, and bind the selected Workspace ID to an isolated Chat session.
 - Android JVM unit tests and instrumented device-acceptance tests from the source app are present. The ARM64 build script runs JVM unit tests before assembling the APK.
 - Paid Gemini/OpenRouter models are exposed for manual selection when verified model/pricing catalogue data is available. Auto Router remains restricted to explicitly verified free models.
 - Root `AGENTS.md` and product constitution now describe the destination architecture and operating rules.
@@ -35,7 +37,7 @@
 - Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
 - Real provider connectivity and paid billing behavior.
 - Media acquisition, FFmpeg render, timeline preview, QC, export and restart recovery on device.
-- Workspace list and details now surface CS-next UUID Workspaces and Projects alongside legacy Workspace records. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
+- Workspace list and Home no longer surface legacy Workspace records. Legacy data is preserved in its separate runtime area. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
 - Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
 - The standalone `AgentOrchestrator` is present but is not yet the Android Chat's execution loop; current Chat uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
 
