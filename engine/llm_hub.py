@@ -999,7 +999,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "name": "csnext_workspace",
         "description": (
             "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Project, " 
-            "Reference Library, riset berbukti, planning, edit project, QC, content, dan export. "
+            "Reference Library, riset berbukti, planning, edit project, render queue, QC, content, paket posting manual dan export. "
             "Tool ini lokal dan allowlisted; bukan shell dan tidak mengunggah atau mempublikasikan ke platform. "
             "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
             "Project-specific operation memerlukan project_id; gunakan list_projects untuk ID. "
