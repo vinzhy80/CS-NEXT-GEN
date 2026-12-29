@@ -193,6 +193,9 @@ process.on('exit', () => {
       else process.kill(-child.pid, 'SIGKILL');
     } catch (_) {}
   }
+  if (csNextRenderWorkerProcess && csNextRenderWorkerProcess.pid) {
+    try { csNextRenderWorkerProcess.kill('SIGTERM'); } catch (_) {}
+  }
 });
 
 function assertWorkspaceNotRendering(workspaceName, jobs = renderJobs, deleting = deletingWorkspaces) {
