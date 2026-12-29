@@ -26,7 +26,6 @@ JAVA_MAJOR="$(java -version 2>&1 | sed -n '1s/.*version "\([0-9]*\).*/\1/p')"
 [ -d "$BUILD_TOOLS" ] || fail "Android Build Tools 34.0.0 belum terpasang."
 [ -x "$BUILD_TOOLS/aapt" ] || fail "aapt tidak ditemukan di $BUILD_TOOLS."
 [ -x "$BUILD_TOOLS/apksigner" ] || fail "apksigner tidak ditemukan di $BUILD_TOOLS."
-[ -s "$ANDROID_DIR/gradle/wrapper/gradle-wrapper.jar" ] || fail "Gradle wrapper JAR tidak ditemukan."
 
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
