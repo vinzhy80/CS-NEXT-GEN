@@ -910,6 +910,12 @@ class BridgeTests(unittest.TestCase):
         })
 
         with self.assertRaises(PermissionError):
+            dispatch("content.update", {
+                "workspace_id": wid, "project_id": pid, "id": content["id"],
+                "status": "approved", "approval_confirmed": True,
+            })
+
+        with self.assertRaises(PermissionError):
             dispatch("publication.add", {
                 "workspace_id": wid, "project_id": pid, "id": content["id"],
                 "platform": "YouTube", "status": "published",
