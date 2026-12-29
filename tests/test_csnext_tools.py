@@ -87,6 +87,28 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertIn(workspace["id"], context["system_prompt"])
             self.assertIn(project["id"], context["system_prompt"])
 
+    def test_workspace_and_project_creation_reject_malformed_objects(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            with self.assertRaisesRegex(ValueError, "dna harus berupa objek"):
+                execute_csnext_tool({
+                    "operation": "create_workspace",
+                    "name": "Invalid DNA",
+                    "dna": ["not", "an", "object"],
+                })
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace",
+                "name": "Valid Workspace",
+            }))
+            with self.assertRaisesRegex(ValueError, "creative_overrides harus berupa objek"):
+                execute_csnext_tool({
+                    "operation": "create_project",
+                    "workspace_id": workspace["id"],
+                    "title": "Invalid Project",
+                    "creative_overrides": ["not", "an", "object"],
+                })
+
     def test_content_approval_requires_explicit_confirmation(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
