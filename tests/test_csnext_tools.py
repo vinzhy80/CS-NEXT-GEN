@@ -227,6 +227,65 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertEqual(result["capture"]["text_excerpt"], "Captured primary source text.")
             self.assertEqual(result["reference"]["analysis"]["capture_status"], "captured")
 
+    def test_reference_breakdown_can_be_analyzed_and_persisted(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Reference Breakdown Studio"
+            }))
+            project = json.loads(execute_csnext_tool({
+                "operation": "create_project",
+                "workspace_id": workspace["id"],
+                "title": "Reference breakdown",
+            }))
+            capture = {
+                "capture_state": "captured",
+                "captured_at": "2026-12-29T00:00:00Z",
+                "content_type": "text/html",
+                "final_url": "https://example.org/reference",
+                "text_sha256": "sha-reference",
+                "text": "POV: when everything goes wrong. Yeah right, this is great. Wkwk.",
+                "http_status": 200,
+                "body_bytes": 160,
+                "verification_state": "captured",
+            }
+            with patch("engine.source_capture.capture_source", return_value=capture):
+                captured = json.loads(execute_csnext_tool({
+                    "operation": "capture_reference",
+                    "workspace_id": workspace["id"],
+                    "project_id": project["id"],
+                    "source_url": "https://example.org/reference",
+                    "title": "Reference sample",
+                    "source_type": "video",
+                }))
+            reference_id = captured["reference"]["id"]
+            breakdown = json.loads(execute_csnext_tool({
+                "operation": "analyze_reference",
+                "workspace_id": workspace["id"],
+                "project_id": project["id"],
+                "reference_id": reference_id,
+            }))
+            self.assertEqual(breakdown["lexical_analysis"]["analysis_state"], "text_signals_only")
+            self.assertIn("REFERENCE MATERIAL JSON", breakdown["analysis_prompt"])
+            self.assertIn("Yeah right", breakdown["analysis_prompt"])
+
+            saved = json.loads(execute_csnext_tool({
+                "operation": "update_reference",
+                "workspace_id": workspace["id"],
+                "project_id": project["id"],
+                "reference_id": reference_id,
+                "reference_status": "analyzed",
+                "analysis": {
+                    "analysis_state": "agent_reviewed",
+                    "content_modes": ["humor", "storytelling"],
+                    "confidence": "medium",
+                    "unknowns": ["visual edit and audio not inspected"],
+                },
+            }))
+            self.assertEqual(saved["status"], "analyzed")
+            self.assertEqual(saved["analysis"]["analysis_state"], "agent_reviewed")
+
     def test_render_queue_is_exposed_without_external_agent_runtime(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
