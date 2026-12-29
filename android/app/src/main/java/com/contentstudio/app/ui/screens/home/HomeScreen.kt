@@ -63,7 +63,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenSettings: () -> Unit,
     onSendPrompt: (String) -> Unit,
-    onOpenWorkspace: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val colors = StudioPalette.current
@@ -74,7 +73,6 @@ fun HomeScreen(
     val researchMode by StudioSettings.researchMode.collectAsState()
     val hubProvider by ChatController.hubProvider.collectAsState()
     val attachments by ChatController.pendingAttachments.collectAsState()
-    val workspaces by StudioRepository.workspaces.collectAsState()
 
     val pickAttachment = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -82,10 +80,6 @@ fun HomeScreen(
         if (uri != null) {
             ChatController.addAttachment(uri.toString())
         }
-    }
-
-    LaunchedEffect(Unit) {
-        runCatching { StudioRepository.refreshWorkspaces() }
     }
 
     fun submit() {
@@ -255,14 +249,9 @@ fun HomeScreen(
     when (sheet) {
         HomeSheet.RESEARCH -> ResearchModeSheet(
             current = researchMode,
-            workspaces = workspaces,
             onSelectMode = {
                 StudioSettings.setResearchMode(it)
                 sheet = null
-            },
-            onOpenWorkspace = {
-                sheet = null
-                onOpenWorkspace(it)
             },
             onDismiss = { sheet = null }
         )
