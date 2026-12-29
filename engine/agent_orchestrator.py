@@ -169,12 +169,16 @@ class AgentOrchestrator:
             run.updated_at = time.time()
             self.store.save(run)
             return run
-        result = self._execute(pending["name"], pending["arguments"])
-        run.messages.append({"role": "tool", "name": pending["name"], "content": self._encode_result(result)})
-        run.status = "running"
+        try:
+            result = self._execute(pending["name"], pending["arguments"])
+            run.messages.append({"role": "tool", "name": pending["name"], "content": self._encode_result(result)})
+            run.status = "running"
+        except Exception as exc:
+            run.status = "failed"
+            run.error = str(exc)[:1000]
         run.updated_at = time.time()
         self.store.save(run)
-        return self._advance(run)
+        return self._advance(run) if run.status == "running" else run
 
     def cancel(self, run_id: str) -> AgentRun:
         run = self.store.get(run_id)
