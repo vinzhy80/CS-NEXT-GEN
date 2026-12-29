@@ -526,7 +526,7 @@ def build_agent_context(
             "For text-only reference breakdown, use cs.analyze_reference_text and distinguish lexical cues from semantic conclusions. "
             "For multimodal breakdown, use cs.inspect_reference_media, inspect the actual returned image/audio payloads, "
             "then persist only evidence-grounded results with cs.save_reference_media_analysis and its one-time inspection token. "
-            "Extracted files alone are not analysis. Never claim visual/audio observations for undelivered or uninspected payloads. "
+            "extracted files alone are not analysis. Never claim visual/audio observations for undelivered or uninspected payloads. "
             "Workspace DNA changes are proposals only; the user saves them in the Workspace UI. "
         )
     else:
