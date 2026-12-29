@@ -456,7 +456,12 @@ object ChatController {
                             }
                         }
                     }
-                    _sessions.value = list
+                    val activeCsNextWorkspaceId = LinuxRuntimeManager.activeCsNextWorkspaceId.value
+                    val scopedSessions = list.filter { item ->
+                        if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank()
+                        else item.csNextWorkspaceId == activeCsNextWorkspaceId
+                    }
+                    _sessions.value = scopedSessions
                     // Keep the "still unselected?" check and initial load reservation
                     // atomic with sendMessage/loadSession. Otherwise an initial refresh
                     // can observe a blank session, pause, then activate its stale result
@@ -464,7 +469,8 @@ object ChatController {
                     synchronized(sendLock) {
                         if (_activeSessionId.value.isBlank()) {
                             val activeFromRes = res.optString("active_session_id", "")
-                            val initialSessionId = activeFromRes.ifBlank { list.firstOrNull()?.id.orEmpty() }
+                            val initialSessionId = activeFromRes.takeIf { id -> scopedSessions.any { it.id == id } }
+                                ?: scopedSessions.firstOrNull()?.id.orEmpty()
                             if (initialSessionId.isNotBlank()) {
                                 loadSession(initialSessionId)
                             }
