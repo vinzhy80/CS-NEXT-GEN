@@ -914,11 +914,12 @@ class BridgeTests(unittest.TestCase):
                 "workspace_id": wid, "project_id": pid, "id": content["id"],
                 "platform": "YouTube", "status": "published",
             })
-        approved_publication = dispatch("publication.add", {
-            "workspace_id": wid, "project_id": pid, "id": content["id"],
-            "platform": "YouTube", "status": "published", "approval_confirmed": True,
-        })
-        self.assertEqual(approved_publication["status"], "published")
+        # A model-supplied approval flag cannot bypass the UI approval gate.
+        with self.assertRaises(PermissionError):
+            dispatch("publication.add", {
+                "workspace_id": wid, "project_id": pid, "id": content["id"],
+                "platform": "YouTube", "status": "published", "approval_confirmed": True,
+            })
 
         context = post("agent.context", {
             "workspace_id": wid, "project_id": pid,
