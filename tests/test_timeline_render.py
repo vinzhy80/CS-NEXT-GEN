@@ -1082,10 +1082,12 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
-        source_ffmpeg = Path("/opt/freebuff/ffmpeg/bin/ffmpeg")
-        source_ffprobe = Path("/opt/freebuff/ffmpeg/bin/ffprobe")
-        if not source_ffmpeg.is_file() or not source_ffprobe.is_file():
+        ffmpeg_path = shutil.which("ffmpeg")
+        ffprobe_path = shutil.which("ffprobe")
+        if not ffmpeg_path or not ffprobe_path:
             self.skipTest("Real ffmpeg/ffprobe tidak tersedia di lingkungan ini")
+        source_ffmpeg = Path(ffmpeg_path)
+        source_ffprobe = Path(ffprobe_path)
         self.env = patch.dict(os.environ, {
             "CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces"),
             "CSNEXT_FFMPEG": str(source_ffmpeg),
