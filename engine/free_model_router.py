@@ -1,9 +1,12 @@
-"""Free-only hosted LLM routing for CS-NEXT-GEN.
+"""Free-only hosted model backends for CS-NEXT-GEN.
 
-No model is bundled or run on-device. Credentials are read from environment
-variables and are never written to run state. Every route is pinned to a model
-whose provider currently documents a no-cost tier; OpenRouter is accepted only
-when the configured model ID ends in :free. There is deliberately no paid route.
+Primary: OpenRouter's openrouter/free router. It selects only currently
+available free models and can filter for tool-calling/image capabilities.
+Optional fallback: Gemini Developer API, enabled only after the operator
+explicitly confirms that the key belongs to a Free-tier AI Studio project.
+
+No model runs on-device. There is no Groq paid endpoint, paid fallback,
+model alias that can silently bill, or external framework dependency.
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ from typing import Any, Callable, Mapping
 
 MAX_RESPONSE_BYTES = 2_000_000
 TIMEOUT_SECONDS = 45
+GEMINI_FREE_CONFIRM_ENV = "CS_GEMINI_FREE_TIER_CONFIRMED"
 
 
 class FreeModelError(RuntimeError):
@@ -32,45 +36,45 @@ class FreeEndpoint:
     free_models: tuple[str, ...] = ()
 
 
-# IDs are deliberately explicit. Update them only after checking the provider's
-# current free-tier catalogue; do not replace with a generic paid model alias.
 _ENDPOINTS = (
     FreeEndpoint(
-        "groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1",
-        "openai/gpt-oss-120b", "CS_GROQ_MODEL",
-        ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+        "openrouter",
+        "OPENROUTER_API_KEY",
+        "https://openrouter.ai/api/v1",
+        "openrouter/free",
+        "CS_OPENROUTER_MODEL",
     ),
     FreeEndpoint(
-        "gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai",
-        "gemini-3.8-flash", "CS_GEMINI_MODEL",
+        "gemini",
+        "GEMINI_API_KEY",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "gemini-3.8-flash",
+        "CS_GEMINI_MODEL",
         ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"),
     ),
-    FreeEndpoint(
-        "openrouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1",
-        "", "CS_OPENROUTER_MODEL",
-    ),
 )
+
+
+def _truthy(value: str | None) -> bool:
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _selected_model(endpoint: FreeEndpoint, environ: Mapping[str, str]) -> str:
     model = (environ.get(endpoint.model_env) or endpoint.default_model).strip()
     if endpoint.provider == "openrouter":
-        if not model or not model.endswith(":free"):
-            raise FreeModelError("OpenRouter hanya menerima model dengan akhiran :free.")
+        if model != "openrouter/free" and not model.endswith(":free"):
+            raise FreeModelError(
+                "OpenRouter hanya menerima openrouter/free atau ID model berakhiran :free."
+            )
     elif model not in endpoint.free_models:
         raise FreeModelError(
-            f"Model {model!r} tidak ada dalam allowlist free {endpoint.provider}."
+            f"Model {model!r} tidak ada dalam daftar model gratis Gemini yang diizinkan."
         )
     return model
 
 
 def _normalise_messages(messages: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Convert orchestrator history to portable chat messages.
-
-    The orchestrator persists tool output as named tool messages without
-    provider-specific call IDs. Reframe those outputs as clearly labelled
-    assistant-context messages so all OpenAI-compatible endpoints can resume.
-    """
+    """Convert persisted orchestrator history to OpenAI-compatible messages."""
     normalised: list[dict[str, str]] = []
     for item in messages:
         role = str(item.get("role") or "user")
@@ -92,7 +96,11 @@ def _tool_schema(tools: list[dict[str, str]]) -> list[dict[str, Any]]:
         "function": {
             "name": item["name"],
             "description": item.get("description") or item["name"],
-            "parameters": {"type": "object", "properties": {}, "additionalProperties": True},
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": True,
+            },
         },
     } for item in tools]
 
@@ -112,11 +120,13 @@ def _decode_response(payload: bytes) -> Mapping[str, Any]:
         try:
             function = call["function"]
             arguments = json.loads(function.get("arguments") or "{}")
+            name = function["name"]
         except (KeyError, TypeError, json.JSONDecodeError) as exc:
             raise FreeModelError("Argumen tool dari model tidak valid.") from exc
-        if not isinstance(arguments, dict):
-            raise FreeModelError("Argumen tool harus berupa objek JSON.")
-        return {"type": "tool_call", "name": function["name"], "arguments": arguments}
+        if not isinstance(arguments, dict) or not isinstance(name, str):
+            raise FreeModelError("Nama tool atau argumennya tidak valid.")
+        return {"type": "tool_call", "name": name, "arguments": arguments}
+
     content = message.get("content")
     if not isinstance(content, str):
         raise FreeModelError("Model tidak mengembalikan teks atau tool call.")
@@ -124,7 +134,7 @@ def _decode_response(payload: bytes) -> Mapping[str, Any]:
 
 
 class FreeModelRouter:
-    """Callable adapter for AgentOrchestrator; only documented free routes."""
+    """Callable adapter for AgentOrchestrator; every enabled route is free-only."""
 
     def __init__(
         self,
@@ -136,16 +146,41 @@ class FreeModelRouter:
         self.opener = opener or urllib.request.urlopen
         self.timeout = timeout
         self.last_provider: str | None = None
+        self.last_model: str | None = None
 
     def configured_routes(self) -> list[tuple[FreeEndpoint, str, str]]:
-        routes = []
+        routes: list[tuple[FreeEndpoint, str, str]] = []
         for endpoint in _ENDPOINTS:
             key = (self.environ.get(endpoint.api_key_env) or "").strip()
             if not key:
                 continue
+            if endpoint.provider == "gemini" and not _truthy(
+                self.environ.get(GEMINI_FREE_CONFIRM_ENV)
+            ):
+                continue
             model = _selected_model(endpoint, self.environ)
             routes.append((endpoint, key, model))
         return routes
+
+    def status(self) -> dict[str, Any]:
+        routes = self.configured_routes()
+        return {
+            "ready": bool(routes),
+            "providers": [
+                {"provider": endpoint.provider, "model": model, "free_only": True}
+                for endpoint, _key, model in routes
+            ],
+            "missing": [
+                name for name in ("OPENROUTER_API_KEY",)
+                if not (self.environ.get(name) or "").strip()
+            ],
+            "gemini_requires_confirmation": bool(
+                (self.environ.get("GEMINI_API_KEY") or "").strip()
+                and not _truthy(self.environ.get(GEMINI_FREE_CONFIRM_ENV))
+            ),
+            "paid_fallback": False,
+            "on_device_model": False,
+        }
 
     def __call__(
         self, messages: list[dict[str, Any]], tools: list[dict[str, str]]
@@ -153,9 +188,11 @@ class FreeModelRouter:
         routes = self.configured_routes()
         if not routes:
             raise FreeModelError(
-                "Belum ada provider gratis yang dikonfigurasi. Tambahkan GROQ_API_KEY, "
-                "GEMINI_API_KEY, atau OPENROUTER_API_KEY dengan model free yang valid."
+                "Belum ada backend gratis aktif. Atur OPENROUTER_API_KEY. "
+                "Gemini opsional hanya aktif jika GEMINI_API_KEY berasal dari "
+                "proyek AI Studio Free tier dan CS_GEMINI_FREE_TIER_CONFIRMED=true."
             )
+
         failures: list[str] = []
         for endpoint, key, model in routes:
             body: dict[str, Any] = {
@@ -167,14 +204,20 @@ class FreeModelRouter:
             if schemas:
                 body["tools"] = schemas
                 body["tool_choice"] = "auto"
+
+            headers = {
+                "Authorization": "Bearer " + key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            }
+            if endpoint.provider == "openrouter":
+                headers["HTTP-Referer"] = "https://github.com/vinzhy80/CS-NEXT-GEN"
+                headers["X-Title"] = "CS-NEXT-GEN"
+
             request = urllib.request.Request(
                 endpoint.base_url.rstrip("/") + "/chat/completions",
                 data=json.dumps(body).encode("utf-8"),
-                headers={
-                    "Authorization": "Bearer " + key,
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                },
+                headers=headers,
                 method="POST",
             )
             try:
@@ -182,17 +225,22 @@ class FreeModelRouter:
                     raw = response.read(MAX_RESPONSE_BYTES + 1)
                 result = _decode_response(raw)
                 self.last_provider = endpoint.provider
+                self.last_model = model
                 return result
             except urllib.error.HTTPError as exc:
-                # Only retry transient throttling/server failures. Auth, policy,
-                # and malformed-request errors are surfaced instead of hidden.
+                # Never mask auth, billing, policy, or malformed-request errors.
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise FreeModelError(
                         f"{endpoint.provider} menolak permintaan (HTTP {exc.code})."
                     ) from exc
                 failures.append(f"{endpoint.provider}: HTTP {exc.code}")
             except (TimeoutError, urllib.error.URLError, OSError) as exc:
-                failures.append(f"{endpoint.provider}: koneksi/timeout ({type(exc).__name__})")
+                failures.append(
+                    f"{endpoint.provider}: koneksi/timeout ({type(exc).__name__})"
+                )
             except FreeModelError as exc:
                 failures.append(f"{endpoint.provider}: {exc}")
-        raise FreeModelError("Semua rute gratis gagal: " + "; ".join(failures))
+
+        raise FreeModelError(
+            "Semua backend gratis yang aktif gagal: " + "; ".join(failures)
+        )
