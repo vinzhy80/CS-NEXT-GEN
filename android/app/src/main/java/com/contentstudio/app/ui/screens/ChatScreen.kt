@@ -173,6 +173,12 @@ fun ChatScreen(
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
+    val visibleSessions = remember(sessions, activeCsNextWorkspaceId) {
+        sessions.filter { item ->
+            if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank()
+            else item.csNextWorkspaceId == activeCsNextWorkspaceId
+        }
+    }
     // This Chat surface is CS-next only. Legacy Workspace state remains stored
     // separately but is never selected or injected into the current agent context.
     val activeWorkspace = ""
@@ -459,8 +465,8 @@ fun ChatScreen(
 
         // Strip tab sesi: pindah antar sesi tanpa kehilangan progres yang berjalan.
         val runningSessionIds by ChatController.runningSessionIds.collectAsState()
-        val sessionTabs = remember(sessions, activeSessionId, runningSessionIds) {
-            val base = sessions.take(8).map {
+        val sessionTabs = remember(visibleSessions, activeSessionId, runningSessionIds) {
+            val base = visibleSessions.take(8).map {
                 Triple(it.id, it.title.ifBlank { "Sesi Baru" }, runningSessionIds.contains(it.id))
             }
             if (activeSessionId.isNotBlank() && base.none { it.first == activeSessionId }) {
@@ -1282,7 +1288,7 @@ fun ChatScreen(
                         color = TextPrimary
                     )
                     Text(
-                        text = "${sessions.size} sesi",
+                        text = "${visibleSessions.size} sesi",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         color = TextMuted
@@ -1326,7 +1332,7 @@ fun ChatScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val filteredSessions = sessions.filter {
+                val filteredSessions = visibleSessions.filter {
                     historySearchQuery.isBlank() || it.title.contains(historySearchQuery.trim(), ignoreCase = true)
                 }
 
