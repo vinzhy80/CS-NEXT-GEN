@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from engine.assets import get_asset, list_assets
+from engine.asset_records import get_asset, list_assets
 from engine.file_lock import serialized_update
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
