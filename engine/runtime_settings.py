@@ -1,10 +1,10 @@
-"""Workspace-scoped provider/model settings for Cybara agent inference.
+"""Workspace-scoped model selection policy for the CS-owned agent runtime.
 
-Only the chosen provider, model, tier, and explicit user confirmation flags
-are stored. Provider API keys are never accepted or persisted here; the app
-and the Cybara gateway own credentials. A paid model requires explicit
-``paid_use_approved=True`` consent. There is no automatic provider or model
-fallback.
+This module stores provider/model choices and explicit billing consent only.
+It does not host a model, call a provider, or require a separate agent gateway.
+Credentials and inference requests remain under the Android app's provider
+hub (engine.llm_hub / engine.provider_config). Paid models require explicit
+``paid_use_approved=True`` consent; no paid fallback is implicit.
 """
 from __future__ import annotations
 
