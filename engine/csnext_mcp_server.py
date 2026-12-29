@@ -773,7 +773,9 @@ def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, st
         instruction = args.get("current_instruction")
         if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 4000:
             raise MCPError("current_instruction must contain 1–4000 characters")
-        return build_agent_context(workspace_id, project_id, current_instruction=instruction)
+        return build_agent_context(
+            workspace_id, project_id, current_instruction=instruction, agent_interface="mcp"
+        )
     if name == "cs.analyze_reference_text":
         reference = get_reference(workspace_id, project_id, args["reference_id"])
         profile = analyze_reference_text(
