@@ -538,7 +538,7 @@ def build_agent_context(
             "discover_sources, discover_media, capture_reference, analyze_reference, and update_reference; "
             "list/create Workspace references and knowledge; list/create/update Project references and research; "
             "create/get/validate plans; build/list/get edits; run quality_check; create/list/get/update content; "
-            "and list/create archive exports. Discover candidate sources from limited public indexes; "
+            "and list/create archive exports. discover candidate sources from limited public indexes; "
             "discovery results are candidates, and capture_reference stores a bounded source capture; neither alone proves a claim. "
             "Media discovery does not download/import an asset or clear its rights. "
             "Do not invent tools such as media import, rights review, multimodal inspection, rendering, or publishing when they are not exposed. "
