@@ -98,6 +98,25 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
 
     workspace_id = _resolve_workspace_id(args, active_workspace)
 
+    if operation == "discover_sources":
+        from engine.research_discovery import search_public_sources
+        return _safe_result(search_public_sources(
+            _required_text(args, "query"),
+            provider=str(args.get("search_provider") or "wikipedia"),
+            limit=int(args.get("limit") or 10),
+            offset=int(args.get("offset") or 0),
+            timeout=float(args.get("timeout") or 8.0),
+        ))
+
+    if operation == "discover_media":
+        from engine.research_discovery import search_media_sources
+        return _safe_result(search_media_sources(
+            _required_text(args, "query"),
+            media_type=str(args.get("media_type") or "image"),
+            limit=int(args.get("limit") or 10),
+            timeout=float(args.get("timeout") or 8.0),
+        ))
+
     if operation == "get_workspace":
         from engine.workspaces import get_workspace
         return _safe_result(get_workspace(workspace_id))
@@ -210,6 +229,43 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             notes=str(args.get("notes") or ""),
             tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
         ))
+
+    if operation == "capture_reference":
+        from engine.references import create_reference, update_reference
+        from engine.source_capture import capture_source
+        source_url = _required_text(args, "source_url")
+        captured = capture_source(source_url)
+        title = str(args.get("title") or captured.get("title") or source_url)
+        record = create_reference(
+            workspace_id, project_id, title,
+            source_url=source_url,
+            source_type=str(args.get("source_type") or "website"),
+            creator=str(args.get("creator") or ""),
+            notes=str(args.get("notes") or ""),
+            tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
+        )
+        analysis = {
+            "capture_status": "captured",
+            "captured_at": captured.get("captured_at", ""),
+            "content_type": captured.get("content_type", ""),
+            "final_url": captured.get("final_url", source_url),
+            "sha256": captured.get("sha256", ""),
+            "text_excerpt": str(captured.get("text") or "")[:12_000],
+        }
+        updated = update_reference(
+            workspace_id, project_id, record["id"], analysis=analysis
+        )
+        return _safe_result({
+            "reference": updated,
+            "capture": {
+                "title": captured.get("title", ""),
+                "content_type": captured.get("content_type", ""),
+                "captured_at": captured.get("captured_at", ""),
+                "sha256": captured.get("sha256", ""),
+                "text_excerpt": str(captured.get("text") or "")[:12_000],
+            },
+            "notice": "Source capture is provenance, not independent fact verification.",
+        })
 
     if operation == "list_research":
         from engine.research import list_research_items
