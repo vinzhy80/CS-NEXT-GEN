@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
-from engine.assets import import_asset
+from engine.asset_records import import_asset
 from engine.projects import _project_dir, get_project
 from engine.references import get_reference, update_reference
 from engine.source_capture import (
