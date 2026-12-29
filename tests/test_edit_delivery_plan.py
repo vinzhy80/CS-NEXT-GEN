@@ -11,7 +11,7 @@ from unittest.mock import patch
 from engine.artifacts import create_artifact
 from engine.asset_records import get_asset, import_asset, open_asset_stream
 from engine.bridge import dispatch
-from engine.cs_mcp_server import TOOLS, handle_message
+from engine.csnext_mcp_server import TOOLS, handle_message
 from engine.editing import (
     compare_edit_revisions, create_edit_project, list_edit_projects, plan_adaptive_edit,
     update_edit_project,
