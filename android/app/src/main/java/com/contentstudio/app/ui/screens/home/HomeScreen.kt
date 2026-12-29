@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.data.StudioSettings
 import com.contentstudio.app.runtime.ChatController
-import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.ui.components.StudioModelPickerSheet
 import com.contentstudio.app.ui.theme.StudioPalette
 
