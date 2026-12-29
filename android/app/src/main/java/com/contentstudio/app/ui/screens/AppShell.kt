@@ -163,7 +163,7 @@ fun AppShell(
 
     BackHandler {
         when (route) {
-            is StudioRoute.Workspace -> {
+            is StudioRoute.Workspace, is StudioRoute.CsNextWorkspace -> {
                 stack.removeAt(stack.lastIndex)
                 if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
                     stack.add(StudioRoute.WorkspaceList)
@@ -205,6 +205,7 @@ fun AppShell(
         is StudioRoute.Home,
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
+        is StudioRoute.CsNextWorkspace,
         is StudioRoute.Gallery -> true
 
         else -> false
