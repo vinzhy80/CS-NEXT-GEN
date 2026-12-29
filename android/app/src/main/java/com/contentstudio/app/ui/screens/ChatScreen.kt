@@ -50,11 +50,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import android.content.Intent
 import android.media.MediaPlayer
@@ -85,7 +83,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -117,7 +114,6 @@ import com.contentstudio.app.ui.components.StudioModelPickerSheet
 import com.contentstudio.app.ui.components.StudioThinkingBlock
 import androidx.activity.compose.BackHandler
 import com.contentstudio.app.runtime.StockMediaItem
-import com.contentstudio.app.runtime.WorkspaceSummary
 import com.contentstudio.app.ui.theme.StudioAccent
 import com.contentstudio.app.ui.theme.StudioDangerBg
 import com.contentstudio.app.ui.theme.StudioDangerRed
@@ -160,7 +156,7 @@ private fun prettyModelName(raw: String): String {
 @Composable
 fun ChatScreen(
     modifier: Modifier = Modifier,
-    onOpenBoard: () -> Unit = {},
+    onOpenWorkspace: (String) -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onOpenSettings: () -> Unit = {}
 ) {
@@ -192,8 +188,6 @@ fun ChatScreen(
     val hubModel by ChatController.hubModel.collectAsState()
     val hubQuotaStatus by ChatController.hubQuotaStatus.collectAsState()
 
-    val projectsList = remember { mutableStateListOf<WorkspaceSummary>() }
-    var showProjectSheet by remember { mutableStateOf(false) }
     var showHistorySheet by remember { mutableStateOf(false) }
     var showToolsSheet by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
@@ -213,10 +207,9 @@ fun ChatScreen(
 
     val listState = rememberLazyListState()
 
-    val chatHasOverlay = showProjectSheet || showHistorySheet || showToolsSheet || showModelPicker || showMentionPicker || editMessageTarget != null || previewMediaTarget != null
+    val chatHasOverlay = showHistorySheet || showToolsSheet || showModelPicker || showMentionPicker || editMessageTarget != null || previewMediaTarget != null
     BackHandler(enabled = chatHasOverlay) {
         when {
-            showProjectSheet -> showProjectSheet = false
             showHistorySheet -> showHistorySheet = false
             showToolsSheet -> showToolsSheet = false
             showModelPicker -> showModelPicker = false
@@ -351,67 +344,31 @@ fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left: pil proyek aktif + shortcut Board 1 ketuk
+            // Active CS-next Workspace; opens its DNA and Project controls.
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MatteSurface)
-                    .clickable(enabled = false) {
-                        scope.launch(Dispatchers.IO) {
-                            val loaded = parseWorkspacesJson(LinuxRuntimeManager.listWorkspaces())
-                            withContext(Dispatchers.Main) {
-                                projectsList.clear()
-                                projectsList.addAll(loaded)
-                                showProjectSheet = true
-                            }
-                        }
+                    .clickable(enabled = activeCsNextWorkspaceId.isNotBlank()) {
+                        onOpenWorkspace(activeCsNextWorkspaceId)
                     }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Folder,
-                        contentDescription = null,
-                        tint = if (activeWorkspace.isNotBlank()) StudioAccent else TextMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (activeCsNextWorkspaceId.isNotBlank()) "CS-next Workspace" else activeWorkspace.ifBlank { "No Project" },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (activeWorkspace.isNotBlank()) TextPrimary else TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 96.dp)
-                    )
-                }
-            }
-
-            // Pemilih model HANYA ada di baris kontrol Composer bawah
-            // (satu sumber kebenaran, konsisten dengan layar Beranda).
-
-            // Shortcut 1 ketuk: buka Project Board proyek aktif tanpa pindah tab
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = activeWorkspace.isNotBlank()) { onOpenBoard() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = "Board",
-                    tint = if (activeWorkspace.isNotBlank()) TextPrimary else TextMuted,
-                    modifier = Modifier.size(20.dp)
+                Text(
+                    text = if (activeCsNextWorkspaceId.isNotBlank()) {
+                        "Workspace · ${activeCsNextWorkspaceId.take(8)}"
+                    } else {
+                        "Pilih Workspace"
+                    },
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (activeCsNextWorkspaceId.isNotBlank()) TextPrimary else TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 150.dp)
                 )
-            }
             }
 
             // Right: New Chat & History (no border box)
@@ -1167,101 +1124,6 @@ fun ChatScreen(
             onDismiss = { showModelPicker = false },
             onOpenSettings = onOpenSettings
         )
-    }
-
-    // ── MODAL SHEET: PROJECT SWITCHER ────────────────────────────────────────
-    if (showProjectSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showProjectSheet = false },
-            containerColor = StudioSurface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = "Pilih Proyek Aktif",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Option: No Project
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (activeWorkspace.isBlank()) MatteElevated else Color.Transparent)
-                        .clickable {
-                            LinuxRuntimeManager.setActiveWorkspace("")
-                            showProjectSheet = false
-                        }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "No Project",
-                        fontSize = 13.sp,
-                        color = if (activeWorkspace.isBlank()) TextPrimary else TextSecondary
-                    )
-                    if (activeWorkspace.isBlank()) {
-                        Icon(
-                            imageVector = Icons.Outlined.Check,
-                            contentDescription = null,
-                            tint = StudioSage,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                projectsList.forEach { proj ->
-                    val isSelected = proj.name == activeWorkspace
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) MatteElevated else Color.Transparent)
-                            .clickable {
-                                LinuxRuntimeManager.setActiveWorkspace(proj.name)
-                                showProjectSheet = false
-                            }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = proj.name,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "${proj.aspectRatio} | ${proj.stage}",
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = TextMuted
-                            )
-                        }
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = StudioSage,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
     }
 
     // ── MODAL SHEET: SESSION HISTORY ─────────────────────────────────────────
@@ -2594,25 +2456,4 @@ private fun InlineErrorCard(
             }
         }
     }
-}
-
-private fun parseWorkspacesJson(res: org.json.JSONObject): List<WorkspaceSummary> {
-    if (res.optString("status") != "ok") return emptyList()
-    val arr = res.optJSONArray("workspaces") ?: return emptyList()
-    val list = mutableListOf<WorkspaceSummary>()
-    for (i in 0 until arr.length()) {
-        val obj = arr.optJSONObject(i) ?: continue
-        list.add(
-            WorkspaceSummary(
-                name = obj.optString("name", ""),
-                path = obj.optString("path", ""),
-                filesCount = obj.optInt("files_count", 0),
-                updatedAt = obj.optLong("updated_at", 0L),
-                channelId = obj.optString("channel_id", ""),
-                aspectRatio = obj.optString("aspect_ratio", "9:16"),
-                stage = obj.optString("stage", "script")
-            )
-        )
-    }
-    return list
 }
