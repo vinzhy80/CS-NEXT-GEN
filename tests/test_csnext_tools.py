@@ -129,7 +129,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                 "content_type": "article",
                 "body": "Draft body",
             }))
-            with self.assertRaisesRegex(ValueError, "persetujuan eksplisit"):
+            with self.assertRaisesRegex(PermissionError, "aksi UI"):
                 execute_csnext_tool({
                     "operation": "update_content",
                     "workspace_id": workspace["id"],
@@ -137,15 +137,16 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                     "content_id": content["id"],
                     "content_status": "approved",
                 })
-            approved = json.loads(execute_csnext_tool({
-                "operation": "update_content",
-                "workspace_id": workspace["id"],
-                "project_id": project["id"],
-                "content_id": content["id"],
-                "content_status": "approved",
-                "approval_confirmed": True,
-            }))
-            self.assertEqual(approved["status"], "approved")
+            # A model-supplied approval flag is not trusted either.
+            with self.assertRaisesRegex(PermissionError, "aksi UI"):
+                execute_csnext_tool({
+                    "operation": "update_content",
+                    "workspace_id": workspace["id"],
+                    "project_id": project["id"],
+                    "content_id": content["id"],
+                    "content_status": "approved",
+                    "approval_confirmed": True,
+                })
 
     def test_research_discovery_is_exposed_through_allowlisted_tool(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
