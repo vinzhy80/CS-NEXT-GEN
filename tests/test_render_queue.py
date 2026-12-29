@@ -139,6 +139,46 @@ class RenderQueueContractTests(unittest.TestCase):
             )
         self.assertEqual(fetched["status"], "running")
 
+    def test_short_lived_api_can_cancel_job_owned_by_persistent_worker(self):
+        with patch.dict(os.environ, {"CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER": "1"}):
+            created = submit_render_job(
+                self.workspace_id, self.project_id, "media",
+                {"operation": RENDER_OPERATIONS[0], "asset_id": "f" * 36},
+            )
+        queue_dir = (
+            Path(self.temp.name) / self.workspace_id / "projects" /
+            self.project_id / "renders" / "queue"
+        )
+        job_path = queue_dir / f"{created['id']}.json"
+        record = json.loads(job_path.read_text(encoding="utf-8"))
+        record["status"] = "running"
+        record["started_at"] = "2026-12-29T00:00:00Z"
+        job_path.write_text(json.dumps(record), encoding="utf-8")
+        with patch.dict(os.environ, {"CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER": "1"}):
+            cancelled = cancel_render_job(self.workspace_id, self.project_id, created["id"])
+        self.assertEqual(cancelled["status"], "cancelling")
+        self.assertTrue(cancelled["cancel_requested"])
+
+    def test_short_lived_api_retry_defers_scheduling_to_persistent_worker(self):
+        with patch.dict(os.environ, {"CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER": "1"}):
+            created = submit_render_job(
+                self.workspace_id, self.project_id, "media",
+                {"operation": RENDER_OPERATIONS[0], "asset_id": "a" * 36},
+            )
+        queue_dir = (
+            Path(self.temp.name) / self.workspace_id / "projects" /
+            self.project_id / "renders" / "queue"
+        )
+        job_path = queue_dir / f"{created['id']}.json"
+        record = json.loads(job_path.read_text(encoding="utf-8"))
+        record["status"] = "failed"
+        job_path.write_text(json.dumps(record), encoding="utf-8")
+        with patch.dict(os.environ, {"CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER": "1"}):
+            with patch("engine.render_queue._enqueue_job") as enqueue:
+                retried = retry_render_job(self.workspace_id, self.project_id, created["id"])
+                enqueue.assert_not_called()
+        self.assertEqual(retried["status"], "queued")
+
     def test_persistent_worker_discovers_jobs_created_by_short_lived_api(self):
         with patch.dict(os.environ, {"CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER": "1"}):
             created = submit_render_job(
