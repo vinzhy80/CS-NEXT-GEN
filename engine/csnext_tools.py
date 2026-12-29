@@ -425,8 +425,8 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         status = args.get("content_status")
         if status not in (None, "idea", "draft", "in_review", "approved", "archived"):
             raise ValueError("Status content tidak diizinkan; publikasi eksternal tetap manual.")
-        if status == "approved" and args.get("approval_confirmed") is not True:
-            raise ValueError("Perubahan status ke approved memerlukan konfirmasi persetujuan eksplisit pengguna.")
+        if status == "approved":
+            raise PermissionError("AI tidak dapat menyetujui content. Approval hanya boleh dilakukan melalui aksi UI pengguna.")
         return _safe_result(update_content(
             workspace_id, project_id, _required_text(args, "content_id"),
             title=args.get("title"),
