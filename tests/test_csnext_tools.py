@@ -148,6 +148,29 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                     "approval_confirmed": True,
                 })
 
+    def test_agent_cannot_mutate_workspace_dna_directly(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "DNA Protection Studio",
+                "dna": {"identity": "Original identity"},
+            }))
+            for operation, payload in (
+                ("update_workspace_dna", {"dna": {"identity": "Changed"}}),
+                ("patch_workspace_dna", {"patch": {"identity": "Changed"}}),
+            ):
+                with self.assertRaisesRegex(PermissionError, "aksi UI Workspace"):
+                    execute_csnext_tool({
+                        "operation": operation,
+                        "workspace_id": workspace["id"],
+                        **payload,
+                    })
+            current = json.loads(execute_csnext_tool({
+                "operation": "get_workspace", "workspace_id": workspace["id"],
+            }))
+            self.assertEqual(current["dna"]["identity"], "Original identity")
+
     def test_research_discovery_is_exposed_through_allowlisted_tool(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
