@@ -1088,6 +1088,8 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
             self.skipTest("Real ffmpeg/ffprobe tidak tersedia di lingkungan ini")
         source_ffmpeg = Path(ffmpeg_path)
         source_ffprobe = Path(ffprobe_path)
+        self.ffmpeg = source_ffmpeg
+        self.ffprobe = source_ffprobe
         self.env = patch.dict(os.environ, {
             "CSNEXT_WORKSPACES_DIR": str(self.base / "workspaces"),
             "CSNEXT_FFMPEG": str(source_ffmpeg),
@@ -1106,7 +1108,7 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def _video_asset(self) -> dict:
         source = self.base / "visual.mp4"
         result = subprocess.run(
-            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            [str(self.ffmpeg), "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=25",
              "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(source)],
@@ -1118,7 +1120,7 @@ class AudioOnlyTimelineRenderTests(unittest.TestCase):
     def _tone(self, name: str, duration: float, frequency: int) -> dict:
         source = self.base / name
         result = subprocess.run(
-            ["/opt/freebuff/ffmpeg/bin/ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            [str(self.ffmpeg), "-hide_banner", "-loglevel", "error", "-y",
              "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={duration}",
              "-c:a", "pcm_s16le", str(source)],
             capture_output=True, text=True,
