@@ -283,7 +283,7 @@ class PdfExtractionTests(unittest.TestCase):
 class AndroidGapTests(unittest.TestCase):
     def test_logo_resources_are_original_abstract_and_manifest_references_icon(self):
         manifest = (ROOT / "android/app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-        self.assertIn('android:icon="@mipmap/ic_launcher"', manifest)
+        self.assertIn('android:icon="@drawable/ic_launcher"', manifest)
         launcher = (RES / "drawable/ic_launcher.xml").read_text(encoding="utf-8")
         self.assertIn("<vector", launcher)
         self.assertIn("pathData", launcher)
