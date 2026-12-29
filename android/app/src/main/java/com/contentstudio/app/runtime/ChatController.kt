@@ -274,6 +274,11 @@ object ChatController {
             sessionLoadGeneration.invalidatePendingRequests()
             _activeSessionId.value = ""
         }
+        _pendingAttachments.value = emptyList()
+        _draftText.value = ""
+        _draftPrompt.value = ""
+        _errorMessage.value = null
+        _lastError.value = null
         publishToActiveFlow("")
     }
 
