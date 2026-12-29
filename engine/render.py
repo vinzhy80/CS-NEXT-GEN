@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Iterator
 
-from engine.assets import get_asset, import_asset, open_asset_stream
+from engine.asset_records import get_asset, import_asset, open_asset_stream
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _now
 
