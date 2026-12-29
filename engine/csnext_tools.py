@@ -276,6 +276,55 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             "notice": "Source capture is provenance, not independent fact verification.",
         })
 
+    if operation == "analyze_reference":
+        from engine.references import get_reference
+        from engine.reference_intelligence import (
+            analyze_reference_text, build_reference_analysis_prompt,
+        )
+        reference_id = _required_text(args, "reference_id")
+        reference = get_reference(workspace_id, project_id, reference_id)
+        captured = reference.get("analysis") if isinstance(reference.get("analysis"), dict) else {}
+        source_text = str(captured.get("text_excerpt") or "").strip()
+        if not source_text:
+            raise ValueError(
+                "Referensi belum memiliki teks hasil capture. Capture sumber atau lampirkan transkrip terlebih dahulu."
+            )
+        lexical = analyze_reference_text(
+            source_text,
+            title=str(reference.get("title") or ""),
+            source_url=str(reference.get("source_url") or ""),
+            source_type=str(reference.get("source_type") or "unknown"),
+        )
+        analysis_prompt = build_reference_analysis_prompt(
+            title=str(reference.get("title") or ""),
+            source_url=str(reference.get("source_url") or ""),
+            source_type=str(reference.get("source_type") or "unknown"),
+            captured_text=source_text,
+            lexical_analysis=lexical,
+        )
+        return _safe_result({
+            "reference_id": reference_id,
+            "lexical_analysis": lexical,
+            "analysis_prompt": analysis_prompt,
+            "notice": "Ini analisis sinyal teks. Analisis semantik harus memisahkan observasi, interpretasi, dan hal yang tidak diketahui; jangan mengklaim melihat visual/audio yang tidak tersedia.",
+        }, max_chars=64_000)
+
+    if operation == "update_reference":
+        from engine.references import update_reference
+        analysis = args.get("analysis")
+        if analysis is not None and not isinstance(analysis, dict):
+            raise ValueError("analysis harus berupa objek JSON")
+        tags = args.get("tags")
+        if tags is not None and not isinstance(tags, list):
+            raise ValueError("tags harus berupa daftar")
+        return _safe_result(update_reference(
+            workspace_id, project_id, _required_text(args, "reference_id"),
+            title=args.get("title"), source_url=args.get("source_url"),
+            source_type=args.get("source_type"), creator=args.get("creator"),
+            notes=args.get("notes"), tags=tags, status=args.get("reference_status"),
+            analysis=analysis,
+        ))
+
     if operation == "list_research":
         from engine.research import list_research_items
         return _safe_result({"research": list_research_items(workspace_id, project_id)})
