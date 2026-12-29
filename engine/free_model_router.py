@@ -31,6 +31,10 @@ class ModelRouterError(RuntimeError):
     pass
 
 
+# Compatibility for callers that used the earlier free-only adapter name.
+FreeModelError = ModelRouterError
+
+
 @dataclass(frozen=True)
 class Route:
     provider: str
@@ -184,8 +188,8 @@ class FreeModelRouter:
     def status(self) -> dict[str, Any]:
         env = self.environ
         budget = _positive_budget(env)
-        paid_enabled = _truthy(env.get(PAID_OPT_IN_ENV)) and budget is not None
         routes = self.configured_routes()
+        paid_enabled = any(route.tier == "paid" for route in routes)
         return {
             "ready": bool(routes),
             "strategy": "free_first",
@@ -217,13 +221,15 @@ class FreeModelRouter:
 
         failures: list[str] = []
         for route in routes:
+            try:
+                output_limit = int(self.environ.get("CS_MAX_OUTPUT_TOKENS", "2048"))
+            except (TypeError, ValueError):
+                output_limit = 2048
             body: dict[str, Any] = {
                 "model": route.model,
                 "messages": _normalise_messages(messages),
                 "temperature": 0.4,
-                "max_tokens": max(1, min(
-                    int(self.environ.get("CS_MAX_OUTPUT_TOKENS", "2048")), 8192
-                )),
+                "max_tokens": max(1, min(output_limit, 8192)),
             }
             schemas = _tool_schema(tools)
             if schemas:
