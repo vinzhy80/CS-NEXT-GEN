@@ -18,7 +18,7 @@ The separate `engine/free_model_router.py` remains an adapter for the standalone
 1. **Auto Router is free-first.** It selects models with explicit free metadata and the capabilities required for the task. A free-looking model ID or an API key alone is not proof of free billing.
 2. Gemini model-level Free Tier support does not prove the Google AI Studio project is on the Free Tier. Such models remain manually selectable with a billing warning but are not automatically selected until project eligibility can be verified.
 3. OpenRouter free variants are included only when the official model catalogue supplies fresh zero input and output price evidence. The `openrouter/free` router remains a free-only dynamic route.
-4. **Paid models are supported for explicit manual selection.** Verified paid OpenRouter models, Gemini models outside the maintained Free Tier allowlist, and Groq/Cerebras/custom models can be selected where their provider catalogue and capabilities allow.
+4. **Paid models are supported for explicit manual selection.** Verified paid OpenRouter models, Gemini models outside the maintained Free Tier allowlist, and Groq/Cerebras/custom models can be selected where their provider catalogue and capabilities allow. The picker displays OpenRouter input/output price per token when the catalogue supplies it; unknown billing is labelled as manual/unknown rather than free.
 5. Auto Router does not silently choose a paid model. If no suitable free route exists, it reports that no free route is available instead of incurring a charge.
 6. The provider picker labels models as **Gratis** or **Berbayar**. The Auto route remains free-only; selecting a paid model is an explicit user action.
 7. No third-party publication or account mutation is performed by the provider router.
@@ -36,7 +36,7 @@ The separate `engine/free_model_router.py` remains an adapter for the standalone
 The registry supports:
 - Direct API providers (for example Gemini, Groq, Cerebras, OpenRouter and custom endpoints).
 - Public/no-auth best-effort inference services, subject to queue and rate limits.
-- Optional local OpenAI-compatible endpoints. These are not required and must not trigger an on-device LLM download.
+- Optional local OpenAI-compatible endpoints. These are manual-only, excluded from Auto Router, not required, and must not trigger an on-device LLM download.
 - CLI/OAuth-style providers only where the relevant binary and authentication flow are genuinely installed and verified.
 
 The provider registry is the source of truth. Do not hardcode a provider list in UI code or assume every provider requires an API key.
