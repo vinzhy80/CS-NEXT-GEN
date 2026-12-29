@@ -3569,9 +3569,14 @@ function withMediaKeysEnv(env = {}) {
 }
 
 function studioPythonEnv() {
+  const csNextDataDir = path.join(CONTENT_STUDIO_DIR, 'csnext-data');
   return withMediaKeysEnv({
     ...getAntigravityEnv(false),
     CONTENTSTUDIO_ROOT: CONTENT_STUDIO_DIR,
+    CSNEXT_DATA_DIR: csNextDataDir,
+    CSNEXT_WORKSPACES_DIR: path.join(csNextDataDir, 'workspaces'),
+    CSNEXT_FFMPEG: path.join(PREFIX_DIR, 'bin', 'ffmpeg'),
+    CSNEXT_FFPROBE: path.join(PREFIX_DIR, 'bin', 'ffprobe'),
     PYTHONPATH: CONTENT_STUDIO_DIR,
   });
 }
