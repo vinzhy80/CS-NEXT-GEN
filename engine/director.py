@@ -669,6 +669,7 @@ Keluarkan satu objek JSON lengkap dengan:
 
 FORMAT KELUARAN
 Keluarkan hanya satu JSON object valid tanpa markdown atau penjelasan.
+"""
 
     # 5. PEMANGGILAN ROUTER LLM (GROQ / GEMINI / OPENROUTER)
     emit_event("llm_call", 65, "Menghubungi AI Router untuk perumusan komposisi shot & subtitle...", json_events, on_event=on_event)
