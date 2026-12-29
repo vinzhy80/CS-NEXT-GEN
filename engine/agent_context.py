@@ -521,7 +521,7 @@ def build_agent_context(
     if agent_interface == "mcp":
         interface_rules = (
             "Before creative work, use cs.get_context with the exact Workspace/Project IDs and current_instruction. "
-            "Use only tools in the active scoped MCP catalog. Discover candidate sources from limited public indexes; "
+            "Use only tools in the active scoped MCP catalog. discover candidate sources from limited public indexes; "
             "capture and review source text before treating it as evidence. "
             "For text-only reference breakdown, use cs.analyze_reference_text and distinguish lexical cues from semantic conclusions. "
             "For multimodal breakdown, use cs.inspect_reference_media, inspect the actual returned image/audio payloads, "
