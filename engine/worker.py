@@ -17,12 +17,10 @@ import threading
 import time
 from typing import Any, Callable
 
-from engine.cybara_adapter import CybaraClient, CybaraError
 from engine.jobs import (
     _lease_is_live, claim_job, finish_claimed_job, heartbeat_job, list_jobs,
     recover_expired_job,
 )
-from engine.runtime_settings import get_selected_runtime_setting
 from engine.workspaces import WorkspaceError
 
 
@@ -168,68 +166,87 @@ def run_loop(
             time.sleep(poll_interval)
 
 
-def make_cybara_executor(
-    client: CybaraClient, workspace_id: str, *, default_agent_id: str | None = None,
-) -> Executor:
-    """Build an executor that runs ``cybara.chat`` Jobs against the gateway.
-
-    The Job only runs when the user has selected a provider/model setting for
-    the Workspace, and the gateway error is reported without any paid fallback.
-    """
+def make_csnext_executor(workspace_id: str, project_id: str) -> Executor:
+    """Build a local, allowlisted executor for CS-NEXT-GEN domain Jobs."""
     def execute(job: dict[str, Any]) -> dict[str, Any]:
-        if job.get("type") != "cybara.chat":
-            raise JobExecutionError(
-                f"Jenis Job tidak didukung worker Cybara: {job.get('type')}", retryable=False,
-            )
-        setting = get_selected_runtime_setting(workspace_id)
-        if setting is None:
-            raise JobExecutionError(
-                "Provider/model belum dipilih; konfigurasikan pengaturan runtime lebih dulu",
-                retryable=False,
-            )
+        job_type = str(job.get("type") or "")
         payload = job.get("input") if isinstance(job.get("input"), dict) else {}
-        message = payload.get("message")
-        if not isinstance(message, str) or not message.strip():
-            raise JobExecutionError("Input Job cybara.chat memerlukan message", retryable=False)
-        agent_id = payload.get("agent_id", default_agent_id)
-        session_id = payload.get("session_id")
-        try:
-            reply = client.chat(agent_id, message, session_id=session_id)
-        except CybaraError as exc:
-            raise JobExecutionError(_safe_error(exc), retryable=exc.retryable) from exc
-        return {
-            "engine": "cybara",
-            "provider": setting.get("provider"),
-            "model": setting.get("model"),
-            "tier": setting.get("tier"),
-            "session_id": reply.get("session_id"),
-            "response": reply.get("response", ""),
-            "truncated": bool(reply.get("truncated", False)),
-        }
+
+        if job_type == "project.qc":
+            from engine.quality_control import build_project_qc_report
+            return build_project_qc_report(
+                workspace_id,
+                project_id,
+                edit_project_id=payload.get("edit_project_id"),
+                render_id=payload.get("render_id"),
+            )
+
+        if job_type == "content.validate":
+            from engine.content_validation import validate_content_payload
+            artifact_type = payload.get("artifact_type")
+            content = payload.get("content")
+            if not isinstance(artifact_type, str) or not isinstance(content, dict):
+                raise JobExecutionError(
+                    "content.validate memerlukan artifact_type dan objek content",
+                    retryable=False,
+                )
+            return validate_content_payload(artifact_type, content)
+
+        if job_type == "render.submit":
+            from engine.render_queue import submit_render_job
+            kind = payload.get("kind", "video")
+            data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+            return submit_render_job(workspace_id, project_id, kind, data)
+
+        if job_type == "render.get":
+            from engine.render_queue import get_render_job
+            job_id = payload.get("render_job_id")
+            if not isinstance(job_id, str) or not job_id.strip():
+                raise JobExecutionError("render.get memerlukan render_job_id", retryable=False)
+            return get_render_job(workspace_id, project_id, job_id)
+
+        if job_type == "render.cancel":
+            from engine.render_queue import cancel_render_job
+            job_id = payload.get("render_job_id")
+            if not isinstance(job_id, str) or not job_id.strip():
+                raise JobExecutionError("render.cancel memerlukan render_job_id", retryable=False)
+            return cancel_render_job(workspace_id, project_id, job_id)
+
+        if job_type == "render.retry":
+            from engine.render_queue import retry_render_job
+            job_id = payload.get("render_job_id")
+            if not isinstance(job_id, str) or not job_id.strip():
+                raise JobExecutionError("render.retry memerlukan render_job_id", retryable=False)
+            return retry_render_job(workspace_id, project_id, job_id)
+
+        raise JobExecutionError(
+            f"Jenis Job tidak diizinkan oleh worker CS-NEXT-GEN: {job_type or '(kosong)'}",
+            retryable=False,
+        )
 
     return execute
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CS-next bounded Job worker for Cybara chat Jobs")
+    parser = argparse.ArgumentParser(description="CS-NEXT-GEN local bounded Job worker")
     parser.add_argument("--workspace-id", required=True)
     parser.add_argument("--project-id", required=True)
     parser.add_argument("--worker-id", default="csnext-worker")
     parser.add_argument("--lease-seconds", type=int, default=120)
     parser.add_argument("--poll-interval", type=float, default=2.0)
-    parser.add_argument("--job-type", default="cybara.chat")
+    parser.add_argument("--job-type", default=None)
     parser.add_argument("--once", action="store_true")
     options = parser.parse_args(argv)
 
-    base_url = os.environ.get("CSNEXT_CYBARA_URL", "http://127.0.0.1:4269")
-    api_key = os.environ.get("CSNEXT_CYBARA_API_KEY", "")
-    agent_id = os.environ.get("CSNEXT_CYBARA_AGENT_ID", "") or None
-    if not api_key:
-        print("CSNEXT_CYBARA_API_KEY wajib diisi; worker tidak dijalankan", file=sys.stderr)
+    if options.lease_seconds < 15 or options.lease_seconds > 3600:
+        print("lease-seconds harus 15–3600", file=sys.stderr)
         return 2
+    if options.poll_interval < 0.25 or options.poll_interval > 60:
+        print("poll-interval harus 0.25–60", file=sys.stderr)
+        return 2
+
     try:
-        client = CybaraClient(base_url, api_key)
-        executor = make_cybara_executor(client, options.workspace_id, default_agent_id=agent_id)
+        executor = make_csnext_executor(options.workspace_id, options.project_id)
         if options.once:
             outcome = run_once(
                 options.workspace_id, options.project_id, executor=executor,
@@ -244,8 +261,8 @@ def main(argv: list[str] | None = None) -> int:
             job_type=options.job_type, poll_interval=options.poll_interval,
         )
         return 0
-    except (CybaraError, ValueError, WorkspaceError) as exc:
-        print(f"Worker gagal: {exc}", file=sys.stderr)
+    except (JobExecutionError, ValueError, WorkspaceError) as exc:
+        print(f"Worker gagal: {_safe_error(exc)}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 0
