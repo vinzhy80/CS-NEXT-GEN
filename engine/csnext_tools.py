@@ -259,11 +259,14 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
         )
         analysis = {
-            "capture_status": "captured",
+            "capture_status": captured.get("capture_state", "captured"),
             "captured_at": captured.get("captured_at", ""),
             "content_type": captured.get("content_type", ""),
+            "http_status": captured.get("http_status", 0),
+            "body_bytes": captured.get("body_bytes", 0),
+            "verification_state": captured.get("verification_state", "not_verified"),
             "final_url": captured.get("final_url", source_url),
-            "sha256": captured.get("sha256", ""),
+            "sha256": captured.get("text_sha256", ""),
             "text_excerpt": str(captured.get("text") or "")[:12_000],
         }
         updated = update_reference(
@@ -275,7 +278,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
                 "title": captured.get("title", ""),
                 "content_type": captured.get("content_type", ""),
                 "captured_at": captured.get("captured_at", ""),
-                "sha256": captured.get("sha256", ""),
+                "sha256": captured.get("text_sha256", ""),
                 "text_excerpt": str(captured.get("text") or "")[:12_000],
             },
             "notice": "Source capture is provenance, not independent fact verification.",
