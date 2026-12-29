@@ -17,10 +17,10 @@
 
 ## AI and provider policy
 - Use free-first routing for startup cost control, while supporting optional paid models for quality, speed, capacity and reliability.
-- Never silently route to a paid model. Paid usage requires explicit opt-in, visible model/provider selection or policy, clear cost disclosure, and a real provider-side spending limit.
+- Never silently route to a paid model. Paid models remain available for explicit manual selection with visible paid/unknown-billing labels and available price notes. Configure a provider-side spending cap before paid use; app-side tracking is advisory and must never be described as a hard billing limit.
 - No mandatory local LLM on the phone. Hosted inference and provider adapters are replaceable.
 - A framework/gateway is not itself a free inference provider. Verify actual endpoint/model pricing, quotas, privacy and tool support.
-- Store API credentials using Android Keystore-backed encryption or the strongest platform-appropriate secure store. Never commit, log, export, or put credentials in run history.
+- Store API credentials using Android Keystore-backed encryption where available. Otherwise keep them only in app-private internal storage protected by Android app sandboxing, atomic writes, restrictive 0600 permissions and no external/shared-storage copies. Never claim file permissions are Keystore encryption. Never commit, log, export, or put credentials in run history.
 - Never claim a provider is configured or working without a real credential and a successful connection check.
 
 ## Engineering execution
@@ -39,6 +39,7 @@
 - Preserve provenance and rights metadata for sourced assets. Do not bypass DRM, paywalls, authentication, or anti-bot controls.
 - Bridge binds only to 127.0.0.1; never 0.0.0.0. Never put bridge tokens in logs.
 - Keep APK data in private app storage and provide explicit export/backup paths.
+- Render jobs created by short-lived API/Chat subprocesses must be persisted without starting daemon worker threads. The Android bridge owns one persistent, process-locked render worker; preserve `CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER` handoff and cross-process cancellation behavior.
 
 ## UI constraints
 - Mobile-first, calm, compact, native-feeling, legible and Indonesian-first.
