@@ -48,7 +48,7 @@ A debug APK is suitable for personal installation. Official release signing/keys
 
 GitHub Actions:
 - `Python validation` runs the unit suite.
-- `Android APK Build (ARM64)` is manually dispatched only after source-level acceptance.
+- `Android APK Build (ARM64)` runs for changes to Android/engine source and can also be manually dispatched; it builds and validates the ARM64 debug APK.
 
 ## Engine modules
 
