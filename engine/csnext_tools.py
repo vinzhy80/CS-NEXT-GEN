@@ -1,0 +1,326 @@
+"""Allowlisted Workspace/Project domain tools for the CS-NEXT-GEN agent.
+
+No shell, arbitrary path, network fetch, or external publishing is exposed here.
+Each operation calls a typed domain module with Workspace/Project isolation.
+"""
+from __future__ import annotations
+
+import json
+import os
+from typing import Any
+
+
+MAX_RESULT_CHARS = 16_000
+
+
+def _required_text(args: dict[str, Any], key: str) -> str:
+    value = args.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{key} wajib berupa teks")
+    return value.strip()
+
+
+def _resolve_workspace_id(args: dict[str, Any], active_workspace: str = "") -> str:
+    from engine.workspaces import get_workspace, list_workspaces
+
+    explicit = str(args.get("workspace_id") or "").strip()
+    if explicit:
+        get_workspace(explicit)
+        return explicit
+
+    name = str(args.get("workspace_name") or active_workspace or "").strip()
+    if name:
+        matches = [
+            row for row in list_workspaces()
+            if str(row.get("name") or "").casefold() == name.casefold()
+        ]
+        if len(matches) == 1:
+            return str(matches[0]["id"])
+        if len(matches) > 1:
+            raise ValueError("Nama Workspace ambigu; kirim workspace_id.")
+    raise ValueError(
+        "Workspace CS-NEXT-GEN belum dipilih. Panggil list_workspaces atau create_workspace "
+        "terlebih dahulu; gunakan ID Workspace yang dikembalikan."
+    )
+
+
+def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
+    from engine.projects import get_project, list_projects
+
+    explicit = str(args.get("project_id") or "").strip()
+    if explicit:
+        get_project(workspace_id, explicit)
+        return explicit
+    title = str(args.get("project_title") or "").strip()
+    if title:
+        matches = [
+            row for row in list_projects(workspace_id)
+            if str(row.get("title") or "").casefold() == title.casefold()
+        ]
+        if len(matches) == 1:
+            return str(matches[0]["id"])
+        if len(matches) > 1:
+            raise ValueError("Judul Project ambigu; kirim project_id.")
+    raise ValueError("project_id wajib. Panggil list_projects untuk memperoleh ID.")
+
+
+def _safe_result(value: Any) -> str:
+    root = os.environ.get("CONTENTSTUDIO_ROOT", "")
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    if root:
+        text = text.replace(root, "[app-private]")
+    if len(text) > MAX_RESULT_CHARS:
+        text = text[:MAX_RESULT_CHARS] + "... [HASIL DIPOTONG]"
+    return text
+
+
+def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str:
+    """Execute one explicit domain operation and return a bounded JSON result."""
+    if not isinstance(args, dict):
+        raise ValueError("Argumen domain tool harus berupa objek JSON")
+    operation = _required_text(args, "operation")
+
+    if operation == "list_workspaces":
+        from engine.workspaces import list_workspaces
+        return _safe_result({"workspaces": list_workspaces()})
+
+    if operation == "create_workspace":
+        from engine.workspaces import create_workspace
+        result = create_workspace(
+            _required_text(args, "name"),
+            str(args.get("description") or ""),
+            args.get("dna") if isinstance(args.get("dna"), dict) else None,
+        )
+        return _safe_result(result)
+
+    workspace_id = _resolve_workspace_id(args, active_workspace)
+
+    if operation == "get_workspace":
+        from engine.workspaces import get_workspace
+        return _safe_result(get_workspace(workspace_id))
+
+    if operation == "update_workspace_dna":
+        from engine.workspaces import update_workspace_dna
+        dna = args.get("dna")
+        if not isinstance(dna, dict):
+            raise ValueError("dna harus berupa objek JSON")
+        return _safe_result(update_workspace_dna(workspace_id, dna))
+
+    if operation == "patch_workspace_dna":
+        from engine.workspaces import patch_workspace_dna
+        patch = args.get("patch")
+        if not isinstance(patch, dict):
+            raise ValueError("patch harus berupa objek JSON")
+        return _safe_result(patch_workspace_dna(workspace_id, patch))
+
+    if operation == "list_workspace_references":
+        from engine.workspace_library import list_workspace_references
+        return _safe_result({"references": list_workspace_references(workspace_id)})
+
+    if operation == "create_workspace_reference":
+        from engine.workspace_library import create_workspace_reference
+        return _safe_result(create_workspace_reference(
+            workspace_id,
+            _required_text(args, "title"),
+            source_url=str(args.get("source_url") or ""),
+            source_type=str(args.get("source_type") or "website"),
+            creator=str(args.get("creator") or ""),
+            notes=str(args.get("notes") or ""),
+            tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
+        ))
+
+    if operation == "list_workspace_knowledge":
+        from engine.workspace_knowledge import list_workspace_knowledge
+        return _safe_result({"knowledge": list_workspace_knowledge(workspace_id)})
+
+    if operation == "create_workspace_knowledge":
+        from engine.workspace_knowledge import create_workspace_knowledge
+        source_ids = args.get("source_reference_ids")
+        if not isinstance(source_ids, list):
+            raise ValueError("source_reference_ids harus berupa daftar ID Referensi")
+        return _safe_result(create_workspace_knowledge(
+            workspace_id,
+            _required_text(args, "title"),
+            _required_text(args, "statement"),
+            source_reference_ids=source_ids,
+            category=str(args.get("category") or "general"),
+            status=str(args.get("knowledge_status") or "candidate"),
+            notes=str(args.get("notes") or ""),
+            tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
+        ))
+
+    if operation == "list_projects":
+        from engine.projects import list_projects
+        return _safe_result({"projects": list_projects(workspace_id)})
+
+    if operation == "create_project":
+        from engine.projects import create_project
+        return _safe_result(create_project(
+            workspace_id,
+            _required_text(args, "title"),
+            str(args.get("brief") or ""),
+            args.get("creative_overrides") if isinstance(args.get("creative_overrides"), dict) else None,
+        ))
+
+    if operation == "get_project":
+        from engine.projects import get_project
+        project_id = _resolve_project_id(workspace_id, args)
+        return _safe_result(get_project(workspace_id, project_id))
+
+    if operation == "update_project":
+        from engine.projects import update_project
+        project_id = _resolve_project_id(workspace_id, args)
+        return _safe_result(update_project(
+            workspace_id, project_id,
+            title=args.get("title"),
+            brief=args.get("brief"),
+            status=args.get("project_status"),
+            creative_overrides=args.get("creative_overrides"),
+        ))
+
+    project_id = _resolve_project_id(workspace_id, args)
+
+    if operation == "list_references":
+        from engine.references import list_references
+        return _safe_result({"references": list_references(workspace_id, project_id)})
+
+    if operation == "create_reference":
+        from engine.references import create_reference
+        return _safe_result(create_reference(
+            workspace_id, project_id, _required_text(args, "title"),
+            source_url=str(args.get("source_url") or ""),
+            source_type=str(args.get("source_type") or "website"),
+            creator=str(args.get("creator") or ""),
+            notes=str(args.get("notes") or ""),
+            tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
+        ))
+
+    if operation == "list_research":
+        from engine.research import list_research_items
+        return _safe_result({"research": list_research_items(workspace_id, project_id)})
+
+    if operation == "create_research":
+        from engine.research import create_research_item
+        reference_ids = args.get("reference_ids")
+        if not isinstance(reference_ids, list):
+            raise ValueError("reference_ids harus berupa daftar ID Referensi")
+        return _safe_result(create_research_item(
+            workspace_id, project_id, _required_text(args, "claim"),
+            assessment=str(args.get("assessment") or ""),
+            reference_ids=reference_ids,
+            verdict=str(args.get("verdict") or "unverified"),
+            limitations=str(args.get("limitations") or ""),
+        ))
+
+    if operation == "update_research":
+        from engine.research import update_research_item
+        research_id = _required_text(args, "research_id")
+        return _safe_result(update_research_item(
+            workspace_id, project_id, research_id,
+            claim=args.get("claim"),
+            assessment=args.get("assessment"),
+            reference_ids=args.get("reference_ids"),
+            verdict=args.get("verdict"),
+            limitations=args.get("limitations"),
+        ))
+
+    if operation in {"create_plan", "save_plan"}:
+        from engine.planning import create_plan, save_plan
+        concept = args.get("concept")
+        if not isinstance(concept, dict):
+            raise ValueError("concept harus berupa objek JSON")
+        script = args.get("script") if isinstance(args.get("script"), list) else []
+        scenes = args.get("scenes") if isinstance(args.get("scenes"), list) else []
+        fn = create_plan if operation == "create_plan" else save_plan
+        return _safe_result(fn(
+            workspace_id, project_id, concept=concept, script=script, scenes=scenes
+        ))
+
+    if operation == "get_plan":
+        from engine.planning import get_plan
+        return _safe_result(get_plan(workspace_id, project_id))
+
+    if operation == "validate_plan":
+        from engine.planning import validate_plan
+        return _safe_result(validate_plan(workspace_id, project_id))
+
+    if operation == "build_edit_from_plan":
+        from engine.editing import build_edit_project_from_plan
+        return _safe_result(build_edit_project_from_plan(
+            workspace_id, project_id,
+            title=args.get("title"),
+            settings=args.get("settings") if isinstance(args.get("settings"), dict) else None,
+            scene_plan_revision=args.get("scene_plan_revision"),
+        ))
+
+    if operation == "list_edits":
+        from engine.editing import list_edit_projects
+        return _safe_result({"edit_projects": list_edit_projects(workspace_id, project_id)})
+
+    if operation == "get_edit":
+        from engine.editing import get_edit_project
+        return _safe_result(get_edit_project(
+            workspace_id, project_id, _required_text(args, "edit_id")
+        ))
+
+    if operation == "quality_check":
+        from engine.quality_control import build_project_qc_report
+        return _safe_result(build_project_qc_report(
+            workspace_id, project_id,
+            edit_project_id=args.get("edit_id"),
+            render_id=args.get("render_id"),
+        ))
+
+    if operation == "create_content":
+        from engine.content import create_content
+        return _safe_result(create_content(
+            workspace_id, project_id, _required_text(args, "title"),
+            content_type=_required_text(args, "content_type"),
+            body=str(args.get("body") or ""),
+            summary=str(args.get("summary") or ""),
+            status="draft",
+            language=str(args.get("language") or "id"),
+            tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
+            media_asset_ids=args.get("media_asset_ids") if isinstance(args.get("media_asset_ids"), list) else [],
+            platform_variants=args.get("platform_variants") if isinstance(args.get("platform_variants"), list) else [],
+        ))
+
+    if operation == "list_content":
+        from engine.content import list_contents
+        return _safe_result({"content": list_contents(workspace_id, project_id)})
+
+    if operation == "get_content":
+        from engine.content import get_content
+        return _safe_result(get_content(
+            workspace_id, project_id, _required_text(args, "content_id")
+        ))
+
+    if operation == "update_content":
+        from engine.content import update_content
+        status = args.get("content_status")
+        if status == "approved" and args.get("approval_confirmed") is not True:
+            raise ValueError("Perubahan status ke approved memerlukan konfirmasi persetujuan eksplisit pengguna.")
+        return _safe_result(update_content(
+            workspace_id, project_id, _required_text(args, "content_id"),
+            title=args.get("title"),
+            content_type=args.get("content_type"),
+            body=args.get("body"),
+            summary=args.get("summary"),
+            status=status,
+            language=args.get("language"),
+            tags=args.get("tags"),
+            media_asset_ids=args.get("media_asset_ids"),
+            platform_variants=args.get("platform_variants"),
+        ))
+
+    if operation == "list_exports":
+        from engine.export_package import list_exports
+        return _safe_result(list_exports(workspace_id, project_id))
+
+    if operation == "create_archive_export":
+        from engine.export_package import create_archive_export
+        return _safe_result(create_archive_export(
+            workspace_id, project_id, _required_text(args, "content_id")
+        ))
+
+    raise ValueError(f"Operasi CS-NEXT-GEN tidak dikenal atau tidak diizinkan: {operation}")
