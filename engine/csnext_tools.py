@@ -360,6 +360,42 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             render_id=args.get("render_id"),
         ))
 
+    if operation == "submit_render":
+        from engine.render_queue import submit_render_job
+        render_kind = str(args.get("render_kind") or "timeline")
+        render_data = args.get("render_data")
+        if not isinstance(render_data, dict):
+            raise ValueError("render_data harus berupa objek")
+        return _safe_result(submit_render_job(
+            workspace_id, project_id, render_kind, render_data
+        ))
+
+    if operation == "list_render_jobs":
+        from engine.render_queue import list_render_jobs
+        return _safe_result(list_render_jobs(
+            workspace_id, project_id,
+            edit_project_id=args.get("edit_id"),
+            limit=int(args.get("limit") or 20),
+        ))
+
+    if operation == "get_render":
+        from engine.render_queue import get_render_job
+        return _safe_result(get_render_job(
+            workspace_id, project_id, _required_text(args, "render_id")
+        ))
+
+    if operation == "cancel_render":
+        from engine.render_queue import cancel_render_job
+        return _safe_result(cancel_render_job(
+            workspace_id, project_id, _required_text(args, "render_id")
+        ))
+
+    if operation == "retry_render":
+        from engine.render_queue import retry_render_job
+        return _safe_result(retry_render_job(
+            workspace_id, project_id, _required_text(args, "render_id")
+        ))
+
     if operation == "create_content":
         from engine.content import create_content
         return _safe_result(create_content(
