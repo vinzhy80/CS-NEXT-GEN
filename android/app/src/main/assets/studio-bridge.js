@@ -3833,6 +3833,10 @@ async function handleHubChat(req, res, body, userMsg) {
       fs.existsSync(path.join(DELETED_SESSIONS_DIR, path.basename(session.id)))) {
     return sendJson(res, 409, { status: 'error', error: 'Sesi sedang dihapus' });
   }
+  // Start the durable worker before the short-lived agent subprocess. The agent
+  // writes durable jobs with external-worker mode enabled; this process owns them.
+  ensureCsNextRenderWorker();
+
   // Python WAJIB unbuffered (-u) agar log thinking langsung sampai ke app.
   const args = ['-u', 'engine/operator.py', '--hub-chat', userMsg, '--mode', chatMode,
     '--provider', provider || 'auto', '--session-id', session.id];
