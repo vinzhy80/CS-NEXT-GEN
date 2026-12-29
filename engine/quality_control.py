@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from engine.assets import get_asset
+from engine.asset_records import get_asset
 from engine.captions import list_edit_captions
 from engine.editing import get_edit_project
 from engine.planning import validate_plan
