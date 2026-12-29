@@ -283,9 +283,14 @@ fun AppShell(
                             stack.add(StudioRoute.WorkspaceList)
                         }
                     },
-                    onOpenChat = {
+                    onOpenChat = { projectId ->
+                        val projectContext = if (projectId.isNullOrBlank()) {
+                            "Pilih Project yang relevan dari Workspace ini sebelum membuat konten."
+                        } else {
+                            "Gunakan Project ID $projectId sebagai konteks kerja aktif."
+                        }
                         ChatController.setDraftPrompt(
-                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. Jangan membuat Workspace baru kecuali diminta."
+                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $projectContext Jangan membuat Workspace atau Project baru kecuali diminta."
                         )
                         push(StudioRoute.Chat)
                     },
