@@ -1,0 +1,3409 @@
+package com.contentstudio.app.runtime
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.system.Os
+import android.system.OsConstants
+import android.util.Log
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import com.contentstudio.app.data.StudioGuide
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.zip.ZipInputStream
+import java.security.SecureRandom
+import android.util.Base64
+
+data class ChatSessionSummary(
+    val id: String,
+    val title: String,
+    val updatedAt: Long,
+    val messageCount: Int,
+    val workspace: String = "",
+)
+
+data class VoiceProfile(
+    val voice: String = "en-US-BrianMultilingualNeural",
+    val rate: String = "+0%",
+    val pitch: String = "+0Hz",
+    val masterPreset: String = "natural",
+)
+
+data class ChannelDna(
+    val learnedTraits: List<String> = emptyList(),
+    val referenceNotes: String = "",
+    val avgSceneDuration: Float = 3.5f,
+    val pacingWpm: Int = 145,
+    val preferredVoice: String = "id-ID-ArdiNeural",
+    val visualRules: String = "",
+    val subtitleStyle: String = "bottom_bold",
+    val styleSummary: String = "",
+    val voiceProfile: VoiceProfile = VoiceProfile(),
+)
+
+data class ChannelProfile(
+    val id: String,
+    val name: String,
+    val niche: String = "",
+    val targetAudience: String = "",
+    val aspectRatio: String = "9:16",
+    val tone: String = "",
+    val visualRules: String = "",
+    val subtitleStyle: String = "",
+    val styleNotes: String = "",
+    val createdAt: Long = 0L,
+    val dna: ChannelDna = ChannelDna(),
+)
+
+data class PatternBeat(
+    val role: String,
+    val duration: Float,
+)
+
+data class PatternItem(
+    val id: String,
+    val name: String,
+    val aspectRatio: String = "9:16",
+    val beatsCount: Int = 0,
+    val totalDuration: Float = 0f,
+    val beats: List<PatternBeat> = emptyList(),
+)
+
+data class WorkspaceSummary(
+    val name: String,
+    val path: String,
+    val filesCount: Int,
+    val updatedAt: Long,
+    val channelId: String = "",
+    val aspectRatio: String = "9:16",
+    val stage: String = "script",
+)
+
+data class LibraryAssetItem(
+    val name: String,
+    val category: String,
+    val size: Long,
+    val mtime: Long,
+    val path: String,
+    val relPath: String,
+)
+
+data class WorkspaceFileItem(
+    val name: String,
+    val relPath: String,
+    val size: Long,
+    val category: String,
+    val updatedAt: Long,
+)
+
+data class MemoryEntry(
+    val id: String,
+    val note: String,
+    val category: String,
+    val createdAt: String
+)
+
+data class StudioMediaFile(
+    val id: String,
+    val name: String,
+    val type: String,
+    val category: String,
+    val project: String,
+    val relativePath: String,
+    val sizeBytes: Long,
+    val updatedAt: Long,
+    val streamUrl: String,
+    val thumbUrl: String = "",
+)
+
+data class GalleryFileItem(
+    val id: String,
+    val name: String,
+    val path: String,
+    val fullPath: String = "",
+    val type: String, // "video" | "image" | "audio"
+    val size: Long = 0L,
+    val modifiedAt: Long = 0L,
+    val streamUrl: String = "",
+    val thumbUrl: String = "",
+)
+
+data class GalleryProjectFolder(
+    val projectId: String,
+    val projectName: String,
+    val updatedAt: Long = 0L,
+    val coverThumb: String = "",
+    val finishedCount: Int = 0,
+    val rawCount: Int = 0,
+    val finished: List<GalleryFileItem> = emptyList(),
+    val raw: List<GalleryFileItem> = emptyList(),
+)
+
+data class GalleryGeneralFolder(
+    val name: String = "Koleksi Umum",
+    val count: Int = 0,
+    val items: List<GalleryFileItem> = emptyList(),
+)
+
+data class GalleryTreeResult(
+    val projects: List<GalleryProjectFolder> = emptyList(),
+    val general: GalleryGeneralFolder = GalleryGeneralFolder(),
+)
+
+data class ActionPlanCardData(
+    val title: String,
+    val goal: String = "",
+    val steps: List<String>,
+    val approvePrompt: String,
+    val status: String = "pending" // pending | approved | dismissed
+)
+
+data class ChatMessageItem(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String,
+    val isStreaming: Boolean = false,
+    val processSteps: List<String> = emptyList(),
+    val processDurationMs: Long = 0L,
+    val mediaItems: List<StockMediaItem> = emptyList(),
+    val actionPlan: ActionPlanCardData? = null,
+    val suggestions: List<String> = emptyList(),
+    val isPinned: Boolean = false,
+    val hubMeta: HubMeta? = null,
+)
+
+data class HubMeta(
+    val mode: String = "auto",
+    val taskType: String = "",
+    val provider: String = "",
+    val model: String = "",
+    val multimodal: Boolean = false,
+    val tokens: Int = 0,
+    val latencyMs: Long = 0L,
+    val switchedFrom: String = "",
+    val fallbackReason: String = "",
+    val memoryPersisted: Boolean = true,
+    val memoryWarning: String = "",
+)
+
+data class HubModelOption(
+    val id: String,
+    val label: String,
+    val free: Boolean = false,
+    val autoFree: Boolean = false,
+    val billingTierStatus: String = "",
+    val billingNote: String = "",
+    val multimodal: Boolean = false,
+    val tools: Boolean = false,
+    val reasoning: Boolean = false,
+    val coding: Boolean = false,
+    val speed: String = "fast",
+)
+
+/** Pure field mapper shared by the Android JSON adapter and local JVM regression tests. */
+internal fun hubModelOptionFromFields(
+    id: String,
+    label: String,
+    free: Boolean = false,
+    autoFree: Boolean = false,
+    billingTierStatus: String = "",
+    billingNote: String = "",
+    multimodal: Boolean = false,
+    tools: Boolean = false,
+    reasoning: Boolean = false,
+    coding: Boolean = false,
+    speed: String = "fast",
+): HubModelOption = HubModelOption(
+    id = id,
+    label = label,
+    free = free,
+    autoFree = autoFree,
+    billingTierStatus = billingTierStatus,
+    billingNote = billingNote,
+    multimodal = multimodal,
+    tools = tools,
+    reasoning = reasoning,
+    coding = coding,
+    speed = speed,
+)
+
+data class HubProviderInfo(
+    val id: String,
+    val label: String,
+    val configured: Boolean,
+    val kind: String,
+    val models: List<HubModelOption> = emptyList(),
+    val authStatus: String = "",
+    val authDetail: String = "",
+) {
+    /** Label status nyata sesuai jenis provider (direct/no-auth/local). */
+    val statusLabel: String
+        get() = when (kind) {
+            "no-auth" -> if (isReady) "Aktif" else "Nonaktif"
+            "local" -> if (isReady) "Terhubung" else "Belum Diatur"
+            else -> when (authStatus.lowercase()) {
+                "connected" -> "Terhubung"
+                "not_logged_in" -> "Belum Login"
+                "unavailable" -> "Tidak Tersedia"
+                "not_configured" -> "Belum Ada Key"
+                else -> if (configured) "Terhubung" else "Belum Ada Key"
+            }
+        }
+
+    val kindLabel: String
+        get() = when (kind) {
+            "no-auth" -> "Publik"
+            "local" -> "Lokal"
+            "cli" -> "CLI"
+            else -> "Direct"
+        }
+
+    val isReady: Boolean
+        get() = authStatus.lowercase() == "connected" || (authStatus.isBlank() && configured)
+}
+
+data class HubQuotaInfo(
+    val provider: String = "",
+    val status: String = "ok",
+    val percent: Float = 0f,
+    val label: String = "",
+    val used: Int = 0,
+    val limit: Int = 0,
+    val unit: String = "",
+    val requestsToday: Int = 0,
+    val requestsMonth: Int = 0,
+    val tokensToday: Int = 0,
+    val tokensMonth: Int = 0,
+)
+
+data class HubSettingsSnapshot(
+    val activeProvider: String = "auto",
+    val activeModel: String = "smart-auto",
+    val effort: String = "medium",
+    val autoFallback: Boolean = true,
+    val keysMasked: Map<String, String> = emptyMap(),
+    val configured: Map<String, Boolean> = emptyMap(),
+    val customBaseUrl: String = "",
+    val customModel: String = "",
+    val customKeyMasked: String = "",
+    val customMultimodal: Boolean = false,
+    val localBaseUrls: Map<String, String> = emptyMap(),
+    val localModelIds: Map<String, String> = emptyMap(),
+    val cloudflareAccountId: String = "",
+    val providers: List<HubProviderInfo> = emptyList(),
+    val quota: Map<String, HubQuotaInfo> = emptyMap(),
+    val lastSync: String = "",
+)
+
+data class ExtensionSkillItem(
+    val id: String,
+    val name: String,
+    val description: String,
+    val path: String,
+    val enabled: Boolean = true,
+)
+
+data class ExtensionMcpItem(
+    val id: String,
+    val name: String,
+    val type: String,
+    val target: String,
+    val status: String,
+)
+
+data class StockMediaConfig(
+    val pexelsConfigured: Boolean,
+    val pixabayConfigured: Boolean,
+    val ytdlpReady: Boolean,
+    val active: Boolean
+)
+
+data class StockMediaItem(
+    val id: String,
+    val provider: String,
+    val type: String,
+    val title: String,
+    val thumbnailUrl: String,
+    val downloadUrl: String,
+    val width: Int,
+    val height: Int,
+    val durationSec: Int,
+    val author: String,
+    val credit: String = author,
+    val sourcePageUrl: String = "",
+    val license: String = "",
+    val licenseUrl: String = "",
+    val downloadMode: String = "",
+    val sizeBytes: Long = 0L,
+    val attributionRequired: Boolean? = null,
+)
+
+object LinuxRuntimeManager {
+
+    private const val TAG = "LinuxRuntimeManager"
+    const val BRIDGE_PORT = 18950
+    const val BRIDGE_BASE_URL = "http://127.0.0.1:$BRIDGE_PORT"
+
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    @Volatile
+    private var setupInProgress = false
+    private var bridgeProcess: Process? = null
+    private var appContext: Context? = null
+    private val bridgeTokenLock = Any()
+    private val bridgeTokenFileName = "content-studio-bridge.token"
+    @Volatile
+    private var isIntentionalShutdown = false
+    private val restartTimestamps = mutableListOf<Long>()
+
+    private val runtimeLifecycleLock = Any()
+    private var bridgeGeneration = 0L
+
+    internal fun <T> withRuntimeLifecycleLock(action: () -> T): T =
+        synchronized(runtimeLifecycleLock) { action() }
+
+    internal fun shouldHandleBridgeExit(
+        capturedGeneration: Long,
+        currentGeneration: Long,
+        intentionalShutdown: Boolean,
+        ownsCurrentProcess: Boolean,
+    ): Boolean = !intentionalShutdown &&
+        capturedGeneration == currentGeneration &&
+        ownsCurrentProcess
+
+
+    fun setApplicationContext(context: Context) {
+        if (appContext == null) {
+            appContext = context.applicationContext
+        }
+    }
+
+    /**
+     * Token acak per instalasi, disimpan di noBackupFilesDir agar tidak ikut
+     * backup Android. File hanya dapat dibaca oleh UID aplikasi.
+     */
+    private fun bridgeAuthToken(context: Context = appContext ?: throw IllegalStateException("Application context belum tersedia")): String =
+        synchronized(bridgeTokenLock) {
+            val app = context.applicationContext
+            val tokenFile = File(app.noBackupFilesDir, bridgeTokenFileName)
+            val existing = try {
+                if (tokenFile.isFile) tokenFile.readText(Charsets.UTF_8).trim() else ""
+            } catch (_: Exception) { "" }
+            if (existing.matches(Regex("[A-Za-z0-9_-]{40,64}"))) return@synchronized existing
+
+            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            val token = Base64.encodeToString(
+                bytes,
+                Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+            )
+            val temp = File(tokenFile.parentFile, "$bridgeTokenFileName.tmp")
+            FileOutputStream(temp).use { stream ->
+                stream.write(token.toByteArray(Charsets.UTF_8))
+                stream.fd.sync()
+            }
+            if (tokenFile.exists() && !tokenFile.delete()) {
+                temp.delete()
+                throw IllegalStateException("Tidak dapat mengganti token autentikasi bridge")
+            }
+            if (!temp.renameTo(tokenFile)) {
+                temp.delete()
+                throw IllegalStateException("Tidak dapat menyimpan token autentikasi bridge")
+            }
+            tokenFile.setReadable(false, false)
+            tokenFile.setReadable(true, true)
+            token
+        }
+
+    /** Membuka koneksi ke bridge dengan autentikasi wajib. */
+    fun openBridgeConnection(url: String): HttpURLConnection {
+        val parsed = URL(url)
+        require(parsed.protocol == "http" && parsed.host == "127.0.0.1" && parsed.port == BRIDGE_PORT) {
+            "Permintaan ditolak: URL bukan bridge lokal Content Studio"
+        }
+        val token = bridgeAuthToken()
+        return (parsed.openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+    }
+
+    /** URL media lokal diberi token hanya untuk endpoint stream/thumbnail. */
+    fun authenticatedMediaUrl(url: String): String {
+        val absolute = if (url.startsWith("http://") || url.startsWith("https://")) url else "$BRIDGE_BASE_URL$url"
+        val parsed = URL(absolute)
+        if (parsed.protocol != "http" || parsed.host != "127.0.0.1" || parsed.port != BRIDGE_PORT ||
+            (parsed.path != "/api/media/stream" && parsed.path != "/api/media/thumb")) return absolute
+        if (parsed.query?.split("&")?.any { it.startsWith("access_token=") } == true) return absolute
+        val separator = if (parsed.query.isNullOrEmpty()) "?" else "&"
+        return "$absolute$separator" + "access_token=" + URLEncoder.encode(bridgeAuthToken(), "UTF-8")
+    }
+
+    private val _setupStage = MutableStateFlow(1)
+    val setupStage: StateFlow<Int> = _setupStage.asStateFlow()
+
+    private val _setupMessage = MutableStateFlow("Menyiapkan lingkungan Linux...")
+    val setupMessage: StateFlow<String> = _setupMessage.asStateFlow()
+
+    private val _logs = MutableStateFlow<List<String>>(emptyList())
+    val logs: StateFlow<List<String>> = _logs.asStateFlow()
+
+    private val _isReady = MutableStateFlow(false)
+    val isReady: StateFlow<Boolean> = _isReady.asStateFlow()
+
+    private val _isLoggedIn = MutableStateFlow(false)
+    val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
+
+    private val _setupError = MutableStateFlow<String?>(null)
+    val setupError: StateFlow<String?> = _setupError.asStateFlow()
+
+    private val _activeSessionId = MutableStateFlow("")
+    val activeSessionId: StateFlow<String> = _activeSessionId.asStateFlow()
+
+    private val _activeWorkspace = MutableStateFlow("")
+    val activeWorkspace: StateFlow<String> = _activeWorkspace.asStateFlow()
+
+    private val _isServerRunning = MutableStateFlow(false)
+    val isServerRunning: StateFlow<Boolean> = _isServerRunning.asStateFlow()
+
+    private val _uiSyncVersion = MutableStateFlow(0L)
+    val uiSyncVersion: StateFlow<Long> = _uiSyncVersion.asStateFlow()
+
+    private fun incrementUiSyncVersion() {
+        _uiSyncVersion.value = _uiSyncVersion.value + 1L
+    }
+
+    private fun appendLog(line: String) {
+        val clean = line.trimEnd()
+        if (clean.isEmpty()) return
+        Log.d(TAG, clean)
+        val current = _logs.value.toMutableList()
+        current.add(clean)
+        if (current.size > 120) {
+            current.removeAt(0)
+        }
+        _logs.value = current
+    }
+
+    fun buildEnvironment(paths: BootstrapInstaller.Paths, context: Context? = appContext, includeBridgeToken: Boolean = false): Map<String, String> {
+        val bionicCompat = "${paths.homeDir}/bionic-compat.js"
+        val bionicOpt = if (File(bionicCompat).exists()) " -r $bionicCompat" else ""
+        val opensslConf = "${paths.prefixDir}/etc/tls/openssl.cnf"
+        val opensslOpt = if (File(opensslConf).exists()) "--openssl-config=$opensslConf " else ""
+
+        val environment = mutableMapOf(
+            "PREFIX" to paths.prefixDir,
+            "HOME" to paths.homeDir,
+            "PATH" to "${paths.prefixDir}/bin:${paths.prefixDir}/bin/applets:/system/bin",
+            // Bootstrap ELF files retain the official absolute RUNPATH
+            // (/data/data/com.termux/files/usr/lib), but this app relocates the prefix
+            // under filesDir. Resolve private shared libraries from the app prefix.
+            "LD_LIBRARY_PATH" to "${paths.prefixDir}/lib",
+            "LD_PRELOAD" to "${paths.prefixDir}/lib/libtermux-exec.so",
+            "TERMUX_PREFIX" to paths.prefixDir,
+            "TERMUX__PREFIX" to paths.prefixDir,
+            "LANG" to "en_US.UTF-8",
+            "TMPDIR" to paths.tmpDir,
+            "TMP" to paths.tmpDir,
+            "TEMP" to paths.tmpDir,
+            "TERM" to "xterm-256color",
+            "ANDROID_DATA" to "/data",
+            "ANDROID_ROOT" to "/system",
+            "APT_CONFIG" to "${paths.prefixDir}/etc/apt/apt.conf",
+            "DPKG_ADMINDIR" to "${paths.prefixDir}/var/lib/dpkg",
+            "SSL_CERT_FILE" to "${paths.prefixDir}/etc/tls/cert.pem",
+            "SSL_CERT_DIR" to "/system/etc/security/cacerts",
+            "CURL_CA_BUNDLE" to "${paths.prefixDir}/etc/tls/cert.pem",
+            "GIT_SSL_CAINFO" to "${paths.prefixDir}/etc/tls/cert.pem",
+            "GIT_CONFIG_NOSYSTEM" to "1",
+            "OPENSSL_CONF" to opensslConf,
+            "NODE_OPTIONS" to "${opensslOpt}--unhandled-rejections=warn$bionicOpt".trim(),
+            "npm_config_prefix" to paths.prefixDir,
+            "NO_BROWSER" to "true",
+            "CONTAINER" to "1",
+        )
+        if (includeBridgeToken) {
+            environment["CONTENT_STUDIO_BRIDGE_TOKEN"] = bridgeAuthToken(
+                context ?: throw IllegalStateException("Application context belum tersedia")
+            )
+        }
+        return environment
+    }
+
+    fun runInPrefix(
+        context: Context,
+        command: String,
+        onOutput: ((String) -> Unit)? = null,
+    ): Int {
+        val paths = BootstrapInstaller.getPaths(context)
+        val env = buildEnvironment(paths, context)
+        val shell = "${paths.prefixDir}/bin/sh"
+        val pb = ProcessBuilder(shell, "-c", command)
+        pb.environment().clear()
+        pb.environment().putAll(env)
+        pb.directory(File(paths.homeDir))
+        pb.redirectErrorStream(true)
+
+        val proc = pb.start()
+        val reader = BufferedReader(InputStreamReader(proc.inputStream))
+        var line = reader.readLine()
+        while (line != null) {
+            appendLog(line)
+            onOutput?.invoke(line)
+            line = reader.readLine()
+        }
+        return proc.waitFor()
+    }
+
+    private fun runBinary(
+        context: Context,
+        executable: String,
+        args: List<String>,
+    ): Int {
+        val paths = BootstrapInstaller.getPaths(context)
+        val env = buildEnvironment(paths, context)
+        val cmdList = mutableListOf(executable)
+        cmdList.addAll(args)
+        val pb = ProcessBuilder(cmdList)
+        pb.environment().clear()
+        pb.environment().putAll(env)
+        pb.directory(File(paths.homeDir))
+        pb.redirectErrorStream(true)
+
+        val proc = pb.start()
+        val reader = BufferedReader(InputStreamReader(proc.inputStream))
+        var line = reader.readLine()
+        while (line != null) {
+            appendLog(line)
+            line = reader.readLine()
+        }
+        return proc.waitFor()
+    }
+
+    private fun verifyNodeExec(context: Context): Boolean {
+        val paths = BootstrapInstaller.getPaths(context)
+        val nodeFile = File(paths.prefixDir, "bin/node")
+        if (!nodeFile.exists()) {
+            appendLog("[2/4] Binary node belum ditemukan di ${nodeFile.absolutePath}")
+            return false
+        }
+        return try {
+            Os.chmod(nodeFile.absolutePath, 0b111_000_000)
+            val exitCode = runBinary(context, nodeFile.absolutePath, listOf("-v"))
+            if (exitCode != 0) {
+                appendLog("[2/4] Eksekusi node -v gagal dengan exit code $exitCode")
+            }
+            exitCode == 0
+        } catch (e: Exception) {
+            appendLog("[2/4] Gagal menjalankan node -v: ${e.message}")
+            false
+        }
+    }
+
+    private fun isValidJsScript(file: File): Boolean {
+        if (!file.exists() || !file.isFile) return false
+        return try {
+            val head = file.bufferedReader().use { reader ->
+                buildString {
+                    for (i in 0 until 3) {
+                        val line = reader.readLine() ?: break
+                        appendLine(line)
+                    }
+                }
+            }
+            // Tolak jika file JS pernah tertimpa wrapper shell sh/exec
+            !head.contains("/bin/sh") && !head.contains("exec \"")
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun patchShebangs(binDir: File, prefixDir: String) {
+        if (!binDir.isDirectory) return
+        binDir.listFiles()?.forEach { file ->
+            try {
+                // Never follow or modify a bootstrap symlink target.
+                val st = Os.lstat(file.absolutePath)
+                if (OsConstants.S_ISLNK(st.st_mode) || !file.isFile) {
+                    return@forEach
+                }
+
+                // Check only the two-byte script marker first. Termux bin also
+                // contains very large ELF payloads (notably FFmpeg); readBytes()
+                // on every entry can request hundreds of MiB and crash Android.
+                val isShebang = file.inputStream().use { input ->
+                    hasBootstrapShebang(input)
+                }
+                if (!isShebang) return@forEach
+
+                val temp = File.createTempFile(".${file.name}.shebang-", ".tmp", binDir)
+                var published = false
+                try {
+                    val changed = file.inputStream().buffered().use { input ->
+                        FileOutputStream(temp).use { output ->
+                            rewriteBootstrapShebangStream(input, output, prefixDir).also { didChange ->
+                                if (didChange) {
+                                    output.flush()
+                                    output.fd.sync()
+                                }
+                            }
+                        }
+                    }
+                    if (changed) {
+                        // Keep the original executable permissions before the
+                        // same-directory atomic replacement.
+                        Os.chmod(temp.absolutePath, st.st_mode and 0b111_111_111)
+                        Os.rename(temp.absolutePath, file.absolutePath)
+                        published = true
+                    }
+                } finally {
+                    if (!published && temp.exists()) temp.delete()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Gagal patch shebang ${file.name}: ${e.message}")
+            }
+        }
+    }
+
+    fun startSetup(context: Context, forceRetry: Boolean = false) {
+        setApplicationContext(context)
+        if (setupInProgress) return
+        if (_isReady.value && !forceRetry) return
+
+        setupInProgress = true
+        _isReady.value = false
+        _setupError.value = null
+
+        scope.launch {
+            try {
+                _setupStage.value = 1
+                _setupMessage.value = "Menyiapkan sistem dasar Linux..."
+                val paths = BootstrapInstaller.getPaths(context)
+                appendLog("[1/4] Memastikan Bridge lama berhenti sebelum setup pada ${paths.prefixDir}")
+                if (!RuntimeSetupGate.runAfterConfirmedShutdown(::shutdownServerCleanly) {
+                    // Bootstrap, scripts, and the production core are mutable runtime state.
+                    // Never replace them while an older Bridge process may still read them.
+                    appendLog("[setup-trace] Bootstrap install/check starting.")
+                    BootstrapInstaller.install(context) { msg ->
+                        _setupMessage.value = msg
+                        appendLog("[1/4] $msg")
+                    }
+                    appendLog("[setup-trace] Bootstrap install/check completed.")
+                    // APT calls apt-key immediately; fix the bootstrap shebang before the first apt-get.
+                    appendLog("[setup-trace] Bootstrap shebang scan starting.")
+                    patchShebangs(File(paths.prefixDir, "bin"), paths.prefixDir)
+                    appendLog("[setup-trace] Bootstrap shebang scan completed.")
+                    appendLog("[setup-trace] Bridge asset copy starting.")
+                    copyAssetToHome(context, "bionic-compat.js", "${paths.homeDir}/bionic-compat.js")
+                    copyAssetToHome(context, "studio-bridge.js", "${paths.homeDir}/studio-bridge.js")
+                    copyAssetToHome(context, "pty-bridge.py", "${paths.homeDir}/pty-bridge.py")
+                    appendLog("[setup-trace] Bridge asset copy completed.")
+                    val ptyBridge = File("${paths.homeDir}/pty-bridge.py")
+                    if (!ptyBridge.setExecutable(true, true) && !ptyBridge.canExecute()) {
+                        throw IllegalStateException("Tidak dapat mengaktifkan executable PTY bridge.")
+                    }
+                    appendLog("[setup-trace] Studio core extraction starting.")
+                    extractStudioCore(context, "${paths.homeDir}/ContentStudio")
+                    appendLog("[setup-trace] Studio core extraction completed.")
+                    File("${paths.homeDir}/ContentStudio/workspaces").mkdirs()
+                }) {
+                    throw RuntimeException("Bridge lama belum dipastikan berhenti; setup ulang dibatalkan.")
+                }
+
+                val prefix = paths.prefixDir
+                val home = paths.homeDir
+
+                // Bootstrap, asset Bridge, dan production core sudah dipersiapkan
+                // setelah proses Bridge sebelumnya berhenti dengan terkonfirmasi.
+                appendLog("[1/4] Bootstrap dan asset runtime siap; melanjutkan konfigurasi Linux.")
+
+                // TAHAP 2: Pasang & verifikasi libc++ terbaru + Node.js + npm-cli.js + Python + CA-Certificates
+                _setupStage.value = 2
+                val npmCliFile = File(prefix, "lib/node_modules/npm/bin/npm-cli.js")
+                val pythonExists = File(prefix, "bin/python3").exists() || File(prefix, "bin/python").exists()
+                val pythonPipAvailable = pythonExists &&
+                    runInPrefix(context, "python3 -m pip --version >/dev/null 2>&1") == 0
+                val nodeExecOk = verifyNodeExec(context)
+                val npmValid = isValidJsScript(npmCliFile)
+
+                if (!nodeExecOk || !npmValid || !pythonExists || !pythonPipAvailable) {
+                    _setupMessage.value = "Mengunduh & memperbarui libc++, Node.js, Python, dan pip..."
+                    appendLog("[2/4] Verifikasi awal: nodeOk=$nodeExecOk, npmValid=$npmValid, python=$pythonExists, pip=$pythonPipAvailable. Memasang paket...")
+                    val termuxPrefix = "/data/data/com.termux/files/usr"
+                    val packageSymlinkRelocation = buildTermuxPrefixSymlinkRelocationCommand(prefix, termuxPrefix)
+                    val installPkgsCmd = """
+                        cd "$prefix/tmp" &&
+                        rm -rf _stage *.deb "$prefix/var/cache/apt/archives/"*.deb 2>/dev/null || true &&
+                        rm -f "$prefix/bin/npm" "$prefix/bin/npx" 2>/dev/null || true &&
+                        apt-get update 2>&1 || exit $?;
+                        apt-get install -y --no-install-recommends --download-only --reinstall libc++ nodejs-lts npm python python-pip python-ensurepip-wheels ca-certificates curl 2>&1 || exit $?;
+                        mkdir -p _stage &&
+                        found_deb=0 &&
+                        for deb in "$prefix/var/cache/apt/archives/"*.deb "$prefix/tmp/"*.deb; do
+                            if [ -f "${'$'}deb" ]; then
+                                echo "Mengekstrak ${'$'}(basename "${'$'}deb")..."
+                                dpkg-deb -x "${'$'}deb" _stage/ 2>&1 || exit ${'$'}?
+                                found_deb=1
+                            fi
+                        done &&
+                        [ "${'$'}found_deb" -eq 1 ] || {
+                            echo "Tidak ada paket .deb yang berhasil diunduh untuk Node.js/Python."
+                            exit 1
+                        } &&
+                        if [ -d "_stage$termuxPrefix" ]; then
+                            if [ -f "_stage$termuxPrefix/lib/libc++_shared.so" ]; then
+                                rm -f "$prefix/lib/libc++_shared.so" 2>/dev/null || true
+                            fi &&
+                            rm -f "$prefix/bin/npm" "$prefix/bin/npx" 2>/dev/null || true &&
+                            cp -af "_stage$termuxPrefix/." "$prefix/" 2>&1
+                        elif [ -d "_stage/usr" ]; then
+                            if [ -f "_stage/usr/lib/libc++_shared.so" ]; then
+                                rm -f "$prefix/lib/libc++_shared.so" 2>/dev/null || true
+                            fi &&
+                            rm -f "$prefix/bin/npm" "$prefix/bin/npx" 2>/dev/null || true &&
+                            cp -af "_stage/usr/." "$prefix/" 2>&1
+                        else
+                            echo "Struktur paket Termux tidak dikenali untuk Node.js/Python." >&2
+                            exit 1
+                        fi &&
+                        $packageSymlinkRelocation || exit $?;
+                        chmod 755 "$prefix/lib/libc++_shared.so" 2>/dev/null || true
+                        rm -rf _stage *.deb "$prefix/var/cache/apt/archives/"*.deb 2>/dev/null || true
+                    """.trimIndent()
+                    val code = runInPrefix(context, installPkgsCmd)
+                    patchShebangs(File(prefix, "bin"), prefix)
+                    if (code != 0) {
+                        throw RuntimeException("Instalasi paket Node.js/Python/pip gagal (exit=$code)")
+                    }
+                    if (!verifyNodeExec(context)) {
+                        throw RuntimeException("Gagal menjalankan binary node (cek detail log di bawah)")
+                    }
+                    if (!isValidJsScript(npmCliFile)) {
+                        throw RuntimeException("File npm-cli.js tidak valid atau hilang setelah ekstraksi (cek detail log di bawah)")
+                    }
+                    val pipVerifyCode = runInPrefix(context, "python3 -m pip --version")
+                    if (pipVerifyCode != 0) {
+                        throw RuntimeException("Python pip tidak tersedia setelah instalasi (exit=$pipVerifyCode)")
+                    }
+                } else {
+                    appendLog("[2/4] Node.js, npm-cli.js, Python, dan pip terverifikasi.")
+                }
+
+                ensureNodeAndNpmWrappers(paths)
+                patchShebangs(File(prefix, "bin"), prefix)
+
+                // FFmpeg/FFprobe payloads are extracted from verified APT downloads.
+                // Validate existing files before reuse: an old partial ELF must trigger repair.
+                val ffmpegBin = File(prefix, "bin/ffmpeg")
+                val ffprobeBin = File(prefix, "bin/ffprobe")
+                val ffmpegVerifyCommand = buildTermuxExecutableVerificationCommand(
+                    prefix,
+                    listOf("ffmpeg", "ffprobe"),
+                )
+                val existingFfmpegIsHealthy = ffmpegBin.isFile && ffprobeBin.isFile &&
+                    runInPrefix(context, ffmpegVerifyCommand) == 0
+                if (!existingFfmpegIsHealthy) {
+                    appendLog("[2/4] Memasang atau memperbaiki FFmpeg/FFprobe beserta seluruh dependensi terverifikasi...")
+                    val installFfmpegCmd = buildTermuxPackageExtractionCommand(
+                        prefix = prefix,
+                        packageNames = "ffmpeg libcurl libnghttp2 libnghttp3 libngtcp2 libssh2 openssl zlib",
+                        stageName = "_ffmpeg_stage",
+                        executables = listOf("ffmpeg", "ffprobe"),
+                    )
+                    val ffmpegInstallCode = runInPrefix(context, installFfmpegCmd)
+                    if (ffmpegInstallCode != 0) {
+                        throw RuntimeException("Instalasi/perbaikan payload FFmpeg/FFprobe gagal (exit=$ffmpegInstallCode)")
+                    }
+                }
+                val ffmpegVerifyCode = runInPrefix(context, ffmpegVerifyCommand)
+                if (ffmpegVerifyCode != 0) {
+                    throw RuntimeException("FFmpeg/FFprobe tidak dapat dijalankan dari prefix privat (exit=$ffmpegVerifyCode; lihat stderr dan diagnostik ldd di log)")
+                }
+                appendLog("[2/4] FFmpeg dan FFprobe terverifikasi: $prefix/bin/ffmpeg, $prefix/bin/ffprobe")
+
+                // edge-tts is an optional TTS integration; report its real state.
+                appendLog("[2/4] Memeriksa modul edge-tts...")
+                try {
+                    val edgeTtsCheck = runInPrefix(context, "python3 -c \"import edge_tts\"")
+                    if (edgeTtsCheck == 0) {
+                        appendLog("[2/4] edge-tts terverifikasi.")
+                    } else {
+                        val edgeTtsInstall = runInPrefix(
+                            context,
+                            "python3 -m pip install --no-cache-dir --break-system-packages edge-tts 2>&1 || " +
+                                "python3 -m pip install --no-cache-dir edge-tts 2>&1",
+                        )
+                        val edgeTtsVerify = if (edgeTtsInstall == 0) {
+                            runInPrefix(context, "python3 -c \"import edge_tts\"")
+                        } else {
+                            edgeTtsInstall
+                        }
+                        if (edgeTtsVerify == 0) {
+                            appendLog("[2/4] edge-tts berhasil dipasang dan diverifikasi.")
+                        } else {
+                            appendLog("[2/4] edge-tts belum tersedia (exit=$edgeTtsVerify); fitur TTS berbasis edge-tts dinonaktifkan.")
+                        }
+                    }
+                } catch (e: Exception) {
+                    appendLog("[2/4] edge-tts belum tersedia: ${e.message}")
+                }
+
+                // TAHAP 3: Antigravity is optional; API-based Chat/runtime must not depend on it.
+                // SUPPORTED_ABIS is preference-ordered. A secondary ARM64 translation ABI
+                // must not cause an x86_64 process to execute an ARM64 helper.
+                _setupStage.value = 3
+                val supportedAbis = Build.SUPPORTED_ABIS
+                if (isNativeArm64Runtime(supportedAbis)) {
+                    val agyBin = File(prefix, "bin/antigravity")
+                    val installDir = File(prefix, "tmp/agy_install")
+                    val archive = File(installDir, "cli_android_arm64.tar.gz")
+                    try {
+                        var agyOk = false
+                        if (agyBin.isFile) {
+                            agyOk = runBinary(context, agyBin.absolutePath, listOf("--help")) == 0
+                            if (!agyOk) agyBin.delete()
+                        }
+                        if (!agyOk) {
+                            _setupMessage.value = "Memeriksa Antigravity CLI opsional..."
+                            appendLog("[3/4] Memeriksa Antigravity CLI opsional (ARM64)...")
+                            val manifestUrl = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/android_arm64.json"
+                            val fallbackUrl = "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.17-4823843970351104/android-arm/cli_android_arm64.tar.gz"
+                            var downloadUrl = fallbackUrl
+                            try {
+                                val conn = URL(manifestUrl).openConnection() as HttpURLConnection
+                                conn.connectTimeout = 8000
+                                conn.readTimeout = 8000
+                                try {
+                                    if (conn.responseCode == 200) {
+                                        val jsonText = conn.inputStream.bufferedReader().use { it.readText() }
+                                        val manifest = JSONObject(jsonText)
+                                        val parsedUrl = manifest.optString("url", "")
+                                        if (parsedUrl.isNotBlank()) downloadUrl = parsedUrl
+                                    }
+                                } finally {
+                                    conn.disconnect()
+                                }
+                            } catch (e: Exception) {
+                                appendLog("[3/4] Manifest Antigravity tidak tersedia: ${e.message}; mencoba paket cadangan.")
+                            }
+                            val binDir = File(prefix, "bin")
+                            val dlScript = listOf(
+                                "mkdir -p ${shellQuotePosixArgument(installDir.absolutePath)}",
+                                "rm -f ${shellQuotePosixArgument(archive.absolutePath)}",
+                                "curl -fsSL --retry 3 ${shellQuotePosixArgument(downloadUrl)} -o ${shellQuotePosixArgument(archive.absolutePath)}",
+                                "tar -xzf ${shellQuotePosixArgument(archive.absolutePath)} -C ${shellQuotePosixArgument(binDir.absolutePath)}",
+                                "chmod 755 ${shellQuotePosixArgument(agyBin.absolutePath)}",
+                                "rm -rf ${shellQuotePosixArgument(installDir.absolutePath)}",
+                            ).joinToString(" && ")
+                            appendLog("[3/4] Memasang helper Antigravity opsional...")
+                            val dlCode = runInPrefix(context, dlScript)
+                            if (dlCode != 0 || !agyBin.isFile) {
+                                throw RuntimeException("Unduh/ekstrak helper Antigravity gagal (exit=$dlCode)")
+                            }
+                            val verifyCode = runBinary(context, agyBin.absolutePath, listOf("--help"))
+                            if (verifyCode != 0) {
+                                throw RuntimeException("Verifikasi helper Antigravity gagal (exit=$verifyCode)")
+                            }
+                            appendLog("[3/4] Helper Antigravity opsional berhasil diverifikasi.")
+                        } else {
+                            appendLog("[3/4] Helper Antigravity ARM64 sudah siap.")
+                        }
+                    } catch (e: Exception) {
+                        // Local Bridge fallbacks keep channel extraction/publish metadata usable.
+                        agyBin.delete()
+                        installDir.deleteRecursively()
+                        appendLog("[3/4] Helper Antigravity opsional tidak tersedia: ${e.message}. Melanjutkan dengan Bridge/provider API.")
+                    }
+                } else {
+                    val abi = supportedAbis.joinToString()
+                    appendLog("[3/4] Helper Antigravity ARM64 dilewati pada ABI utama ${supportedAbis.firstOrNull() ?: "unknown"} (didukung: $abi). Bridge/provider API tetap aktif.")
+                }
+                patchShebangs(File(prefix, "bin"), prefix)
+
+                // TAHAP 4: Jalankan studio-bridge.js pada loopback lokal.
+                _setupStage.value = 4
+                _setupMessage.value = "Menyalakan server jembatan lokal..."
+                appendLog("[4/4] Memulai server jembatan lokal...")
+                if (!startBackgroundNodeServers(context, paths)) {
+                    throw RuntimeException("Sinkronisasi aset Bridge gagal; server tidak dijalankan.")
+                }
+
+                var healthOk = false
+                for (attempt in 1..20) {
+                    val h = refreshHealth()
+                    if (h != null && h.optString("status") == "ok") {
+                        healthOk = true
+                        break
+                    }
+                    delay(500)
+                }
+
+                if (!healthOk) {
+                    throw RuntimeException("Server jembatan lokal port $BRIDGE_PORT tidak merespons.")
+                }
+
+                _isReady.value = true
+                _setupMessage.value = "Lingkungan Linux & Bridge siap."
+                appendLog("[OK] Setup selesai. Bridge aktif di 127.0.0.1:$BRIDGE_PORT")
+            } catch (e: Exception) {
+                val msg = e.message ?: "Terjadi kesalahan saat menyiapkan runtime."
+                appendLog("[ERR] $msg")
+                _setupError.value = msg
+            } finally {
+                setupInProgress = false
+            }
+        }
+    }
+
+    private fun copyAssetToHome(context: Context, assetName: String, destPath: String) {
+        AtomicAssetCopier.copy(
+            input = context.assets.open(assetName),
+            destination = File(destPath),
+        )
+    }
+
+    internal fun safeZipEntryTarget(root: File, entryName: String): File {
+        require(entryName.isNotBlank()) { "ZIP entry path kosong" }
+        require(!entryName.startsWith("/") &&
+            !Regex("^[A-Za-z]:").containsMatchIn(entryName)
+        ) { "ZIP entry path absolut ditolak" }
+        require(!entryName.contains('\\') && !entryName.contains('\u0000')) {
+            "ZIP entry path mengandung separator atau karakter tidak valid"
+        }
+
+        val relative = entryName.removeSuffix("/")
+        val segments = relative.split('/')
+        require(relative.isNotBlank() && segments.all { it.isNotBlank() && it != "." && it != ".." }) {
+            "ZIP entry path traversal ditolak"
+        }
+
+        val canonicalRoot = root.canonicalFile
+        val target = File(canonicalRoot, relative).canonicalFile
+        val rootPrefix = canonicalRoot.path.trimEnd(File.separatorChar) + File.separator
+        require(target.path.startsWith(rootPrefix)) { "ZIP entry keluar dari direktori tujuan" }
+        return target
+    }
+
+    private fun extractStudioCore(context: Context, targetDir: String) {
+        val dest = File(targetDir)
+        if (!dest.isDirectory && !dest.mkdirs()) {
+            throw IllegalStateException("Tidak dapat membuat direktori ContentStudio: $targetDir")
+        }
+        val workspaceDir = File(dest, "workspaces")
+        if (!workspaceDir.isDirectory && !workspaceDir.mkdirs()) {
+            throw IllegalStateException("Tidak dapat membuat direktori workspace: ${workspaceDir.absolutePath}")
+        }
+
+        val assetList = context.assets.list("")
+            ?: throw IllegalStateException("Tidak dapat membaca daftar Android assets.")
+        check(assetList.contains("studio-core.zip")) {
+            "studio-core.zip tidak ditemukan di APK assets; paket aplikasi tidak lengkap."
+        }
+
+        val extractedFiles = mutableSetOf<String>()
+        context.assets.open("studio-core.zip").use { input ->
+            ZipInputStream(input).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (entry.name.startsWith("workspaces/") ||
+                        entry.name.startsWith("library/") ||
+                        entry.name.startsWith("config/")
+                    ) {
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                        continue
+                    }
+
+                    val outFile = safeZipEntryTarget(dest, entry.name)
+                    if (entry.isDirectory) {
+                        if (!outFile.mkdirs() && !outFile.isDirectory) {
+                            throw java.io.IOException("Tidak dapat membuat direktori ZIP: ${entry.name}")
+                        }
+                        safeZipEntryTarget(dest, entry.name)
+                    } else {
+                        val parent = outFile.parentFile
+                        if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
+                            throw java.io.IOException("Tidak dapat membuat direktori induk ZIP: ${entry.name}")
+                        }
+                        val verifiedOutFile = safeZipEntryTarget(dest, entry.name)
+                        FileOutputStream(verifiedOutFile).use { output ->
+                            zis.copyTo(output)
+                        }
+                        if (entry.name.endsWith(".py") || entry.name.endsWith(".sh")) {
+                            verifiedOutFile.setExecutable(true)
+                        }
+                        extractedFiles += entry.name
+                    }
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
+
+        val missingFromArchive = REQUIRED_STUDIO_CORE_FILES.filterNot { it in extractedFiles }
+        val missingOnDisk = missingStudioCoreFiles(dest)
+        check(missingFromArchive.isEmpty() && missingOnDisk.isEmpty()) {
+            "studio-core.zip tidak lengkap. Tidak diekstrak: ${missingFromArchive.joinToString()}; " +
+                "hilang/kosong di disk: ${missingOnDisk.joinToString()}"
+        }
+        appendLog("[1/4] Studio core diverifikasi dan berhasil disiapkan di $targetDir (${extractedFiles.size} file).")
+    }
+    private fun ensureNodeAndNpmWrappers(paths: BootstrapInstaller.Paths) {
+        val prefix = paths.prefixDir
+        val nodeBin = File(prefix, "bin/node")
+        if (nodeBin.exists()) {
+            try { Os.chmod(nodeBin.absolutePath, 0b111_000_000) } catch (_: Exception) {}
+        }
+        val npmCli = File(prefix, "lib/node_modules/npm/bin/npm-cli.js")
+        if (isValidJsScript(npmCli)) {
+            val npmWrapper = File(prefix, "bin/npm")
+            // Wajib unlink/delete symlink terlebih dahulu agar writeText tidak menimpa npm-cli.js!
+            try { npmWrapper.delete() } catch (_: Exception) {}
+            npmWrapper.writeText(
+                """
+                #!$prefix/bin/sh
+                exec "$prefix/bin/node" "${npmCli.absolutePath}" "${'$'}@"
+                """.trimIndent() + "\n"
+            )
+            try { Os.chmod(npmWrapper.absolutePath, 0b111_000_000) } catch (_: Exception) {}
+        }
+        val npxCli = File(prefix, "lib/node_modules/npm/bin/npx-cli.js")
+        if (isValidJsScript(npxCli)) {
+            val npxWrapper = File(prefix, "bin/npx")
+            try { npxWrapper.delete() } catch (_: Exception) {}
+            npxWrapper.writeText(
+                """
+                #!$prefix/bin/sh
+                exec "$prefix/bin/node" "${npxCli.absolutePath}" "${'$'}@"
+                """.trimIndent() + "\n"
+            )
+            try { Os.chmod(npxWrapper.absolutePath, 0b111_000_000) } catch (_: Exception) {}
+        }
+        listOf("python3", "python").forEach { pyName ->
+            val pyFile = File(prefix, "bin/$pyName")
+            if (pyFile.exists()) {
+                try { Os.chmod(pyFile.absolutePath, 0b111_000_000) } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun resolveGeminiEntry(prefix: String): File? {
+        val pkgDir = File(prefix, "lib/node_modules/@google/gemini-cli")
+        val pkgJson = File(pkgDir, "package.json")
+        if (pkgJson.exists()) {
+            try {
+                val obj = JSONObject(pkgJson.readText())
+                val binVal = obj.opt("bin")
+                val relPath = when (binVal) {
+                    is String -> binVal
+                    is JSONObject -> binVal.optString("gemini", "").ifBlank {
+                        val keys = binVal.keys()
+                        if (keys.hasNext()) binVal.optString(keys.next(), "") else ""
+                    }
+                    else -> ""
+                }
+                if (relPath.isNotBlank()) {
+                    val resolved = File(pkgDir, relPath).canonicalFile
+                    if (resolved.exists()) return resolved
+                }
+            } catch (_: Exception) {}
+        }
+        val candidates = listOf(
+            File(pkgDir, "dist/index.js"),
+            File(pkgDir, "bundle/gemini.js"),
+            File(pkgDir, "index.js"),
+        )
+        return candidates.firstOrNull { it.exists() }
+    }
+
+    private fun ensureGeminiWrapper(paths: BootstrapInstaller.Paths) {
+        val prefix = paths.prefixDir
+        val entry = resolveGeminiEntry(prefix) ?: return
+        if (!isValidJsScript(entry)) return
+        val geminiBin = File(prefix, "bin/gemini")
+        // Wajib unlink/delete symlink terlebih dahulu agar writeText tidak menimpa file JS gemini!
+        try { geminiBin.delete() } catch (_: Exception) {}
+        geminiBin.writeText(
+            """
+            #!$prefix/bin/sh
+            exec "$prefix/bin/node" "${entry.absolutePath}" "${'$'}@"
+            """.trimIndent() + "\n"
+        )
+        try { Os.chmod(geminiBin.absolutePath, 0b111_000_000) } catch (_: Exception) {}
+    }
+
+    private fun isProcessAlive(proc: Process?): Boolean {
+        if (proc == null) return false
+        return try {
+            proc.exitValue()
+            false
+        } catch (_: IllegalThreadStateException) {
+            true
+        }
+    }
+
+    private fun waitForProcessExit(proc: Process, timeoutMs: Long): Boolean {
+        val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMs)
+        while (isProcessAlive(proc) && System.nanoTime() < deadline) {
+            Thread.sleep(25)
+        }
+        return !isProcessAlive(proc)
+    }
+
+    private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
+        val env = buildEnvironment(paths, context, includeBridgeToken = true)
+        val nodeBin = "${paths.prefixDir}/bin/node"
+
+        try {
+            copyAssetToHome(context, "bionic-compat.js", "${paths.homeDir}/bionic-compat.js")
+            copyAssetToHome(context, "bridge-auth.js", "${paths.homeDir}/bridge-auth.js")
+            copyAssetToHome(context, "media-path.js", "${paths.homeDir}/media-path.js")
+            copyAssetToHome(context, "render-job-store.js", "${paths.homeDir}/render-job-store.js")
+            copyAssetToHome(context, "studio-bridge.js", "${paths.homeDir}/studio-bridge.js")
+            copyAssetToHome(context, "pty-bridge.py", "${paths.homeDir}/pty-bridge.py")
+            val ptyBridge = File("${paths.homeDir}/pty-bridge.py")
+            if (!ptyBridge.setExecutable(true, true) && !ptyBridge.canExecute()) {
+                throw IllegalStateException("Tidak dapat mengaktifkan executable PTY bridge.")
+            }
+        } catch (e: Exception) {
+            _isServerRunning.value = false
+            appendLog("[ERR] Sinkronisasi aset Bridge gagal; startup dibatalkan: ${e.message}")
+            return false
+        }
+
+        if (!isProcessAlive(bridgeProcess)) {
+            isIntentionalShutdown = false
+            val pbBridge = ProcessBuilder(nodeBin, "${paths.homeDir}/studio-bridge.js")
+            pbBridge.environment().clear()
+            pbBridge.environment().putAll(env)
+            pbBridge.directory(File(paths.homeDir))
+            pbBridge.redirectErrorStream(true)
+            val processGeneration = ++bridgeGeneration
+            val proc = try {
+                pbBridge.start()
+            } catch (e: Exception) {
+                _isServerRunning.value = false
+                appendLog("[ERR] Proses Bridge gagal dimulai; runtime tetap tidak siap: ${e.message}")
+                return false
+            }
+            bridgeProcess = proc
+            scope.launch {
+                try {
+                    BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
+                        var line = reader.readLine()
+                        while (line != null) {
+                            appendLog("[bridge] $line")
+                            line = reader.readLine()
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+            scope.launch(Dispatchers.IO) {
+                try {
+                    val exitCode = proc.waitFor()
+                    val ownsExit = withRuntimeLifecycleLock {
+                        shouldHandleBridgeExit(
+                            capturedGeneration = processGeneration,
+                            currentGeneration = bridgeGeneration,
+                            intentionalShutdown = isIntentionalShutdown,
+                            ownsCurrentProcess = bridgeProcess === proc,
+                        )
+                    }
+                    if (ownsExit) {
+                        appendLog("[watchdog] Bridge exited unexpectedly (code=$exitCode).")
+                        _isServerRunning.value = false
+                        val now = System.currentTimeMillis()
+                        val shouldRestart = synchronized(restartTimestamps) {
+                            restartTimestamps.removeAll { now - it > 60_000L }
+                            if (restartTimestamps.size < 5) {
+                                restartTimestamps.add(now)
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        if (shouldRestart) {
+                            delay(800)
+                            val stillCurrent = withRuntimeLifecycleLock {
+                                shouldHandleBridgeExit(
+                                    capturedGeneration = processGeneration,
+                                    currentGeneration = bridgeGeneration,
+                                    intentionalShutdown = isIntentionalShutdown,
+                                    ownsCurrentProcess = bridgeProcess === proc,
+                                )
+                            }
+                            if (stillCurrent) {
+                                appendLog("[watchdog] Auto-reviving bridge server...")
+                                ensureServerRunning()
+                            }
+                        } else {
+                            appendLog("[watchdog] Rate limit reached (max 5 restarts/60s). Skipping auto-revive.")
+                        }
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        return isProcessAlive(bridgeProcess)
+    }
+
+    // ── Bridge HTTP / SSE Client ───────────────────────────────────────────────
+
+    private fun httpRequest(
+        method: String,
+        path: String,
+        jsonBody: String? = null,
+        timeoutMs: Int = 15000,
+        allowRevive: Boolean = true
+    ): JSONObject {
+        return try {
+            executeHttpRequest(method, path, jsonBody, timeoutMs)
+        } catch (e: Exception) {
+            val isConnError = e is java.net.ConnectException || e is java.io.EOFException
+            if (allowRevive && isConnError && !isIntentionalShutdown) {
+                appendLog("[runtime] Connection error (${e.javaClass.simpleName}) on $path. Reviving server...")
+                if (ensureServerRunning()) {
+                    return executeHttpRequest(method, path, jsonBody, timeoutMs)
+                }
+            }
+            throw e
+        }
+    }
+
+    private fun executeHttpRequest(method: String, path: String, jsonBody: String?, timeoutMs: Int): JSONObject {
+        val conn = openBridgeConnection("$BRIDGE_BASE_URL$path").apply {
+            requestMethod = method
+            connectTimeout = 5000
+            readTimeout = timeoutMs
+            setRequestProperty("Accept", "application/json")
+            if (jsonBody != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+        }
+        if (jsonBody != null) {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonBody) }
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+        return JSONObject(text)
+    }
+
+    fun refreshHealth(): JSONObject? {
+        return try {
+            val res = httpRequest("GET", "/health", timeoutMs = 4000, allowRevive = false)
+            val authOk = res.optBoolean("authenticated", false) || res.optBoolean("logged_in", false)
+            _isLoggedIn.value = authOk
+            val sid = res.optString("active_session_id", "")
+            if (sid.isNotBlank()) {
+                _activeSessionId.value = sid
+            }
+            val ws = res.optString("active_workspace", "")
+            if (ws.isNotBlank() && _activeWorkspace.value.isBlank()) {
+                _activeWorkspace.value = ws
+            }
+            _isServerRunning.value = (res.optString("status") == "ok")
+            res
+        } catch (_: Exception) {
+            _isServerRunning.value = false
+            null
+        }
+    }
+
+    fun shutdownServerCleanly(): Boolean = withRuntimeLifecycleLock {
+        isIntentionalShutdown = true
+        bridgeGeneration += 1
+        var stopped = true
+        val proc = bridgeProcess
+        if (proc != null && isProcessAlive(proc)) {
+            try {
+                proc.destroy()
+                if (!waitForProcessExit(proc, 250)) {
+                    proc.destroyForcibly()
+                    stopped = waitForProcessExit(proc, 1500)
+                } else {
+                    stopped = true
+                }
+            } catch (e: Exception) {
+                stopped = !isProcessAlive(proc)
+                appendLog("[runtime] Gagal memastikan Bridge berhenti: ${e.message}")
+            }
+        }
+        if (stopped) {
+            bridgeProcess = null
+            _isServerRunning.value = false
+            appendLog("[runtime] Bridge server dihentikan dan exit terkonfirmasi.")
+        } else {
+            // Keep ownership and fail closed: startup must not spawn a second
+            // listener while the previous Bridge process is still alive.
+            appendLog("[runtime] Bridge belum berhenti; startup baru diblokir.")
+        }
+        stopped
+    }
+
+    fun ensureServerRunning(context: Context? = null): Boolean = withRuntimeLifecycleLock {
+        if (!RuntimeSetupGate.shouldAllowBridgeEnsure(setupInProgress)) {
+            appendLog("[runtime] Setup sedang mengubah runtime; permintaan start Bridge ditunda.")
+            return@withRuntimeLifecycleLock false
+        }
+        val ctx = context ?: appContext ?: return@withRuntimeLifecycleLock false
+        setApplicationContext(ctx)
+        isIntentionalShutdown = false
+
+        // The entire health-check / cleanup / spawn / readiness sequence is
+        // one critical section. Concurrent callers cannot spawn duplicate Bridges.
+        val currentHealth = refreshHealth()
+        if (currentHealth != null && currentHealth.optString("status") == "ok") {
+            _isServerRunning.value = true
+            return@withRuntimeLifecycleLock true
+        }
+
+        if (!shutdownServerCleanly()) {
+            return@withRuntimeLifecycleLock false
+        }
+        isIntentionalShutdown = false
+
+        val paths = BootstrapInstaller.getPaths(ctx)
+        if (!startBackgroundNodeServers(ctx, paths)) {
+            return@withRuntimeLifecycleLock false
+        }
+
+        for (i in 1..15) {
+            Thread.sleep(300)
+            val health = refreshHealth()
+            if (health != null && health.optString("status") == "ok") {
+                _isServerRunning.value = true
+                return@withRuntimeLifecycleLock true
+            }
+        }
+        false
+    }
+
+    fun restartServer(context: Context? = null) {
+        scope.launch {
+            shutdownServerCleanly()
+            delay(500)
+            isIntentionalShutdown = false
+            ensureServerRunning(context)
+        }
+    }
+
+    fun stopServer() {
+        isIntentionalShutdown = true
+        scope.launch {
+            shutdownServerCleanly()
+        }
+    }
+
+    fun listSessions(): JSONObject {
+        return try {
+            httpRequest("GET", "/sessions")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat sesi")
+            }
+        }
+    }
+
+    fun getSession(id: String): JSONObject {
+        return try {
+            val res = httpRequest("GET", "/sessions/$id")
+            if (res.optString("status") == "ok") {
+                _activeSessionId.value = id
+            }
+            res
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat detail sesi")
+            }
+        }
+    }
+
+    fun createSession(title: String = "Sesi Baru", workspace: String = ""): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("title", title)
+                if (workspace.isNotBlank()) put("workspace", workspace)
+            }.toString()
+            val res = httpRequest("POST", "/sessions", body)
+            val sid = res.optJSONObject("session")?.optString("id", "") ?: ""
+            if (sid.isNotBlank()) {
+                _activeSessionId.value = sid
+            }
+            res
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal membuat sesi baru")
+            }
+        }
+    }
+
+    fun deleteSession(id: String): JSONObject {
+        return try {
+            httpRequest("DELETE", "/sessions/$id")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menghapus sesi")
+            }
+        }
+    }
+
+    fun renameSession(id: String, newTitle: String): JSONObject {
+        return try {
+            val body = JSONObject().apply { put("title", newTitle.trim()) }.toString()
+            httpRequest("PATCH", "/sessions/$id", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal mengubah nama sesi")
+            }
+        }
+    }
+
+    /** Hentikan proses chat sesi ini saja; sesi lain tetap berjalan. */
+    fun stopChat(sessionId: String) {
+        if (sessionId.isBlank()) return
+        scope.launch {
+            try {
+                val body = JSONObject().apply { put("session_id", sessionId) }.toString()
+                httpRequest("POST", "/chat/stop", body)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun setActiveWorkspace(name: String) {
+        _activeWorkspace.value = name
+    }
+
+    fun listWorkspaces(): JSONObject {
+        return try {
+            httpRequest("GET", "/workspaces")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat workspace")
+            }
+        }
+    }
+
+    fun createWorkspace(name: String, channelId: String? = null): JSONObject =
+        StudioRepository.createWorkspace(name, channelId)
+
+    // ── Channels API ─────────────────────────────────────────────────────────
+
+    fun listChannels(): JSONObject {
+        return try {
+            httpRequest("GET", "/channels")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat channel")
+            }
+        }
+    }
+
+    fun createChannel(
+        name: String,
+        niche: String = "",
+        targetAudience: String = "",
+        aspectRatio: String = "9:16",
+        tone: String = "",
+        visualRules: String = "",
+        subtitleStyle: String = "",
+        styleNotes: String = ""
+    ): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("name", name)
+                put("niche", niche)
+                put("target_audience", targetAudience)
+                put("aspect_ratio", aspectRatio)
+                put("tone", tone)
+                put("visual_rules", visualRules.ifBlank { styleNotes })
+                put("subtitle_style", subtitleStyle)
+                put("style_notes", styleNotes.ifBlank { visualRules })
+            }.toString()
+            httpRequest("POST", "/channels", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal membuat channel")
+            }
+        }
+    }
+
+    fun updateChannel(
+        id: String,
+        name: String,
+        niche: String = "",
+        targetAudience: String = "",
+        aspectRatio: String = "9:16",
+        tone: String = "",
+        visualRules: String = "",
+        subtitleStyle: String = "",
+        styleNotes: String = ""
+    ): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("name", name)
+                put("niche", niche)
+                put("target_audience", targetAudience)
+                put("aspect_ratio", aspectRatio)
+                put("tone", tone)
+                put("visual_rules", visualRules.ifBlank { styleNotes })
+                put("subtitle_style", subtitleStyle)
+                put("style_notes", styleNotes.ifBlank { visualRules })
+            }.toString()
+            httpRequest("PUT", "/channels/$id", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memperbarui channel")
+            }
+        }
+    }
+
+    fun deleteChannel(id: String): JSONObject {
+        return try {
+            httpRequest("DELETE", "/channels/$id")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menghapus channel")
+            }
+        }
+    }
+
+    fun saveChannelVoiceProfile(channelId: String, profile: VoiceProfile): JSONObject {
+        return try {
+            val vpJson = JSONObject().apply {
+                put("voice", profile.voice)
+                put("rate", profile.rate)
+                put("pitch", profile.pitch)
+                put("master_preset", profile.masterPreset)
+            }
+            val body = JSONObject().apply {
+                put("dna", JSONObject().apply {
+                    put("voice_profile", vpJson)
+                })
+            }.toString()
+            httpRequest("PUT", "/channels/$channelId", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menyimpan voice profile channel")
+            }
+        }
+    }
+
+    fun extractChannelDna(channelId: String, referenceText: String): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("reference_text", referenceText)
+            }.toString()
+            httpRequest("POST", "/channels/$channelId/extract-dna", body, timeoutMs = 35_000)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal mengekstrak DNA channel")
+            }
+        }
+    }
+
+    /** Baca kontrak Reference DNA workspace dari engine. */
+    suspend fun getWorkspaceDna(workspace: String): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            val safeWorkspace = Uri.encode(requireWorkspaceName(workspace))
+            httpRequest("GET", "/workspaces/$safeWorkspace/dna", timeoutMs = 35_000)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            JSONObject()
+                .put("ok", false)
+                .put("error", e.message ?: "DNA workspace tidak dapat dibaca")
+        }
+    }
+
+    /** Ekstrak DNA dari link video, link channel, atau file video di workspace. */
+    suspend fun extractWorkspaceDna(
+        workspace: String,
+        url: String = "",
+        channel: String = "",
+        video: String = "",
+        direction: String = "",
+    ): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            val safeWorkspace = Uri.encode(requireWorkspaceName(workspace))
+            val payload = JSONObject().apply {
+                if (url.isNotBlank()) put("url", url.trim())
+                if (channel.isNotBlank()) put("channel", channel.trim())
+                if (video.isNotBlank()) put("video", video.trim())
+                if (direction.isNotBlank()) put("direction", direction.trim())
+            }
+            httpRequest("POST", "/workspaces/$safeWorkspace/extract-dna", payload.toString(), timeoutMs = 160_000)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            JSONObject()
+                .put("ok", false)
+                .put("error", e.message ?: "Ekstraksi DNA gagal")
+        }
+    }
+
+    fun promoteWorkspaceDna(workspace: String): JSONObject {
+        return try {
+            httpRequest("POST", "/workspaces/$workspace/promote-dna")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal mempromosikan ke DNA channel")
+            }
+        }
+    }
+
+    // ── Living Patterns API ──────────────────────────────────────────────────
+
+    fun listPatterns(): JSONObject {
+        return try {
+            httpRequest("GET", "/patterns")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat daftar pola ritme")
+            }
+        }
+    }
+
+    fun createPattern(name: String, aspectRatio: String = "9:16", beatsJsonArray: org.json.JSONArray): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("name", name)
+                put("aspect_ratio", aspectRatio)
+                put("beats", beatsJsonArray)
+            }.toString()
+            httpRequest("POST", "/patterns", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal membuat pola ritme")
+            }
+        }
+    }
+
+    fun deletePattern(id: String): JSONObject {
+        return try {
+            httpRequest("DELETE", "/patterns/$id")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menghapus pola ritme")
+            }
+        }
+    }
+
+    fun saveWorkspaceAsPattern(workspace: String, patternName: String): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("name", patternName)
+            }.toString()
+            httpRequest("POST", "/workspaces/$workspace/save-as-pattern", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menyimpan pola dari proyek")
+            }
+        }
+    }
+
+    fun applyPattern(workspace: String, patternId: String): Result<JSONObject> {
+        return try {
+            val body = JSONObject().apply {
+                put("pattern_id", patternId)
+            }.toString()
+            val res = httpRequest("POST", "/workspaces/$workspace/apply-pattern", body)
+            if (res.optString("status") == "ok") {
+                val proj = res.optJSONObject("project") ?: JSONObject()
+                Result.success(proj)
+            } else {
+                Result.failure(Exception(res.optString("error", "Gagal menerapkan pola")))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun syncVoDuration(workspace: String): Result<JSONObject> {
+        return try {
+            val res = httpRequest("POST", "/workspaces/$workspace/sync-vo-duration", timeoutMs = 60_000)
+            if (res.optString("status") == "ok") {
+                Result.success(res)
+            } else {
+                Result.failure(Exception(res.optString("error", "Gagal sinkronisasi durasi audio VO")))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ── Extensions API (Skills & MCP) ────────────────────────────────────────
+
+    fun listExtensionSkills(): List<ExtensionSkillItem> {
+        return try {
+            val res = httpRequest("GET", "/extensions/skills")
+            val arr = res.optJSONArray("skills") ?: return emptyList()
+            val list = mutableListOf<ExtensionSkillItem>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                list.add(
+                    ExtensionSkillItem(
+                        id = obj.optString("id"),
+                        name = obj.optString("name"),
+                        description = obj.optString("description"),
+                        path = obj.optString("path"),
+                        enabled = obj.optBoolean("enabled", true)
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun listExtensionMcp(): List<ExtensionMcpItem> {
+        return try {
+            val res = httpRequest("GET", "/extensions/mcp")
+            val arr = res.optJSONArray("mcp") ?: return emptyList()
+            val list = mutableListOf<ExtensionMcpItem>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                list.add(
+                    ExtensionMcpItem(
+                        id = obj.optString("id"),
+                        name = obj.optString("name"),
+                        type = obj.optString("type"),
+                        target = obj.optString("target"),
+                        status = obj.optString("status")
+                    )
+                )
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    // ── Workspace Project API ────────────────────────────────────────────────
+
+    fun getWorkspaceProject(workspace: String): JSONObject {
+        return try {
+            httpRequest("GET", "/workspaces/$workspace/project")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal membaca konfigurasi proyek")
+            }
+        }
+    }
+
+    fun updateWorkspaceProject(workspace: String, projectJson: String): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("project", JSONObject(projectJson))
+            }.toString()
+            httpRequest("PUT", "/workspaces/$workspace/project", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menyimpan konfigurasi proyek")
+            }
+        }
+    }
+
+    fun getProject(workspace: String): Result<JSONObject> {
+        val res = getWorkspaceProject(workspace)
+        return if (res.optString("status") == "ok") {
+            val proj = res.optJSONObject("project") ?: JSONObject()
+            Result.success(proj)
+        } else {
+            Result.failure(Exception(res.optString("error", "Failed to read project")))
+        }
+    }
+
+    fun saveProject(workspace: String, project: JSONObject): Result<JSONObject> {
+        val res = updateWorkspaceProject(workspace, project.toString())
+        return if (res.optString("status") == "ok") {
+            val proj = res.optJSONObject("project") ?: JSONObject()
+            Result.success(proj)
+        } else {
+            Result.failure(Exception(res.optString("error", "Failed to save project")))
+        }
+    }
+
+    fun startRender(
+        workspace: String,
+        burnSubtitles: Boolean,
+        motion: Boolean,
+        resolution: String,
+        subtitlePreset: String = "safe_916"
+    ): Result<JSONObject> {
+        return try {
+            val body = JSONObject().apply {
+                put("burn_subtitles", burnSubtitles)
+                put("motion", motion)
+                put("resolution", resolution)
+                put("subtitle_preset", subtitlePreset)
+            }.toString()
+            val res = httpRequest("POST", "/workspaces/$workspace/render", body)
+            val responseError = RenderStartResponseContract.validationError(
+                status = res.optString("status"),
+                jobId = res.optString("job_id"),
+                error = res.optString("error"),
+            )
+            if (responseError == null) {
+                Result.success(res)
+            } else {
+                Result.failure(Exception(responseError))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun generatePublishKit(workspace: String): Result<JSONObject> {
+        return try {
+            val res = httpRequest("POST", "/workspaces/$workspace/publish-kit", "{}", timeoutMs = 45_000)
+            if (res.optString("status") == "ok") {
+                val kit = res.optJSONObject("publish_kit") ?: JSONObject()
+                Result.success(kit)
+            } else {
+                Result.failure(Exception(res.optString("error", "Gagal membuat Publish Kit")))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun getRenderStatus(workspace: String): Result<JSONObject> {
+        return try {
+            val res = httpRequest("GET", "/workspaces/$workspace/render/status")
+            val responseError = RenderStatusResponseContract.validationError(
+                status = res.optString("status"),
+                jobId = res.optString("id").ifBlank { res.optString("job_id") },
+                error = res.optString("error"),
+            )
+            if (responseError == null) {
+                Result.success(res)
+            } else {
+                Result.failure(Exception(responseError))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun cancelRender(workspace: String): Result<JSONObject> {
+        return try {
+            val res = httpRequest("POST", "/workspaces/$workspace/render/cancel", "{}")
+            if (res.optString("status") == "ok") {
+                Result.success(res)
+            } else {
+                Result.failure(Exception(res.optString("error", "Gagal membatalkan render")))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // ── Asset Library API ────────────────────────────────────────────────────
+
+    fun listLibraryAssets(category: String? = null): JSONObject {
+        return try {
+            val path = if (!category.isNullOrBlank()) "/library?category=$category" else "/library"
+            httpRequest("GET", path)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat pustaka aset")
+            }
+        }
+    }
+
+    fun deleteLibraryAsset(category: String, name: String): JSONObject {
+        return try {
+            httpRequest("DELETE", "/library/$category/$name")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menghapus aset pustaka")
+            }
+        }
+    }
+
+    fun copyLibraryAssetToWorkspace(
+        category: String,
+        name: String,
+        workspace: String,
+        targetDir: String? = null
+    ): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("category", category)
+                put("file_name", name)
+                put("workspace", workspace)
+                if (targetDir != null) put("target_dir", targetDir)
+            }.toString()
+            httpRequest("POST", "/library/copy-to-workspace", body)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal menyalin aset ke proyek")
+            }
+        }
+    }
+
+    fun getLibraryDir(): File {
+        val homeDir = appContext?.let { BootstrapInstaller.getPaths(it).homeDir }
+            ?: (System.getenv("HOME") ?: "/data/user/0/com.agy/files")
+        return File(homeDir, "ContentStudio/library")
+    }
+
+    fun detectCategory(mimeType: String?, fileName: String): String {
+        val mime = (mimeType ?: "").lowercase()
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when {
+            mime.startsWith("video/") || ext in listOf("mp4", "mov", "mkv", "webm", "avi") -> "video"
+            mime.startsWith("audio/") || ext in listOf("mp3", "m4a", "wav", "aac", "ogg", "flac") -> "audio"
+            mime.startsWith("image/") || ext in listOf("png", "jpg", "jpeg", "webp", "gif") -> "image"
+            else -> "other"
+        }
+    }
+
+    fun importToLibrary(context: Context, uri: Uri, explicitCategory: String? = null): Result<File> {
+        return runCatching {
+            var rawName = "import_${System.currentTimeMillis()}"
+            val mimeType = context.contentResolver.getType(uri)
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex != -1 && cursor.moveToFirst()) {
+                    val name = cursor.getString(nameIndex)
+                    if (!name.isNullOrBlank()) rawName = name
+                }
+            }
+
+            val sanitizedName = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val cat = if (!explicitCategory.isNullOrBlank() && explicitCategory != "all") {
+                explicitCategory.lowercase().trim()
+            } else {
+                detectCategory(mimeType, sanitizedName)
+            }
+
+            val libDir = getLibraryDir()
+            val destDir = File(libDir, cat)
+            if (!destDir.exists()) destDir.mkdirs()
+
+            var finalFile = File(destDir, sanitizedName)
+            if (finalFile.exists()) {
+                val dotIdx = sanitizedName.lastIndexOf('.')
+                val base = if (dotIdx != -1) sanitizedName.substring(0, dotIdx) else sanitizedName
+                val ext = if (dotIdx != -1) sanitizedName.substring(dotIdx) else ""
+                var counter = 1
+                while (finalFile.exists()) {
+                    finalFile = File(destDir, "${base}_$counter$ext")
+                    counter++
+                }
+            }
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(finalFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Gagal membaca file dari input stream")
+            finalFile
+        }
+    }
+
+    fun importFileToLibrary(context: Context, uri: Uri, category: String = "other"): Result<File> {
+        return importToLibrary(context, uri, category)
+    }
+
+    /** Delegasi anti-zombie: hapus fisik rekursif + bersihkan histori di server. */
+    fun deleteWorkspace(name: String): JSONObject = StudioRepository.deleteWorkspace(name)
+
+    fun generateTts(
+        workspace: String,
+        text: String,
+        voice: String = "en-US-BrianMultilingualNeural",
+        rate: String = "+0%",
+        pitch: String = "+0Hz",
+    ): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("workspace", workspace)
+                put("text", text)
+                put("voice", voice)
+                put("rate", rate)
+                put("pitch", pitch)
+            }.toString()
+            httpRequest("POST", "/tts", body, timeoutMs = 120_000)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal membuat TTS audio")
+            }
+        }
+    }
+
+    fun masterAudio(workspace: String, fileNameOrRelPath: String, preset: String = "natural"): JSONObject {
+        return try {
+            val body = JSONObject().apply {
+                put("workspace", workspace)
+                put("file", fileNameOrRelPath)
+                put("preset", preset)
+            }.toString()
+            httpRequest("POST", "/audio/master", body, timeoutMs = 120_000)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal mastering audio")
+            }
+        }
+    }
+
+    fun getWorkspaceFiles(name: String): JSONObject {
+        return try {
+            httpRequest("GET", "/workspaces/$name/files")
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("status", "error")
+                put("error", e.message ?: "Gagal memuat file workspace")
+            }
+        }
+    }
+
+    fun listWorkspaceFiles(workspace: String): JSONObject = getWorkspaceFiles(workspace)
+
+    fun getWorkspaceDir(workspaceName: String): File {
+        val homeDir = appContext?.let { BootstrapInstaller.getPaths(it).homeDir }
+            ?: (System.getenv("HOME") ?: "/data/user/0/com.agy/files")
+        return File(homeDir, "ContentStudio/workspaces/$workspaceName")
+    }
+
+    fun getWorkspaceDir(context: Context, workspaceName: String): File {
+        setApplicationContext(context)
+        val paths = BootstrapInstaller.getPaths(context)
+        return File(paths.homeDir, "ContentStudio/workspaces/$workspaceName")
+    }
+
+    fun getWorkspaceFile(workspaceName: String, relPath: String): File {
+        return File(getWorkspaceDir(workspaceName), relPath)
+    }
+
+    fun getWorkspaceFile(context: Context, workspaceName: String, relPath: String): File {
+        return File(getWorkspaceDir(context, workspaceName), relPath)
+    }
+
+    fun readWorkspaceTextFile(workspace: String, relPath: String): Result<String> {
+        return runCatching {
+            val wsDir = getWorkspaceDir(workspace).canonicalFile
+            val targetFile = File(wsDir, relPath).canonicalFile
+            if (!targetFile.path.startsWith(wsDir.path)) {
+                error("Akses file di luar workspace dilarang")
+            }
+            if (!targetFile.exists() || !targetFile.isFile) {
+                error("File tidak ditemukan")
+            }
+            targetFile.readText(Charsets.UTF_8)
+        }
+    }
+
+    fun readWorkspaceTextFile(context: Context, workspace: String, relPath: String): Result<String> {
+        setApplicationContext(context)
+        return readWorkspaceTextFile(workspace, relPath)
+    }
+
+    fun deleteWorkspaceFile(workspace: String, relPath: String): Boolean {
+        return try {
+            val wsDir = getWorkspaceDir(workspace).canonicalFile
+            val targetFile = File(wsDir, relPath).canonicalFile
+            if (!targetFile.path.startsWith(wsDir.path)) {
+                return false
+            }
+            if (targetFile.exists() && targetFile.isFile) {
+                targetFile.delete()
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun deleteWorkspaceFile(context: Context, workspace: String, relPath: String): Boolean {
+        setApplicationContext(context)
+        return deleteWorkspaceFile(workspace, relPath)
+    }
+
+    fun getMimeType(fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "mp4" -> "video/mp4"
+            "m4a" -> "audio/mp4"
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "aac" -> "audio/aac"
+            "png" -> "image/png"
+            "jpg", "jpeg" -> "image/jpeg"
+            "txt" -> "text/plain"
+            "md" -> "text/markdown"
+            "json" -> "application/json"
+            "srt" -> "application/x-subrip"
+            "py" -> "text/x-python"
+            else -> "application/octet-stream"
+        }
+    }
+
+    fun exportFileToDownloads(context: Context, sourceFile: File): Result<String> {
+        setApplicationContext(context)
+        return runCatching {
+            if (!sourceFile.exists() || !sourceFile.isFile) {
+                error("File sumber tidak ditemukan")
+            }
+            val fileName = sourceFile.name
+            val mimeType = getMimeType(fileName)
+            val subDir = "ContentStudio"
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/$subDir")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Gagal membuat entri di MediaStore Downloads")
+
+                try {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        sourceFile.inputStream().use { input ->
+                            input.copyTo(out)
+                        }
+                    } ?: error("Gagal membuka output stream")
+
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                } catch (e: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw e
+                }
+                "Download/$subDir/$fileName"
+            } else {
+                @Suppress("DEPRECATION")
+                val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                val targetDir = File(downloadDir, subDir)
+                if (!targetDir.exists()) targetDir.mkdirs()
+                val destFile = File(targetDir, fileName)
+                sourceFile.inputStream().use { input ->
+                    FileOutputStream(destFile).use { out ->
+                        input.copyTo(out)
+                    }
+                }
+                try {
+                    MediaScannerConnection.scanFile(
+                        context,
+                        arrayOf(destFile.absolutePath),
+                        arrayOf(mimeType),
+                        null
+                    )
+                } catch (_: Exception) {}
+                "Download/$subDir/$fileName"
+            }
+        }
+    }
+
+    /**
+     * Publikasikan video hasil render ke koleksi video publik Android.
+     * Android 10+ memakai MediaStore dengan IS_PENDING agar file parsial
+     * tidak pernah terlihat oleh aplikasi Gallery lain.
+     */
+    fun exportVideoToGallery(context: Context, sourceFile: File): Result<String> {
+        setApplicationContext(context)
+        return runCatching {
+            require(sourceFile.isFile && sourceFile.length() > 0L) {
+                "File video sumber tidak ditemukan atau kosong"
+            }
+            require(sourceFile.extension.equals("mp4", ignoreCase = true)) {
+                "Hanya video MP4 yang dapat disimpan ke Galeri"
+            }
+            val fileName = sourceFile.name
+            val mimeType = "video/mp4"
+            val resolver = context.contentResolver
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/ContentStudio")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Android MediaStore menolak membuat item Galeri")
+
+                try {
+                    resolver.openOutputStream(uri, "w")?.use { output ->
+                        sourceFile.inputStream().use { input -> input.copyTo(output) }
+                    } ?: error("Tidak dapat menulis video ke MediaStore")
+                    val publishValues = ContentValues().apply {
+                        put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    }
+                    val published = resolver.update(uri, publishValues, null, null)
+                    check(published == 1) { "MediaStore gagal memublikasikan video" }
+                    uri.toString()
+                } catch (error: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw error
+                }
+            } else {
+                check(
+                    ContextCompat.checkSelfPermission(context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                ) { "Izin penyimpanan diperlukan untuk menyimpan video ke Galeri pada Android versi lama" }
+                @Suppress("DEPRECATION")
+                val moviesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+                val targetDir = File(moviesDir, "ContentStudio")
+                check(targetDir.isDirectory || targetDir.mkdirs()) {
+                    "Tidak dapat membuat folder Movies/ContentStudio"
+                }
+                val target = File(targetDir, fileName)
+                sourceFile.inputStream().use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+                check(target.isFile && target.length() == sourceFile.length()) {
+                    "Salinan video ke Galeri tidak lengkap"
+                }
+                MediaScannerConnection.scanFile(context, arrayOf(target.absolutePath), arrayOf(mimeType), null)
+                target.absolutePath
+            }
+        }
+    }
+
+    fun getWorkspaceAudioDir(context: Context, workspaceName: String): File {
+        val dir = File(getWorkspaceDir(context, workspaceName), "audio")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    fun getWorkspaceAssetsDir(context: Context, workspaceName: String): File {
+        val dir = File(getWorkspaceDir(context, workspaceName), "assets")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    /** Persist Panduan (3 blok) ke file guide.json di workspace agar engine bisa menyuntikkannya. */
+    fun saveWorkspaceGuide(context: Context, workspaceName: String, guide: StudioGuide) {
+        setApplicationContext(context)
+        val dir = getWorkspaceDir(context, workspaceName)
+        if (!dir.exists()) dir.mkdirs()
+        val json = JSONObject().apply {
+            put("niche", guide.niche)
+            put("audience", guide.audience)
+            put("format", guide.format)
+            put("narration", guide.narration)
+            put("banned", guide.banned)
+            put("referenceNotes", guide.referenceNotes)
+            put("referenceAssets", guide.referenceAssets)
+            put("agentPresets", guide.agentPresets)
+        }
+        File(dir, "guide.json").writeText(json.toString(2))
+    }
+
+    fun getWorkspaceScriptsDir(context: Context, workspaceName: String): File {
+        val dir = File(getWorkspaceDir(context, workspaceName), "scripts")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    fun importAssetToWorkspace(context: Context, workspaceName: String, uri: Uri): Result<File> {
+        return runCatching {
+            val destDir = getWorkspaceAssetsDir(context, workspaceName)
+            var fileName = "asset_${System.currentTimeMillis()}"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex != -1 && cursor.moveToFirst()) {
+                    fileName = cursor.getString(nameIndex)
+                }
+            }
+            val destFile = File(destDir, fileName)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Tidak dapat membuka file")
+            destFile
+        }
+    }
+
+    fun importFileToWorkspaceAssets(context: Context, workspaceName: String, uri: Uri): Result<String> {
+        return runCatching {
+            val destDir = getWorkspaceAssetsDir(context, workspaceName)
+            var rawName = "asset_${System.currentTimeMillis()}"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex != -1 && cursor.moveToFirst()) {
+                    val name = cursor.getString(nameIndex)
+                    if (!name.isNullOrBlank()) rawName = name
+                }
+            }
+            val sanitized = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            var finalFile = File(destDir, sanitized)
+            if (finalFile.exists()) {
+                val dotIdx = sanitized.lastIndexOf('.')
+                val base = if (dotIdx != -1) sanitized.substring(0, dotIdx) else sanitized
+                val ext = if (dotIdx != -1) sanitized.substring(dotIdx) else ""
+                var counter = 1
+                while (finalFile.exists()) {
+                    finalFile = File(destDir, "${base}_$counter$ext")
+                    counter++
+                }
+            }
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(finalFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Failed to open file input stream")
+            "assets/${finalFile.name}"
+        }
+    }
+
+    fun importAudioToWorkspace(context: Context, workspaceName: String, uri: Uri): Result<File> {
+        return runCatching {
+            val destDir = getWorkspaceAudioDir(context, workspaceName)
+            var fileName = "import_${System.currentTimeMillis()}.m4a"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (nameIndex != -1 && cursor.moveToFirst()) {
+                    fileName = cursor.getString(nameIndex)
+                }
+            }
+            val destFile = File(destDir, fileName)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: error("Tidak dapat membuka file audio")
+            destFile
+        }
+    }
+
+    // ── Unified Agent Hub V3.7 API ──────────────
+
+    private fun parseHubModel(obj: JSONObject): HubModelOption {
+        val caps = obj.optJSONObject("capabilities") ?: JSONObject()
+        return hubModelOptionFromFields(
+            id = obj.optString("id", ""),
+            label = obj.optString("label", obj.optString("id", "")),
+            free = obj.optBoolean("free", false),
+            autoFree = obj.optBoolean("auto_free", false),
+            billingTierStatus = obj.optString("billing_tier_status", ""),
+            billingNote = obj.optString("billing_note", ""),
+            multimodal = caps.optBoolean("multimodal", false),
+            tools = caps.optBoolean("tools", false),
+            reasoning = caps.optBoolean("reasoning", false),
+            coding = caps.optBoolean("coding", false),
+            speed = caps.optString("speed", "fast"),
+        )
+    }
+
+    private fun parseHubProvider(obj: JSONObject): HubProviderInfo {
+        val modelsArr = obj.optJSONArray("models")
+        val models = mutableListOf<HubModelOption>()
+        if (modelsArr != null) {
+            for (i in 0 until modelsArr.length()) {
+                val m = modelsArr.optJSONObject(i) ?: continue
+                models.add(parseHubModel(m))
+            }
+        }
+        return HubProviderInfo(
+            id = obj.optString("id", ""),
+            label = obj.optString("label", obj.optString("id", "")),
+            configured = obj.optBoolean("configured", false),
+            kind = obj.optString("kind", "direct"),
+            models = models,
+            authStatus = obj.optString("auth_status", ""),
+            authDetail = obj.optString("auth_detail", ""),
+        )
+    }
+
+    private fun parseHubQuota(obj: JSONObject): HubQuotaInfo {
+        return HubQuotaInfo(
+            provider = obj.optString("provider", ""),
+            status = obj.optString("status", "ok"),
+            percent = obj.optDouble("percent", 0.0).toFloat(),
+            label = obj.optString("label", ""),
+            used = obj.optInt("used", 0),
+            limit = obj.optInt("limit", 0),
+            unit = obj.optString("unit", ""),
+            requestsToday = obj.optInt("requests_today", 0),
+            requestsMonth = obj.optInt("requests_month", 0),
+            tokensToday = obj.optInt("tokens_today", 0),
+            tokensMonth = obj.optInt("tokens_month", 0),
+        )
+    }
+
+    private fun parseHubSnapshot(obj: JSONObject): HubSettingsSnapshot {
+        val providersArr = obj.optJSONArray("providers")
+        val providers = mutableListOf<HubProviderInfo>()
+        if (providersArr != null) {
+            for (i in 0 until providersArr.length()) {
+                providersArr.optJSONObject(i)?.let { providers.add(parseHubProvider(it)) }
+            }
+        }
+        val quotaObj = obj.optJSONObject("quota") ?: JSONObject()
+        val quota = mutableMapOf<String, HubQuotaInfo>()
+        quotaObj.keys().forEach { key ->
+            quotaObj.optJSONObject(key)?.let { quota[key] = parseHubQuota(it) }
+        }
+        val maskedObj = obj.optJSONObject("keys_masked") ?: JSONObject()
+        val masked = mutableMapOf<String, String>()
+        maskedObj.keys().forEach { key -> masked[key] = maskedObj.optString(key, "") }
+        val configuredObj = obj.optJSONObject("configured") ?: JSONObject()
+        val configured = mutableMapOf<String, Boolean>()
+        configuredObj.keys().forEach { key -> configured[key] = configuredObj.optBoolean(key, false) }
+        val custom = obj.optJSONObject("custom") ?: JSONObject()
+        val localObj = obj.optJSONObject("local") ?: JSONObject()
+        val localBaseUrls = mutableMapOf<String, String>()
+        val localModelIds = mutableMapOf<String, String>()
+        localObj.keys().forEach { key ->
+            val row = localObj.optJSONObject(key) ?: return@forEach
+            localBaseUrls[key] = row.optString("base_url", "")
+            localModelIds[key] = row.optString("model_id", "")
+        }
+        return HubSettingsSnapshot(
+            activeProvider = obj.optString("active_provider", "auto"),
+            activeModel = obj.optString("active_model", "smart-auto"),
+            effort = obj.optString("reasoning_effort", "medium"),
+            autoFallback = obj.optBoolean("auto_fallback", true),
+            keysMasked = masked,
+            configured = configured,
+            customBaseUrl = custom.optString("base_url", ""),
+            customModel = custom.optString("model", ""),
+            customKeyMasked = custom.optString("api_key", ""),
+            customMultimodal = custom.optBoolean("multimodal", false),
+            localBaseUrls = localBaseUrls,
+            localModelIds = localModelIds,
+            cloudflareAccountId = obj.optString("cloudflare_account_id", ""),
+            providers = providers,
+            quota = quota,
+            lastSync = obj.optString("last_sync", ""),
+        )
+    }
+
+    suspend fun getHubModels(): HubSettingsSnapshot? = withContext(Dispatchers.IO) {
+        try {
+            parseHubSnapshot(httpRequest("GET", "/api/models", timeoutMs = 90000))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun getHubSettings(): HubSettingsSnapshot? = withContext(Dispatchers.IO) {
+        try {
+            parseHubSnapshot(httpRequest("GET", "/api/settings/providers", timeoutMs = 90000))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveHubSettings(payload: JSONObject): JSONObject {
+        return try {
+            httpRequest("POST", "/api/settings/providers", payload.toString(), timeoutMs = 45000)
+        } catch (e: Exception) {
+            JSONObject().put("status", "error").put("error", e.message ?: "Gagal menyimpan")
+        }
+    }
+
+    /** Cek status autentikasi nyata satu provider (CLI/OAuth) secara live. */
+    suspend fun getProviderStatus(provider: String, force: Boolean = true): JSONObject =
+        withContext(Dispatchers.IO) {
+            try {
+                val suffix = if (force) "&force=1" else ""
+                httpRequest("GET", "/api/providers/status?provider=$provider$suffix", timeoutMs = 70000)
+            } catch (e: Exception) {
+                JSONObject()
+                    .put("status", "error")
+                    .put("provider", provider)
+                    .put("auth_status", "unavailable")
+                    .put("error", e.message ?: "Gagal memeriksa status provider")
+            }
+        }
+
+    suspend fun refreshHubCatalog(): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            httpRequest("POST", "/api/models/refresh", "{}", timeoutMs = 120000)
+        } catch (e: Exception) {
+            JSONObject().put("status", "error").put("error", e.message ?: "Sinkronisasi gagal")
+        }
+    }
+
+    suspend fun uploadHubAttachment(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
+        var stagingFile: File? = null
+        var conn: HttpURLConnection? = null
+        try {
+            var name = "lampiran_${System.currentTimeMillis()}"
+            try {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && cursor.moveToFirst()) {
+                        name = cursor.getString(idx) ?: name
+                    }
+                }
+            } catch (_: Exception) {}
+
+            // Stage to app cache with a hard byte ceiling before opening the HTTP
+            // request. This avoids readBytes() on large videos and guarantees an
+            // oversized file is rejected before any partial body reaches Bridge.
+            val stagingDir = File(context.cacheDir, "attachment-upload")
+            if (!stagingDir.isDirectory && !stagingDir.mkdirs()) return@withContext null
+            val tempFile = File.createTempFile("hub-attachment-", ".tmp", stagingDir)
+            stagingFile = tempFile
+            val stagedSize = context.contentResolver.openInputStream(uri)?.use { input ->
+                tempFile.outputStream().use { output ->
+                    HubAttachmentContract.copyWithinLimit(input, output)
+                }
+            } ?: return@withContext null
+            if (stagedSize <= 0L || tempFile.length() != stagedSize) return@withContext null
+
+            val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "lampiran" }
+            val uploadConnection = openBridgeConnection("$BRIDGE_BASE_URL/api/upload-attachment").apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 90000
+                doOutput = true
+                setFixedLengthStreamingMode(stagedSize)
+                setRequestProperty("Content-Type", "application/octet-stream")
+                setRequestProperty("X-File-Name", safeName)
+            }
+            conn = uploadConnection
+            tempFile.inputStream().use { input ->
+                uploadConnection.outputStream.use { output -> input.copyTo(output, bufferSize = 8 * 1024) }
+            }
+            val code = uploadConnection.responseCode
+            val responseText = (if (code in 200..299) uploadConnection.inputStream else uploadConnection.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val obj = JSONObject(responseText)
+            if (code in 200..299) obj.optString("path", "").ifBlank { null } else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try { conn?.disconnect() } catch (_: Exception) {}
+            try { stagingFile?.delete() } catch (_: Exception) {}
+        }
+    }
+
+    fun sendChatStream(
+        sessionId: String,
+        message: String,
+        workspace: String? = null,
+        mode: String? = "director",
+        provider: String = "auto",
+        model: String = "smart-auto",
+        effort: String = "medium",
+        attachments: List<String> = emptyList(),
+        onConnectionCreated: ((HttpURLConnection) -> Unit)? = null,
+        onMeta: ((HubMeta) -> Unit)? = null,
+        onStatus: (String) -> Unit,
+        onThinking: ((kind: String, text: String) -> Unit)? = null,
+        onUiSync: ((scope: String, target: String) -> Unit)? = null,
+        onActionPlan: ((ActionPlanCardData) -> Unit)? = null,
+        onSuggestions: ((List<String>) -> Unit)? = null,
+        /** Dipanggil saat stream di-reset: buang teks parsial sebelum fallback. */
+        onReset: (() -> Unit)? = null,
+        onDelta: (String) -> Unit,
+        onDone: (String) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        var conn: HttpURLConnection? = null
+        try {
+            val body = JSONObject().apply {
+                put("session_id", sessionId)
+                put("message", message)
+                if (!workspace.isNullOrBlank()) {
+                    put("workspace", workspace)
+                }
+                if (!mode.isNullOrBlank()) {
+                    put("mode", mode)
+                }
+                put("hub", true)
+                put("provider", provider.ifBlank { "auto" })
+                if (model.isNotBlank() && model != "smart-auto") put("model", model)
+                put("effort", effort)
+                if (attachments.isNotEmpty()) {
+                    val arr = JSONArray()
+                    attachments.forEach { arr.put(it) }
+                    put("attachments", arr)
+                }
+            }.toString()
+
+            val c = openBridgeConnection("$BRIDGE_BASE_URL/chat").apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                // Streaming /chat: heartbeat SSE tiap 15 detik, batas tunggu 10 menit (bukan 120-140 detik).
+                readTimeout = 600000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "text/event-stream")
+            }
+            conn = c
+            onConnectionCreated?.invoke(c)
+
+            OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(body) }
+
+            val code = conn.responseCode
+            if (code == 401) {
+                _isLoggedIn.value = false
+                refreshHealth()
+                onError("Sesi login berakhir. Silakan login ulang.")
+                return
+            }
+            if (code !in 200..299) {
+                val errTxt = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: "HTTP $code"
+                onError(errTxt)
+                return
+            }
+
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+                var line = reader.readLine()
+                var finished = false
+                var currentEvent: String? = null
+                while (line != null) {
+                    val trimmed = line.trim()
+                    if (trimmed.startsWith("event: ")) {
+                        currentEvent = trimmed.removePrefix("event: ").trim()
+                    } else if (trimmed.startsWith("data: ")) {
+                        val jsonStr = trimmed.removePrefix("data: ").trim()
+                        if (jsonStr.isNotEmpty()) {
+                            try {
+                                val obj = JSONObject(jsonStr)
+                                val type = obj.optString("type")
+                                val text = obj.optString("text", "")
+                                if (currentEvent == "ui_sync" || type == "ui_sync") {
+                                    val scope = obj.optString("scope", "all")
+                                    val target = obj.optString("target", "")
+                                    onUiSync?.invoke(scope, target)
+                                    incrementUiSyncVersion()
+                                    if (scope == "project" && target.isNotBlank()) {
+                                        setActiveWorkspace(target)
+                                    }
+                                } else if (currentEvent == "action_plan" || type == "action_plan") {
+                                    val title = obj.optString("title", "Action Plan")
+                                    val stepsArr = obj.optJSONArray("steps")
+                                    val stepsList = mutableListOf<String>()
+                                    if (stepsArr != null) {
+                                        for (i in 0 until stepsArr.length()) {
+                                            stepsList.add(stepsArr.optString(i))
+                                        }
+                                    }
+                                    val approvePrompt = obj.optString("approvePrompt", "Lanjutkan eksekusi rencana ini sekarang")
+                                    onActionPlan?.invoke(
+                                        ActionPlanCardData(
+                                            title = title,
+                                            goal = obj.optString("goal", ""),
+                                            steps = stepsList,
+                                            approvePrompt = approvePrompt,
+                                            status = "pending"
+                                        )
+                                    )
+                                } else if (currentEvent == "meta" || type == "meta") {
+                                    onMeta?.invoke(
+                                        HubMeta(
+                                            mode = obj.optString("mode", "auto"),
+                                            taskType = obj.optString("taskType", ""),
+                                            provider = obj.optString("provider", ""),
+                                            model = obj.optString("model", ""),
+                                            multimodal = obj.optBoolean("multimodal", false),
+                                            tokens = obj.optInt("tokens", 0),
+                                            latencyMs = obj.optLong("latencyMs", 0L),
+                                            switchedFrom = obj.optString("switchedFrom", ""),
+                                            fallbackReason = obj.optString("fallback_reason", ""),
+                                            memoryPersisted = obj.optBoolean("memory_persisted", true),
+                                            memoryWarning = obj.optString("memory_warning", ""),
+                                        )
+                                    )
+                                } else if (currentEvent == "suggestions" || type == "suggestions") {
+                                    val sugArr = obj.optJSONArray("suggestions")
+                                    val sugList = mutableListOf<String>()
+                                    if (sugArr != null) {
+                                        for (i in 0 until sugArr.length()) {
+                                            val s = sugArr.optString(i).trim()
+                                            if (s.isNotEmpty()) sugList.add(s)
+                                        }
+                                    }
+                                    if (sugList.isNotEmpty()) {
+                                        onSuggestions?.invoke(sugList)
+                                    }
+                                } else when (type) {
+                                    "status" -> {
+                                        val stepLabel = text.ifBlank { obj.optString("step", "") }
+                                        if (stepLabel.isNotBlank()) {
+                                            // kind: "thought" | "step"; aman untuk payload lama tanpa kind.
+                                            val kind = obj.optString("kind", "step")
+                                            onThinking?.invoke(if (kind == "thought") "thought" else "step", stepLabel)
+                                            onStatus(stepLabel)
+                                        }
+                                    }
+                                    "reset" -> onReset?.invoke()
+                                    "delta" -> onDelta(text)
+                                    "done" -> {
+                                        finished = true
+                                        onDone(text)
+                                    }
+                                    "error" -> {
+                                        finished = true
+                                        if (text.contains("Sesi login berakhir") || obj.optBoolean("auth_required", false)) {
+                                            _isLoggedIn.value = false
+                                            refreshHealth()
+                                        }
+                                        onError(text)
+                                    }
+                                }
+                            } catch (_: Exception) {}
+                        }
+                        currentEvent = null
+                    } else if (trimmed.isEmpty()) {
+                        currentEvent = null
+                    }
+                    // A terminal event closes the logical response. Do not
+                    // read past it: a late socket error must not invoke a
+                    // second, contradictory callback after done/error.
+                    if (finished) break
+                    line = reader.readLine()
+                }
+                // EOF is not a successful completion signal. Without an
+                // explicit terminal SSE event, treat the response as truncated
+                // so partial AI output is never marked "done".
+                ChatStreamTerminalContract.errorAtEof(terminalEventReceived = finished)?.let(onError)
+            }
+        } catch (e: Exception) {
+            onError(e.message ?: "Koneksi ke bridge terputus")
+        }
+    }
+
+    suspend fun getMemories(projectName: String?): Pair<List<MemoryEntry>, List<MemoryEntry>> = withContext(Dispatchers.IO) {
+        try {
+            val q = if (!projectName.isNullOrBlank()) "?project=${URLEncoder.encode(projectName, "UTF-8")}" else ""
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/memory$q")
+            conn.connectTimeout = 4000
+            conn.readTimeout = 4000
+            if (conn.responseCode == 200) {
+                val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = JSONObject(txt)
+                val pArr = obj.optJSONArray("projectMemory")
+                val gArr = obj.optJSONArray("globalMemory")
+                val pList = mutableListOf<MemoryEntry>()
+                if (pArr != null) {
+                    for (i in 0 until pArr.length()) {
+                        val m = pArr.optJSONObject(i) ?: continue
+                        pList.add(
+                            MemoryEntry(
+                                id = m.optString("id"),
+                                note = m.optString("note"),
+                                category = m.optString("category", "decision"),
+                                createdAt = m.optString("createdAt")
+                            )
+                        )
+                    }
+                }
+                val gList = mutableListOf<MemoryEntry>()
+                if (gArr != null) {
+                    for (i in 0 until gArr.length()) {
+                        val m = gArr.optJSONObject(i) ?: continue
+                        gList.add(
+                            MemoryEntry(
+                                id = m.optString("id"),
+                                note = m.optString("note"),
+                                category = m.optString("category", "decision"),
+                                createdAt = m.optString("createdAt")
+                            )
+                        )
+                    }
+                }
+                Pair(pList, gList)
+            } else Pair(emptyList(), emptyList())
+        } catch (e: Exception) {
+            Pair(emptyList(), emptyList())
+        }
+    }
+
+    suspend fun addMemory(projectName: String?, note: String, category: String = "decision"): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/memory").apply {
+                requestMethod = "POST"
+                connectTimeout = 4000
+                readTimeout = 4000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                if (!projectName.isNullOrBlank()) put("project", projectName)
+                put("note", note.trim())
+                put("category", category.trim())
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            val ok = conn.responseCode == 200
+            if (ok) incrementUiSyncVersion()
+            ok
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun deleteMemory(projectName: String?, id: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/memory").apply {
+                requestMethod = "DELETE"
+                connectTimeout = 4000
+                readTimeout = 4000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                if (!projectName.isNullOrBlank()) put("project", projectName)
+                put("id", id.trim())
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            val ok = conn.responseCode == 200
+            if (ok) incrementUiSyncVersion()
+            ok
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun getProjectContextItems(context: Context, projectName: String?): List<String> = withContext(Dispatchers.IO) {
+        val baseItems = mutableListOf("@script", "@scenes", "@channel_dna", "@memory")
+        if (!projectName.isNullOrBlank()) {
+            try {
+                val assetsDir = getWorkspaceAssetsDir(context, projectName)
+                if (assetsDir.exists() && assetsDir.isDirectory) {
+                    val files = assetsDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") } ?: emptyList()
+                    files.take(8).forEach { f ->
+                        baseItems.add("@assets/${f.name}")
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        baseItems
+    }
+
+    suspend fun getMediaConfig(): StockMediaConfig? = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/config")
+            conn.connectTimeout = 4000
+            conn.readTimeout = 4000
+            if (conn.responseCode == 200) {
+                val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = JSONObject(txt)
+                StockMediaConfig(
+                    pexelsConfigured = obj.optBoolean("pexelsConfigured", false),
+                    pixabayConfigured = obj.optBoolean("pixabayConfigured", false),
+                    ytdlpReady = obj.optBoolean("ytdlpReady", false),
+                    active = obj.optBoolean("active", true)
+                )
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun saveMediaConfig(pexelsKey: String, pixabayKey: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/config").apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 5000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                put("pexelsKey", pexelsKey.trim())
+                put("pixabayKey", pixabayKey.trim())
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            conn.responseCode == 200
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun updateYtdlp(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/update-ytdlp").apply {
+                requestMethod = "POST"
+                connectTimeout = 5000
+                readTimeout = 120000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            conn.outputStream.close()
+            conn.responseCode == 200
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun searchMediaChecked(
+        query: String,
+        source: String = "auto",
+        type: String = "video",
+        orientation: String = "all",
+        limit: Int = 8
+    ): Result<List<StockMediaItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanQuery = query.trim()
+            require(cleanQuery.isNotEmpty()) { "Query pencarian media kosong" }
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/search").apply {
+                requestMethod = "POST"
+                connectTimeout = 8000
+                readTimeout = 190000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                put("query", cleanQuery)
+                put("source", source)
+                put("type", type)
+                put("orientation", orientation)
+                put("limit", limit.coerceIn(1, 12))
+            }.toString()
+            try {
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val obj = try {
+                    JSONObject(text)
+                } catch (e: Exception) {
+                    throw IllegalStateException("Respons pencarian media tidak valid (HTTP $code)", e)
+                }
+                if (code !in 200..299 || obj.optString("status") == "error") {
+                    throw IllegalStateException(obj.optString("error").ifBlank { "Pencarian media gagal (HTTP $code)" })
+                }
+                val itemsArr = obj.optJSONArray("items") ?: JSONArray()
+                buildList {
+                    for (i in 0 until itemsArr.length()) {
+                        val item = itemsArr.optJSONObject(i) ?: continue
+                        val downloadUrl = item.optString("downloadUrl").trim()
+                        if (downloadUrl.isBlank()) continue
+                        add(
+                            StockMediaItem(
+                                id = item.optString("id"),
+                                provider = item.optString("provider"),
+                                type = item.optString("type"),
+                                title = item.optString("title"),
+                                thumbnailUrl = item.optString("thumbnailUrl"),
+                                downloadUrl = downloadUrl,
+                                width = item.optInt("width", 0),
+                                height = item.optInt("height", 0),
+                                durationSec = item.optDouble("durationSec", 0.0).toInt(),
+                                author = item.optString("author"),
+                                credit = item.optString("credit", item.optString("author")),
+                                sourcePageUrl = item.optString("sourcePageUrl", item.optString("source")),
+                                license = item.optString("license"),
+                                licenseUrl = item.optString("licenseUrl"),
+                                downloadMode = item.optString("downloadMode"),
+                                sizeBytes = item.optLong("sizeBytes", 0L),
+                                attributionRequired = if (item.has("attributionRequired") && !item.isNull("attributionRequired")) {
+                                    item.optBoolean("attributionRequired")
+                                } else null,
+                            )
+                        )
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    // Kept for existing callers; new UI uses searchMediaChecked so provider failures
+    // are displayed instead of being misreported as an empty search result.
+    suspend fun searchMedia(
+        query: String,
+        source: String = "auto",
+        type: String = "video",
+        orientation: String = "all",
+        limit: Int = 8
+    ): List<StockMediaItem> =
+        searchMediaChecked(query, source, type, orientation, limit).getOrDefault(emptyList())
+
+    suspend fun downloadMediaChecked(
+        url: String,
+        project: String = "",
+        audioOnly: Boolean = false,
+        filename: String = "",
+    ): Result<JSONObject> = withContext(Dispatchers.IO) {
+        runCatching {
+            require(url.startsWith("https://") || url.startsWith("http://")) {
+                "URL unduhan media tidak valid"
+            }
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/download").apply {
+                requestMethod = "POST"
+                connectTimeout = 10000
+                readTimeout = 600000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                put("url", url)
+                if (filename.isNotBlank()) put("filename", filename)
+                if (project.isNotBlank()) put("project", project)
+                if (audioOnly) put("audioOnly", true)
+            }.toString()
+            try {
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val obj = try {
+                    JSONObject(text)
+                } catch (e: Exception) {
+                    throw IllegalStateException("Respons unduhan media tidak valid (HTTP $code)", e)
+                }
+                if (code !in 200..299 || obj.optString("status") == "error") {
+                    throw IllegalStateException(obj.optString("error").ifBlank { "Unduhan media gagal (HTTP $code)" })
+                }
+                obj
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+
+    suspend fun downloadMedia(
+        url: String,
+        filename: String = "",
+        project: String = "",
+        audioOnly: Boolean = false,
+        start: String = "",
+        end: String = ""
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/media/download").apply {
+                requestMethod = "POST"
+                connectTimeout = 10000
+                readTimeout = 600000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                put("url", url)
+                if (filename.isNotBlank()) put("filename", filename)
+                if (project.isNotBlank()) put("project", project)
+                if (audioOnly) put("audioOnly", true)
+                if (start.isNotBlank()) put("start", start)
+                if (end.isNotBlank()) put("end", end)
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            code in 200..299 && runCatching { JSONObject(text).optString("status") == "ok" }.getOrDefault(false)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun fetchStudioMediaIndex(project: String? = null): List<StudioMediaFile> = withContext(Dispatchers.IO) {
+        try {
+            val q = if (!project.isNullOrBlank()) "?project=${URLEncoder.encode(project, "UTF-8")}" else ""
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/api/media/index$q")
+            conn.connectTimeout = 8000
+            conn.readTimeout = 20000
+            if (conn.responseCode == 200) {
+                val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = JSONObject(txt)
+                val itemsArr = obj.optJSONArray("items") ?: JSONArray()
+                val list = mutableListOf<StudioMediaFile>()
+                for (i in 0 until itemsArr.length()) {
+                    val it = itemsArr.optJSONObject(i) ?: continue
+                    list.add(
+                        StudioMediaFile(
+                            id = it.optString("id"),
+                            name = it.optString("name"),
+                            type = it.optString("type"),
+                            category = it.optString("category"),
+                            project = it.optString("project"),
+                            relativePath = it.optString("relativePath"),
+                            sizeBytes = it.optLong("sizeBytes", 0L),
+                            updatedAt = it.optLong("updatedAt", 0L),
+                            streamUrl = it.optString("streamUrl"),
+                            thumbUrl = it.optString("thumbUrl")
+                        )
+                    )
+                }
+                list
+            } else {
+                emptyList()
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getFullMediaUrl(streamUrl: String): String = authenticatedMediaUrl(streamUrl)
+
+    fun getFullThumbUrl(media: StudioMediaFile): String {
+        val thumb = media.thumbUrl.ifBlank { media.streamUrl }
+        return getFullMediaUrl(thumb)
+    }
+
+    suspend fun deleteStudioMediaFiles(relativePaths: List<String>): Boolean =
+        StudioRepository.deleteMedia(relativePaths)
+
+    /** Ganti model aktif via SSOT; kembali ke auto selalu menyimpan smart-auto. */
+    fun setActiveModel(provider: String, model: String): JSONObject = try {
+        kotlinx.coroutines.runBlocking { StudioRepository.setActiveModel(provider, model) }
+    } catch (e: Exception) {
+        JSONObject().apply {
+            put("status", "error")
+            put("error", e.message ?: "Gagal mengganti model")
+        }
+    }
+
+    fun resolveUriToLocalPath(context: Context, uri: Uri): String? {
+        return try {
+            val cursor = context.contentResolver.query(uri, null, null, null, null)
+            var displayName = "file_${System.currentTimeMillis()}"
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val nameIdx = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0) {
+                        val n = it.getString(nameIdx)
+                        if (!n.isNullOrBlank()) displayName = n
+                    }
+                }
+            }
+            val cleanName = displayName.replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+            val attDir = File(context.cacheDir, "attachments")
+            attDir.mkdirs()
+            val destFile = File(attDir, "${System.currentTimeMillis()}_$cleanName")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (destFile.exists() && destFile.length() > 0) {
+                destFile.absolutePath
+            } else null
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun copyUriToAttachmentCache(context: Context, uri: Uri): String? =
+        resolveUriToLocalPath(context, uri)
+
+    suspend fun fetchGalleryTree(): GalleryTreeResult = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/api/gallery/tree")
+            conn.connectTimeout = 8000
+            conn.readTimeout = 25000
+            if (conn.responseCode == 200) {
+                val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = JSONObject(txt)
+                if (!root.has("projects") || root.optJSONArray("projects") == null ||
+                    !root.has("general") ||
+                    (root.optJSONArray("general") == null && root.optJSONObject("general") == null)
+                ) {
+                    throw java.io.IOException("Struktur respons Gallery dari Bridge tidak valid")
+                }
+                val projectsArr = root.optJSONArray("projects")
+                val projectsList = mutableListOf<GalleryProjectFolder>()
+                if (projectsArr != null) {
+                    for (i in 0 until projectsArr.length()) {
+                        val pObj = projectsArr.optJSONObject(i) ?: continue
+                        val finArr = pObj.optJSONArray("finished")
+                        val finList = mutableListOf<GalleryFileItem>()
+                        if (finArr != null) {
+                            for (j in 0 until finArr.length()) {
+                                val fObj = finArr.optJSONObject(j) ?: continue
+                                finList.add(
+                                    GalleryFileItem(
+                                        id = fObj.optString("id"),
+                                        name = fObj.optString("name"),
+                                        path = fObj.optString("path"),
+                                        fullPath = fObj.optString("fullPath"),
+                                        type = fObj.optString("type", "video"),
+                                        size = fObj.optLong("size", 0L),
+                                        modifiedAt = fObj.optLong("modifiedAt", 0L),
+                                        streamUrl = fObj.optString("streamUrl"),
+                                        thumbUrl = fObj.optString("thumbUrl")
+                                    )
+                                )
+                            }
+                        }
+                        val rawArr = pObj.optJSONArray("raw")
+                        val rawList = mutableListOf<GalleryFileItem>()
+                        if (rawArr != null) {
+                            for (j in 0 until rawArr.length()) {
+                                val rObj = rawArr.optJSONObject(j) ?: continue
+                                rawList.add(
+                                    GalleryFileItem(
+                                        id = rObj.optString("id"),
+                                        name = rObj.optString("name"),
+                                        path = rObj.optString("path"),
+                                        fullPath = rObj.optString("fullPath"),
+                                        type = rObj.optString("type", "video"),
+                                        size = rObj.optLong("size", 0L),
+                                        modifiedAt = rObj.optLong("modifiedAt", 0L),
+                                        streamUrl = rObj.optString("streamUrl"),
+                                        thumbUrl = rObj.optString("thumbUrl")
+                                    )
+                                )
+                            }
+                        }
+                        projectsList.add(
+                            GalleryProjectFolder(
+                                projectId = pObj.optString("projectId"),
+                                projectName = pObj.optString("projectName", pObj.optString("projectId")),
+                                updatedAt = pObj.optLong("updatedAt", 0L),
+                                coverThumb = pObj.optString("coverThumb"),
+                                finishedCount = pObj.optInt("finishedCount", finList.size),
+                                rawCount = pObj.optInt("rawCount", rawList.size),
+                                finished = finList,
+                                raw = rawList
+                            )
+                        )
+                    }
+                }
+                val genObj = root.optJSONObject("general")
+                val genArr = root.optJSONArray("general")
+                val genItemsArray = genArr ?: genObj?.optJSONArray("items")
+                val genItemsList = mutableListOf<GalleryFileItem>()
+                if (genItemsArray != null) {
+                    for (k in 0 until genItemsArray.length()) {
+                        val gi = genItemsArray.optJSONObject(k) ?: continue
+                        genItemsList.add(
+                            GalleryFileItem(
+                                id = gi.optString("id"),
+                                name = gi.optString("name"),
+                                path = gi.optString("path"),
+                                fullPath = gi.optString("fullPath"),
+                                type = gi.optString("type", "video"),
+                                size = gi.optLong("size", 0L),
+                                modifiedAt = gi.optLong("modifiedAt", 0L),
+                                streamUrl = gi.optString("streamUrl"),
+                                thumbUrl = gi.optString("thumbUrl")
+                            )
+                        )
+                    }
+                }
+                val generalPayload: GalleryGeneralResponsePayload = if (genArr != null) {
+                    GalleryGeneralResponsePayload.ArrayItems(genItemsList)
+                } else {
+                    GalleryGeneralResponsePayload.ObjectEnvelope(
+                        name = genObj?.optString("name", "Koleksi Umum"),
+                        count = genObj?.let { if (it.has("count")) it.optInt("count") else null },
+                        items = genItemsList,
+                    )
+                }
+                GalleryTreeResult(
+                    projects = projectsList,
+                    general = GalleryGeneralResponseContract.parse(generalPayload),
+                )
+            } else {
+                throw java.io.IOException("Bridge Gallery merespons HTTP ${conn.responseCode}")
+            }
+        } catch (e: Exception) {
+            throw java.io.IOException(
+                "Gagal memuat Gallery: ${e.message ?: "respons tidak valid"}",
+                e,
+            )
+        }
+    }
+
+    suspend fun deleteMediaFiles(paths: List<String>): Boolean = withContext(Dispatchers.IO) {
+        if (paths.isEmpty()) return@withContext false
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/api/media/delete").apply {
+                requestMethod = "POST"
+                connectTimeout = 10000
+                readTimeout = 60000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val pathsArr = JSONArray()
+            paths.forEach { pathsArr.put(it) }
+            val body = JSONObject().apply {
+                put("paths", pathsArr)
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            if (conn.responseCode != 200) {
+                false
+            } else {
+                val txt = conn.inputStream.bufferedReader().use { it.readText() }
+                val obj = JSONObject(txt)
+                obj.optBoolean("ok", false)
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun testProviderConnection(
+        provider: String,
+        apiKey: String,
+        baseUrl: String = "",
+        modelId: String = ""
+    ): JSONObject = withContext(Dispatchers.IO) {
+        try {
+            val conn = openBridgeConnection("$BRIDGE_BASE_URL/api/settings/providers/test").apply {
+                requestMethod = "POST"
+                connectTimeout = 10000
+                readTimeout = 70000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            val body = JSONObject().apply {
+                put("provider", provider.trim().lowercase())
+                put("api_key", apiKey.trim())
+                if (baseUrl.isNotBlank()) put("base_url", baseUrl.trim())
+                if (modelId.isNotBlank()) put("model_id", modelId.trim())
+            }.toString()
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val txt = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+            JSONObject(txt)
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("ok", false)
+                put("error", e.message ?: "Koneksi gagal")
+            }
+        }
+    }
+}
