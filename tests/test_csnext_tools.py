@@ -87,6 +87,42 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertIn(workspace["id"], context["system_prompt"])
             self.assertIn(project["id"], context["system_prompt"])
 
+    def test_selected_workspace_and_project_are_enforced_as_tool_scope(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            first = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Selected Workspace"
+            }))
+            first_project = json.loads(execute_csnext_tool({
+                "operation": "create_project", "workspace_id": first["id"], "title": "Selected Project"
+            }))
+            other = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Other Workspace"
+            }))
+            other_project = json.loads(execute_csnext_tool({
+                "operation": "create_project", "workspace_id": other["id"], "title": "Other Project"
+            }))
+            with patch.dict(os.environ, {
+                "CSNEXT_ACTIVE_WORKSPACE_ID": first["id"],
+                "CSNEXT_ACTIVE_PROJECT_ID": first_project["id"],
+            }):
+                context = json.loads(execute_csnext_tool({
+                    "operation": "get_agent_context",
+                    "current_instruction": "Use the selected project.",
+                }))
+                self.assertEqual(context["context"]["workspace"]["id"], first["id"])
+                self.assertEqual(context["context"]["project"]["id"], first_project["id"])
+                with self.assertRaisesRegex(PermissionError, "Workspace ID berbeda"):
+                    execute_csnext_tool({
+                        "operation": "get_workspace", "workspace_id": other["id"]
+                    })
+                with self.assertRaisesRegex(PermissionError, "Project ID berbeda"):
+                    execute_csnext_tool({
+                        "operation": "get_project", "workspace_id": first["id"],
+                        "project_id": other_project["id"],
+                    })
+
     def test_workspace_and_project_creation_reject_malformed_objects(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
