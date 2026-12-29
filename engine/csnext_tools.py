@@ -16,6 +16,13 @@ KNOWN_OPERATIONS = frozenset({
     "list_workspaces",
     "create_workspace",
     "get_workspace",
+    "list_conversations",
+    "create_conversation",
+    "get_conversation",
+    "update_conversation",
+    "list_conversation_messages",
+    "append_conversation_message",
+    "migrate_legacy_projects",
     "discover_sources",
     "discover_media",
     "capture_reference",
@@ -101,11 +108,11 @@ def _resolve_workspace_id(args: dict[str, Any], active_workspace: str = "") -> s
 def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
     from engine.projects import get_project, list_projects
 
-    explicit = str(args.get("project_id") or "").strip()
+    explicit = str(args.get("project_id") or args.get("conversation_id") or "").strip()
     if explicit:
         get_project(workspace_id, explicit)
         return explicit
-    title = str(args.get("project_title") or "").strip()
+    title = str(args.get("project_title") or args.get("conversation_title") or "").strip()
     if title:
         matches = [
             row for row in list_projects(workspace_id)
@@ -114,8 +121,10 @@ def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
         if len(matches) == 1:
             return str(matches[0]["id"])
         if len(matches) > 1:
-            raise ValueError("Judul Project ambigu; kirim project_id.")
-    raise ValueError("project_id wajib. Panggil list_projects untuk memperoleh ID.")
+            raise ValueError("Judul Conversation ambigu; kirim project_id atau conversation_id.")
+    raise ValueError(
+        "conversation_id wajib. Panggil list_projects atau list_conversations untuk memperoleh ID."
+    )
 
 
 def _safe_result(value: Any, *, max_chars: int = MAX_RESULT_CHARS) -> str:
@@ -139,17 +148,23 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     # model cannot accidentally fall back to a legacy Workspace or another ID.
     scoped_args = dict(args)
     active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
-    active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    active_project_id = (
+        os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+        or os.environ.get("CSNEXT_ACTIVE_CONVERSATION_ID", "").strip()
+    )
     if active_workspace_id:
         requested_workspace_id = str(scoped_args.get("workspace_id") or "").strip()
         if requested_workspace_id and requested_workspace_id != active_workspace_id:
             raise PermissionError("Tool ditolak: Workspace ID berbeda dari scope CS-next yang sedang dipilih.")
         scoped_args["workspace_id"] = active_workspace_id
     if active_project_id:
-        requested_project_id = str(scoped_args.get("project_id") or "").strip()
+        requested_project_id = str(
+            scoped_args.get("project_id") or scoped_args.get("conversation_id") or ""
+        ).strip()
         if requested_project_id and requested_project_id != active_project_id:
-            raise PermissionError("Tool ditolak: Project ID berbeda dari scope CS-next yang sedang dipilih.")
+            raise PermissionError("Tool ditolak: ID Conversation berbeda dari scope CS-next yang sedang dipilih.")
         scoped_args["project_id"] = active_project_id
+        scoped_args.setdefault("conversation_id", active_project_id)
     args = scoped_args
     operation = _required_text(args, "operation")
     if operation not in KNOWN_OPERATIONS:
@@ -169,14 +184,74 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             dna = {}
         if not isinstance(dna, dict):
             raise ValueError("dna harus berupa objek JSON")
+        from engine.conversations import ensure_default_conversation
         result = create_workspace(
             _required_text(args, "name"),
             description,
             dna,
         )
+        result["conversation"] = ensure_default_conversation(result["id"])
         return _safe_result(result)
 
     workspace_id = _resolve_workspace_id(args, active_workspace)
+
+    if operation == "list_conversations":
+        from engine.conversations import list_conversations
+        return _safe_result({"conversations": list_conversations(workspace_id)})
+
+    if operation == "create_conversation":
+        from engine.conversations import create_conversation
+        brief = args.get("brief", "")
+        if not isinstance(brief, str):
+            raise ValueError("brief harus berupa teks")
+        overrides = args.get("creative_overrides")
+        if overrides is not None and not isinstance(overrides, dict):
+            raise ValueError("creative_overrides harus berupa objek JSON")
+        return _safe_result(create_conversation(
+            workspace_id, _required_text(args, "title"), brief, creative_overrides=overrides,
+        ))
+
+    if operation == "get_conversation":
+        from engine.conversations import get_conversation
+        conversation_id = _required_text(args, "conversation_id")
+        return _safe_result(get_conversation(workspace_id, conversation_id))
+
+    if operation == "update_conversation":
+        from engine.conversations import update_conversation
+        conversation_id = _required_text(args, "conversation_id")
+        context = args.get("conversation_context")
+        if context is not None and not isinstance(context, dict):
+            raise ValueError("conversation_context harus berupa objek JSON")
+        return _safe_result(update_conversation(
+            workspace_id, conversation_id,
+            title=args.get("title"), brief=args.get("brief"),
+            status=args.get("conversation_status"), context=context,
+        ))
+
+    if operation == "list_conversation_messages":
+        from engine.conversations import list_conversation_messages
+        conversation_id = _required_text(args, "conversation_id")
+        return _safe_result(list_conversation_messages(
+            workspace_id, conversation_id,
+            limit=int(args.get("limit") or 100),
+            since_seq=int(args.get("since_seq") or 0),
+        ))
+
+    if operation == "append_conversation_message":
+        from engine.conversations import append_conversation_message
+        conversation_id = _required_text(args, "conversation_id")
+        metadata = args.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("metadata harus berupa objek JSON")
+        return _safe_result(append_conversation_message(
+            workspace_id, conversation_id,
+            _required_text(args, "role"), _required_text(args, "content"),
+            metadata=metadata,
+        ))
+
+    if operation == "migrate_legacy_projects":
+        from engine.conversations import migrate_legacy_projects
+        return _safe_result(migrate_legacy_projects(workspace_id))
 
     if operation == "discover_sources":
         from engine.research_discovery import search_public_sources

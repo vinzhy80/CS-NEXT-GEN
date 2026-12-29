@@ -105,12 +105,19 @@ from engine.workspaces import (
     WorkspaceError, create_workspace, get_workspace, list_workspaces,
     update_workspace_dna, patch_workspace_dna,
 )
+from engine.conversations import (
+    append_conversation_message, create_conversation, ensure_default_conversation,
+    get_conversation, list_conversation_messages, list_conversations,
+    migrate_legacy_projects, update_conversation,
+)
 
 MAX_BODY_BYTES = 256 * 1024
 
 CAPABILITIES = {
     "domain_operations": [
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
+        "conversation.list", "conversation.create", "conversation.get", "conversation.update",
+        "conversation.message.list", "conversation.message.append", "conversation.migrate_legacy",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
@@ -168,6 +175,8 @@ CAPABILITIES = {
         "local_persistence": True,
         "authenticated_loopback_api": True,
         "workspace_scoped_agent_context": True,
+        "workspace_conversations": True,
+        "legacy_project_conversation_migration": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
@@ -449,13 +458,40 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
     if action == "workspace.list":
         return {"workspaces": list_workspaces()}
     if action == "workspace.create":
-        return create_workspace(data.get("name"), data.get("description", ""), data.get("dna", {}))
+        created = create_workspace(data.get("name"), data.get("description", ""), data.get("dna", {}))
+        created["conversation"] = ensure_default_conversation(created["id"])
+        return created
     if action == "workspace.get":
         return get_workspace(w)
     if action == "workspace.update_dna":
         return update_workspace_dna(w, data.get("dna"))
     if action == "workspace.patch_dna":
         return patch_workspace_dna(w, data.get("patch"))
+
+    if action == "conversation.list":
+        return {"conversations": list_conversations(w)}
+    if action == "conversation.create":
+        return create_conversation(
+            w, data.get("title"), brief=data.get("brief", ""),
+            creative_overrides=data.get("creative_overrides"),
+        )
+    if action == "conversation.get":
+        return get_conversation(w, item)
+    if action == "conversation.update":
+        return update_conversation(
+            w, item, title=data.get("title"), brief=data.get("brief"),
+            status=data.get("status"), context=data.get("context"),
+        )
+    if action == "conversation.message.list":
+        return list_conversation_messages(
+            w, item, limit=data.get("limit", 100), since_seq=data.get("since_seq", 0),
+        )
+    if action == "conversation.message.append":
+        return append_conversation_message(
+            w, item, data.get("role"), data.get("content"), metadata=data.get("metadata"),
+        )
+    if action == "conversation.migrate_legacy":
+        return migrate_legacy_projects(w)
 
     if action == "project.list":
         return {"projects": list_projects(w)}

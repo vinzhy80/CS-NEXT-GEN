@@ -940,7 +940,7 @@ def _base_system_prompt(mode: str = "director") -> str:
         "Perlakukan memory dan catatan lama sebagai konteks yang perlu diperiksa relevansinya. Catatan historis/arsip tidak otomatis menjadi aturan aktif dan tidak boleh mengalahkan brief terbaru atau keputusan proyek yang masih berlaku.\n"
         "Sesuaikan ide, hook, struktur, pacing, panjang, gaya visual, tipografi, audio, dan metadata dengan brief, audiens, platform, dan materi. Tidak ada preset kreatif yang wajib untuk semua konten.\n"
         "Riset dapat digunakan pada tahap mana pun saat fakta atau informasi eksternal memengaruhi hasil. Jangan mengarang fakta, sumber, statistik, atau hasil.\n"
-        "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Project yang tepat; sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
+        "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Conversation yang tepat. Conversation adalah unit kerja durable di dalam Workspace; gunakan list_conversations/create_conversation dan conversation_id. Sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
         "Analisis referensi untuk mengambil teknik dan pola, lalu buat karya orisinal; jangan menyalin ekspresi atau mengulang topik referensi secara otomatis.\n"
         "Jangan memaksakan tahapan, format jawaban, checklist, approval, atau prosedur internal yang tidak diperlukan. Persetujuan akhir tetap diperlukan sebelum publikasi eksternal.\n"
         "Jika metode gagal, evaluasi hasil dan coba alternatif yang masuk akal. Jangan mengarang hasil atau status.\n"
@@ -959,8 +959,8 @@ def _base_system_prompt(mode: str = "director") -> str:
         )
     if active_project_id:
         prompt += (
-            "\nACTIVE CS-NEXT PROJECT ID: " + active_project_id +
-            "\nGunakan ID Project ini sebagai scope default untuk operasi yang memerlukan Project."
+            "\nACTIVE CS-NEXT CONVERSATION ID: " + active_project_id +
+            "\nGunakan ID Conversation ini sebagai scope default untuk operasi yang memerlukan conversation_id."
         )
     return prompt
 
@@ -1012,11 +1012,12 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
     {"type": "function", "function": {
         "name": "csnext_workspace",
         "description": (
-            "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Project, " 
+            "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Conversation, " 
             "Reference Library, riset berbukti, planning, edit project, render queue, QC, content, paket posting manual dan export. "
             "Tool ini lokal dan allowlisted; bukan shell dan tidak mengunggah atau mempublikasikan ke platform. "
             "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
-            "Project-specific operation memerlukan project_id; gunakan list_projects untuk ID. "
+            "Conversation adalah unit kerja di dalam Workspace; gunakan list_conversations/create_conversation. "
+            "Operasi spesifik Conversation memerlukan conversation_id; project_id tetap diterima sebagai alias internal. "
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
             "agar DNA Workspace, brief Project, referensi, riset, knowledge dan aset menjadi konteks kerja. "
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
@@ -1026,6 +1027,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "parameters": {"type": "object", "properties": {
             "operation": {"type": "string", "enum": [
                 "list_workspaces", "create_workspace", "get_workspace",
+                "list_conversations", "create_conversation", "get_conversation", "update_conversation",
+                "list_conversation_messages", "append_conversation_message", "migrate_legacy_projects",
                 "discover_sources", "discover_media", "capture_reference",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
@@ -1046,6 +1049,14 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "patch": {"type": "object"},
             "project_id": {"type": "string"},
             "project_title": {"type": "string"},
+            "conversation_id": {"type": "string"},
+            "conversation_title": {"type": "string"},
+            "conversation_status": {"type": "string"},
+            "conversation_context": {"type": "object"},
+            "role": {"type": "string", "enum": ["user", "assistant", "system", "tool"]},
+            "content": {"type": "string"},
+            "metadata": {"type": "object"},
+            "since_seq": {"type": "integer"},
             "current_instruction": {"type": "string"},
             "title": {"type": "string"},
             "brief": {"type": "string"},

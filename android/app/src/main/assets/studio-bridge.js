@@ -4722,6 +4722,124 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ── CS-next Conversation API (durable unit of work inside a Workspace) ──
+  const csNextConversationsMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations$/);
+  if (req.method === 'GET' && csNextConversationsMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'list_conversations',
+        workspace_id: decodeURIComponent(csNextConversationsMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Conversations' });
+    }
+  }
+
+  if (req.method === 'POST' && csNextConversationsMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'create_conversation',
+        workspace_id: decodeURIComponent(csNextConversationsMatch[1]),
+        title: body.title,
+        brief: body.brief || '',
+        creative_overrides: body.creative_overrides || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuat CS-next Conversation' });
+    }
+  }
+
+  const csNextConversationMigrateMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/migrate$/);
+  if (req.method === 'POST' && csNextConversationMigrateMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'migrate_legacy_projects',
+        workspace_id: decodeURIComponent(csNextConversationMigrateMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal memigrasikan Project lama' });
+    }
+  }
+
+  const csNextConversationMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)$/);
+  if (req.method === 'GET' && csNextConversationMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'get_conversation',
+        workspace_id: decodeURIComponent(csNextConversationMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 404, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Conversation' });
+    }
+  }
+
+  if (req.method === 'PATCH' && csNextConversationMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'update_conversation',
+        workspace_id: decodeURIComponent(csNextConversationMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationMatch[2]),
+        title: body.title,
+        brief: body.brief,
+        conversation_status: body.status,
+        conversation_context: body.context,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal memperbarui CS-next Conversation' });
+    }
+  }
+
+  const csNextConversationMessagesMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)\/messages$/);
+  if (csNextConversationMessagesMatch && req.method === 'GET') {
+    try {
+      const parsedUrl = new URL(req.url, 'http://127.0.0.1');
+      const result = await runCsNextApi({
+        operation: 'list_conversation_messages',
+        workspace_id: decodeURIComponent(csNextConversationMessagesMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationMessagesMatch[2]),
+        limit: Number(parsedUrl.searchParams.get('limit') || 100),
+        since_seq: Number(parsedUrl.searchParams.get('since_seq') || 0),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca pesan Conversation' });
+    }
+  }
+
+  if (csNextConversationMessagesMatch && req.method === 'POST') {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'append_conversation_message',
+        workspace_id: decodeURIComponent(csNextConversationMessagesMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationMessagesMatch[2]),
+        role: body.role,
+        content: body.content,
+        metadata: body.metadata || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal menyimpan pesan Conversation' });
+    }
+  }
+
   // ── Legacy CS Workspace Endpoints ─────────────────────────────────────────
   if (req.method === 'GET' && pathname === '/workspaces') {
     const index = getWorkspaceIndexResult();
