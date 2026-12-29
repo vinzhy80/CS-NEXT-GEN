@@ -666,7 +666,8 @@ private fun ProviderCard(
                     .padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                val models = provider.models.take(40)
+                val models = provider.models.filter { it.free }.take(40) +
+                    provider.models.filter { !it.free }.take(80)
                 models.forEach { model ->
                     val selected = isActive && model.id == activeModel
                     Row(
