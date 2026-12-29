@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.data.StudioSettings
 import com.contentstudio.app.runtime.ChatController
+import com.contentstudio.app.runtime.HubAttachmentContract
+import com.contentstudio.app.runtime.LinuxRuntimeManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.contentstudio.app.ui.components.StudioModelPickerSheet
 import com.contentstudio.app.ui.theme.StudioPalette
 
@@ -64,6 +70,7 @@ fun HomeScreen(
     onSendPrompt: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = StudioPalette.current
 
     var prompt by remember { mutableStateOf("") }
@@ -74,10 +81,25 @@ fun HomeScreen(
     val attachments by ChatController.pendingAttachments.collectAsState()
 
     val pickAttachment = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            ChatController.addAttachment(uri.toString())
+            scope.launch {
+                val uploaded = withContext(Dispatchers.IO) {
+                    LinuxRuntimeManager.uploadHubAttachment(context, uri)
+                }
+                val displayName = uri.lastPathSegment
+                    ?.substringAfterLast('/')
+                    ?.ifBlank { "file" } ?: "file"
+                when (val result = HubAttachmentContract.resolveUpload(uploaded, displayName)) {
+                    is HubAttachmentContract.UploadResult.Uploaded -> {
+                        ChatController.addAttachment(result.bridgePath)
+                    }
+                    is HubAttachmentContract.UploadResult.Rejected -> {
+                        Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
         }
     }
 
@@ -192,7 +214,7 @@ fun HomeScreen(
                                 .size(32.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                                .clickable { pickAttachment.launch("*/*") },
+                                .clickable { pickAttachment.launch(arrayOf("*/*")) },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
