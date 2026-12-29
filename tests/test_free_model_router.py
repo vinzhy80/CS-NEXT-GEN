@@ -28,7 +28,7 @@ class FakeResponse:
 class FreeFirstRouterTests(unittest.TestCase):
     def test_openrouter_free_is_default_and_tool_calls_work(self):
         payload = {"choices": [{"message": {"tool_calls": [{
-            "function": {"name": "research.search", "arguments": "{\\"query\\":\\"topic\\"}"}
+            "function": {"name": "research.search", "arguments": json.dumps({"query": "topic"})}
         }]}}]}
         seen = {}
 
