@@ -1453,14 +1453,29 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                 if "generateContent" in methods:
                     mid = str(m.get("name") or "").replace("models/", "")
                     display = str(m.get("displayName") or mid)
-                    # Tolak model berbayar/tidak dikenal meskipun API key dapat
-                    # melihatnya. Katalog auto hanya berisi model Free Tier terverifikasi.
-                    if is_deprecated_model(mid) or mid not in GEMINI_FREE_CHAT_MODELS:
+                    # Keep verified chat models visible for manual selection.
+                    # Only the maintained allowlist is marked Free Tier eligible;
+                    # API model-list visibility does not prove the project's billing tier.
+                    if is_deprecated_model(mid):
                         continue
-                    # Capabilities are model-specific, not inferred from
-                    # generateContent listing alone or from cached booleans.
-                    caps = _gemini_capabilities(mid)
-                    models.append(_model(mid, display, caps, m.get("inputTokenLimit") or 1000000, free=True))
+                    free_tier_model = mid in GEMINI_FREE_CHAT_MODELS
+                    caps = _gemini_capabilities(mid) if free_tier_model else _caps()
+                    model = _model(
+                        mid, display, caps,
+                        m.get("inputTokenLimit") or 1000000,
+                        free=free_tier_model,
+                    )
+                    model["auto_free"] = False
+                    model["billing_tier_status"] = (
+                        "free_model_project_tier_unverified"
+                        if free_tier_model else "paid_or_unknown"
+                    )
+                    if not free_tier_model:
+                        model["billing_note"] = (
+                            "Model di luar allowlist Gemini Free Tier. Anggap berbayar "
+                            "sampai billing dan harga project diverifikasi."
+                        )
+                    models.append(model)
 
         elif provider == "groq":
             url = "https://api.groq.com/openai/v1/models"
@@ -1516,7 +1531,9 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                 if resp.status != 200:
                     raise Exception(f"Autentikasi OpenRouter gagal (HTTP {resp.status})")
 
-            # 2. Ambil daftar model free
+            # 2. Ambil katalog lengkap. Varian :free dengan harga nol
+            # masuk Auto Router; model berharga positif tetap tersedia untuk
+            # pemilihan manual dan tidak pernah dianggap gratis.
             models_url = "https://openrouter.ai/api/v1/models"
             m_req = urllib.request.Request(models_url, headers={"User-Agent": "ContentStudio/3.8"})
             with urllib.request.urlopen(m_req, timeout=15) as resp:
@@ -1524,43 +1541,69 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
             catalog_verified_at = int(time.time())
             raw_models = data.get("data") or []
             for m in raw_models:
-                mid = str(m.get("id") or "")
+                if not isinstance(m, dict):
+                    continue
+                mid = str(m.get("id") or "").strip()
                 pricing = m.get("pricing") or {}
-                # Hanya varian :free dengan harga input DAN output nol.
-                if _is_openrouter_free_model(m):
-                    name = str(m.get("name") or mid)
-                    architecture = m.get("architecture") or {}
-                    modality = str(architecture.get("modality") or "")
-                    supported_parameters = sorted({
-                        str(value) for value in (m.get("supported_parameters") or [])
-                        if isinstance(value, str)
-                    })
-                    caps = _caps(
-                        multimodal="image" in modality,
-                        tools="tools" in set(supported_parameters),
-                        reasoning="reasoning" in supported_parameters,
-                        speed="fast",
+                try:
+                    prompt_price = float(pricing.get("prompt"))
+                    completion_price = float(pricing.get("completion"))
+                except (TypeError, ValueError):
+                    continue
+                if prompt_price < 0 or completion_price < 0:
+                    continue
+                free_variant = _is_openrouter_free_model(m)
+                paid_priced = prompt_price > 0 or completion_price > 0
+                if not free_variant and not paid_priced:
+                    # A zero-price non-:free model is not sufficient proof of
+                    # free account access or absence of provider credits.
+                    continue
+                name = str(m.get("name") or mid)
+                architecture = m.get("architecture") or {}
+                modality = str(architecture.get("modality") or "")
+                supported_parameters = sorted({
+                    str(value) for value in (m.get("supported_parameters") or [])
+                    if isinstance(value, str)
+                })
+                caps = _caps(
+                    multimodal="image" in modality,
+                    tools="tools" in set(supported_parameters),
+                    reasoning="reasoning" in supported_parameters,
+                    speed="fast",
+                )
+                model = _model(
+                    mid, name, caps, m.get("context_length") or 128000,
+                    free=free_variant,
+                )
+                model["auto_free"] = free_variant
+                model["multimodal"] = "image" in modality
+                model["capability_evidence"] = {
+                    "source": "openrouter_models_api",
+                    "modality": modality,
+                    "supported_parameters": supported_parameters,
+                }
+                model["pricing_evidence"] = {
+                    "source": "openrouter_models_api",
+                    "prompt": str(pricing.get("prompt")),
+                    "completion": str(pricing.get("completion")),
+                    "verified_at": catalog_verified_at,
+                }
+                model["billing_tier_status"] = "free_verified" if free_variant else "paid"
+                if not free_variant:
+                    model["billing_note"] = (
+                        "Model berbayar. Pilih secara eksplisit dan periksa tarif terkini "
+                        "serta spend limit di OpenRouter."
                     )
-                    model = _model(mid, name, caps, m.get("context_length") or 128000, free=True)
-                    model["multimodal"] = "image" in modality
-                    model["capability_evidence"] = {
-                        "source": "openrouter_models_api",
-                        "modality": modality,
-                        "supported_parameters": supported_parameters,
-                    }
-                    model["pricing_evidence"] = {
-                        "source": "openrouter_models_api",
-                        "prompt": str(pricing.get("prompt")),
-                        "completion": str(pricing.get("completion")),
-                        "verified_at": catalog_verified_at,
-                    }
-                    models.append(model)
+                models.append(model)
             if not any(m.get("id") == "openrouter/free" for m in models):
-                models.append(_model(
+                free_router = _model(
                     "openrouter/free", "OpenRouter Free Router",
                     _caps(multimodal=True, tools=True, reasoning=False),
                     None, free=True
-                ))
+                )
+                free_router["auto_free"] = True
+                free_router["billing_tier_status"] = "free_router"
+                models.append(free_router)
 
         elif provider == "custom":
             b_url = (base_url or resolve_base_url("custom", cfg)).strip().rstrip("/")
