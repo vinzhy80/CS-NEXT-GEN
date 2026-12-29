@@ -1020,6 +1020,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "list_research", "create_research", "update_research",
                 "create_plan", "save_plan", "get_plan", "validate_plan",
                 "build_edit_from_plan", "list_edits", "get_edit", "quality_check",
+                "submit_render", "list_render_jobs", "get_render", "cancel_render", "retry_render",
                 "create_content", "list_content", "get_content", "update_content",
                 "create_manual_publication_package", "list_exports", "create_archive_export"
             ]},
@@ -1064,6 +1065,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "scene_plan_revision": {"type": "integer"},
             "edit_id": {"type": "string"},
             "render_id": {"type": "string"},
+            "render_kind": {"type": "string", "enum": ["timeline", "media"]},
+            "render_data": {"type": "object"},
             "content_id": {"type": "string"},
             "content_type": {"type": "string"},
             "body": {"type": "string"},
