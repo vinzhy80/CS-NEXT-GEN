@@ -164,8 +164,6 @@ fun WorkspaceListScreen(
                     onOpenCsNextWorkspace(workspace.id)
                 }
             }
-
-
         }
     }
 
