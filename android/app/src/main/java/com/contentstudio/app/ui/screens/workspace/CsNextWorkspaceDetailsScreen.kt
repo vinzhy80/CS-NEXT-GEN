@@ -59,6 +59,13 @@ fun CsNextWorkspaceDetailsScreen(
     var showCreateProject by remember { mutableStateOf(false) }
     var projectTitle by remember { mutableStateOf("") }
     var projectBrief by remember { mutableStateOf("") }
+    var showEditDna by remember { mutableStateOf(false) }
+    var savingDna by remember { mutableStateOf(false) }
+    var dnaIdentity by remember { mutableStateOf("") }
+    var dnaDirection by remember { mutableStateOf("") }
+    var dnaAudience by remember { mutableStateOf("") }
+    var dnaCharacter by remember { mutableStateOf("") }
+    var dnaStandards by remember { mutableStateOf("") }
 
     LaunchedEffect(workspaceId) {
         loading = true
@@ -72,6 +79,15 @@ fun CsNextWorkspaceDetailsScreen(
         } finally {
             loading = false
         }
+    }
+
+    LaunchedEffect(workspace) {
+        val dna = workspace?.optJSONObject("dna") ?: JSONObject()
+        dnaIdentity = dna.optString("identity")
+        dnaDirection = dna.optString("direction")
+        dnaAudience = dna.optString("audience")
+        dnaCharacter = dna.optString("character")
+        dnaStandards = dna.optString("content_standards")
     }
 
     Column(
@@ -121,10 +137,13 @@ fun CsNextWorkspaceDetailsScreen(
             ) {
                 Text("DNA WORKSPACE", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
                 Text(
-                    text = record.optJSONObject("dna")?.toString(2) ?: "DNA belum disetel. Atur identitas, audiens, arah, karakter, dan standar konten melalui Chat.",
+                    text = record.optJSONObject("dna")?.toString(2) ?: "DNA belum disetel.",
                     fontSize = 11.sp,
                     color = colors.textPrimary,
                 )
+                TextButton(onClick = { showEditDna = true }) {
+                    Text("Atur DNA Workspace")
+                }
             }
         }
 
@@ -161,6 +180,85 @@ fun CsNextWorkspaceDetailsScreen(
                 CsNextProjectCard(project)
             }
         }
+    }
+
+    if (showEditDna) {
+        AlertDialog(
+            onDismissRequest = { if (!savingDna) showEditDna = false },
+            title = { Text("DNA Workspace") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = dnaIdentity,
+                        onValueChange = { dnaIdentity = it },
+                        label = { Text("Identitas") },
+                        minLines = 2,
+                        maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = dnaDirection,
+                        onValueChange = { dnaDirection = it },
+                        label = { Text("Arah dan tujuan") },
+                        minLines = 2,
+                        maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = dnaAudience,
+                        onValueChange = { dnaAudience = it },
+                        label = { Text("Audiens") },
+                        minLines = 2,
+                        maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = dnaCharacter,
+                        onValueChange = { dnaCharacter = it },
+                        label = { Text("Karakter dan gaya") },
+                        minLines = 2,
+                        maxLines = 3,
+                    )
+                    OutlinedTextField(
+                        value = dnaStandards,
+                        onValueChange = { dnaStandards = it },
+                        label = { Text("Aturan dan standar konten") },
+                        minLines = 2,
+                        maxLines = 4,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingDna,
+                    onClick = {
+                        scope.launch {
+                            savingDna = true
+                            try {
+                                val dna = JSONObject(
+                                    workspace?.optJSONObject("dna")?.toString() ?: "{}"
+                                )
+                                listOf(
+                                    "identity" to dnaIdentity,
+                                    "direction" to dnaDirection,
+                                    "audience" to dnaAudience,
+                                    "character" to dnaCharacter,
+                                    "content_standards" to dnaStandards,
+                                ).forEach { (key, value) ->
+                                    if (value.isBlank()) dna.remove(key) else dna.put(key, value.trim())
+                                }
+                                workspace = StudioRepository.updateCsNextWorkspaceDna(workspaceId, dna)
+                                showEditDna = false
+                            } catch (e: Exception) {
+                                error = e.message ?: "DNA Workspace tidak dapat disimpan."
+                            } finally {
+                                savingDna = false
+                            }
+                        }
+                    },
+                ) { Text(if (savingDna) "Menyimpan..." else "Simpan DNA") }
+            },
+            dismissButton = {
+                TextButton(enabled = !savingDna, onClick = { showEditDna = false }) { Text("Batal") }
+            },
+        )
     }
 
     if (showCreateProject) {
