@@ -3577,11 +3577,47 @@ function studioPythonEnv() {
     CSNEXT_WORKSPACES_DIR: path.join(csNextDataDir, 'workspaces'),
     CSNEXT_FFMPEG: path.join(PREFIX_DIR, 'bin', 'ffmpeg'),
     CSNEXT_FFPROBE: path.join(PREFIX_DIR, 'bin', 'ffprobe'),
+    CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER: '1',
     PYTHONPATH: CONTENT_STUDIO_DIR,
   });
 }
 
+let csNextRenderWorkerProcess = null;
+
+function ensureCsNextRenderWorker() {
+  if (
+    csNextRenderWorkerProcess &&
+    csNextRenderWorkerProcess.exitCode === null &&
+    csNextRenderWorkerProcess.signalCode === null
+  ) return;
+  try {
+    const env = {
+      ...studioPythonEnv(),
+      CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER: '0',
+    };
+    const child = spawn(
+      resolvePythonBin(),
+      ['-u', 'engine/render_queue_worker.py'],
+      {
+        cwd: CONTENT_STUDIO_DIR,
+        env,
+        stdio: ['ignore', 'ignore', 'ignore'],
+      }
+    );
+    csNextRenderWorkerProcess = child;
+    child.on('error', () => {
+      if (csNextRenderWorkerProcess === child) csNextRenderWorkerProcess = null;
+    });
+    child.on('exit', () => {
+      if (csNextRenderWorkerProcess === child) csNextRenderWorkerProcess = null;
+    });
+  } catch (_) {
+    csNextRenderWorkerProcess = null;
+  }
+}
+
 function runStudioPython(args, timeoutMs = 60000) {
+  ensureCsNextRenderWorker();
   return new Promise((resolve, reject) => {
     // Selalu unbuffered agar output JSON/log langsung diterima tanpa tertahan.
     execFileAsync(resolvePythonBin(), ['-u', ...args], {
@@ -3602,6 +3638,7 @@ function runStudioPython(args, timeoutMs = 60000) {
 }
 
 function runStudioPythonWithStdin(args, stdinText, timeoutMs = 60000) {
+  ensureCsNextRenderWorker();
   return new Promise((resolve, reject) => {
     const child = spawn(resolvePythonBin(), ['-u', ...args], {
       cwd: CONTENT_STUDIO_DIR,
