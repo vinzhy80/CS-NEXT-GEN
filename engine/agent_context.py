@@ -465,7 +465,7 @@ def build_agent_context(
             "workspace_dna_defaults",
         ],
         "dna_mutation_policy": "never mutates Workspace DNA",
-        "metadata_update_policy": "Use workspace.patch_dna and project.patch_overrides for partial updates; explicit update_dna and project.update creative_overrides replace the complete supplied object.",
+        "metadata_update_policy": "Workspace DNA is read-only to the agent; propose changes and require the user to save them in Workspace UI. Project creative overrides may be changed only through explicit project-scoped update tools.",
         "references": selected_references,
         "research_semantics": {
             "current_capability": "public_index_discovery_candidate_registry_source_capture_claim_evidence_and_human_review",
