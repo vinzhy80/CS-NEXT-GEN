@@ -35,7 +35,7 @@
 ## Security and reliability
 - Enforce Workspace/Project isolation, input validation, bounded payloads/timeouts, atomic persistence, cancellation, retries and recoverable job states.
 - Tool execution is allowlisted. Never expose arbitrary shell execution or unrestricted filesystem access to the model.
-- Destructive actions, publishing and external account mutations require user approval.
+- Destructive actions, publishing and external account mutations require user approval. Approval must originate from a user-initiated UI action; never trust a model-supplied boolean or tool argument as proof of consent.
 - Preserve provenance and rights metadata for sourced assets. Do not bypass DRM, paywalls, authentication, or anti-bot controls.
 - Bridge binds only to 127.0.0.1; never 0.0.0.0. Never put bridge tokens in logs.
 - Keep APK data in private app storage and provide explicit export/backup paths.
