@@ -49,6 +49,7 @@ import com.contentstudio.app.ui.screens.home.HomeScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceDetailsScreen
+import com.contentstudio.app.ui.screens.workspace.CsNextWorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceListScreen
 import com.contentstudio.app.ui.theme.StudioDesignSystem
 import com.contentstudio.app.ui.theme.StudioPalette
@@ -263,6 +264,18 @@ fun AppShell(
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
                     onOpenWorkspace = { name -> openWorkspace(name) },
+                    onOpenCsNextWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
+                )
+
+                is StudioRoute.CsNextWorkspace -> CsNextWorkspaceDetailsScreen(
+                    workspaceId = route.id,
+                    onBack = {
+                        stack.removeAt(stack.lastIndex)
+                        if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
+                            stack.add(StudioRoute.WorkspaceList)
+                        }
+                    },
+                    onOpenChat = { push(StudioRoute.Chat) },
                 )
 
                 is StudioRoute.Workspace -> WorkspaceDetailsScreen(
@@ -335,7 +348,7 @@ fun AppShell(
                 activeTab = when (route) {
                     is StudioRoute.Chat -> StudioTab.CHAT
                     is StudioRoute.Gallery -> StudioTab.GALLERY
-                    is StudioRoute.Workspace, is StudioRoute.WorkspaceList -> StudioTab.WORKSPACE
+                    is StudioRoute.Workspace, is StudioRoute.WorkspaceList, is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },
