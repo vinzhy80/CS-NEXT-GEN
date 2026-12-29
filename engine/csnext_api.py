@@ -22,6 +22,7 @@ def main() -> int:
         payload = json.loads(raw or "{}")
         if not isinstance(payload, dict):
             raise ValueError("Payload CS-next harus berupa objek JSON")
+        os.environ["CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER"] = "1"
         from engine.csnext_tools import execute_csnext_tool
 
         result = execute_csnext_tool(
