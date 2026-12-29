@@ -80,8 +80,6 @@ object ChatController {
     val isStreaming: StateFlow<Boolean> = _isStreaming.asStateFlow()
 
     private val _activeSessionId = MutableStateFlow("")
-    private val _activeCsNextWorkspaceId = MutableStateFlow("")
-    val activeCsNextWorkspaceId: StateFlow<String> = _activeCsNextWorkspaceId.asStateFlow()
     val activeSessionId: StateFlow<String> = _activeSessionId.asStateFlow()
 
     private val _runningSessionIds = MutableStateFlow<Set<String>>(emptySet())
@@ -269,7 +267,7 @@ object ChatController {
 
     /** Set an isolated CS-next Workspace context; legacy workspace state is not reused. */
     fun setCsNextWorkspaceContext(workspaceId: String?) {
-        _activeCsNextWorkspaceId.value = workspaceId?.trim().orEmpty()
+        LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspaceId)
     }
 
     fun setChatMode(mode: String) {
