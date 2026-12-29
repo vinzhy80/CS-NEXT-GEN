@@ -12,6 +12,53 @@ from typing import Any
 
 MAX_RESULT_CHARS = 16_000
 
+KNOWN_OPERATIONS = frozenset({
+    "list_workspaces",
+    "create_workspace",
+    "get_workspace",
+    "discover_sources",
+    "discover_media",
+    "capture_reference",
+    "list_workspace_references",
+    "create_workspace_reference",
+    "list_workspace_knowledge",
+    "create_workspace_knowledge",
+    "list_projects",
+    "create_project",
+    "get_project",
+    "get_agent_context",
+    "update_project",
+    "list_references",
+    "create_reference",
+    "analyze_reference",
+    "update_reference",
+    "list_research",
+    "create_research",
+    "update_research",
+    "create_plan",
+    "save_plan",
+    "get_plan",
+    "validate_plan",
+    "build_edit_from_plan",
+    "list_edits",
+    "get_edit",
+    "quality_check",
+    "submit_render",
+    "list_render_jobs",
+    "get_render",
+    "cancel_render",
+    "retry_render",
+    "create_content",
+    "list_content",
+    "get_content",
+    "update_content",
+    "create_manual_publication_package",
+    "list_exports",
+    "create_archive_export",
+    "update_workspace_dna",
+    "patch_workspace_dna",
+})
+
 
 def _required_text(args: dict[str, Any], key: str) -> str:
     value = args.get(key)
@@ -82,6 +129,8 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     if not isinstance(args, dict):
         raise ValueError("Argumen domain tool harus berupa objek JSON")
     operation = _required_text(args, "operation")
+    if operation not in KNOWN_OPERATIONS:
+        raise ValueError(f"Operasi CS-next tidak dikenal: {operation}")
 
     if operation == "list_workspaces":
         from engine.workspaces import list_workspaces
