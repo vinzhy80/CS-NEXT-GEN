@@ -8,21 +8,36 @@ CS-NEXT-GEN is the destination application for the current CS foundation and sel
 - Workspace owns durable identity, DNA, knowledge, accounts, references and media context.
 - Project scopes a production task and its artifacts.
 - Research, reference analysis, planning, production, editing, quality control and export are application capabilities invoked through Chat.
-- The agent runtime is owned by this repository. Model inference is injected through a provider adapter; the orchestrator bundles no model, API key, paid service, or external agent framework.
-- Consequential actions require explicit user approval. Provider routing must not silently fall back to paid models.
+- The agent runtime is owned by this repository. Model inference is injected through a provider adapter; the orchestrator bundles no model, API key, or external agent framework.
+- Consequential actions require explicit user approval. Paid inference is supported but never enabled silently.
 
-## Free model backend
+## Model strategy
 
-The primary backend is **OpenRouter Free Models Router** (`openrouter/free`). It automatically selects a currently available free model and filters for request capabilities such as tool calling and image understanding. Set `OPENROUTER_API_KEY`; no model name needs to be maintained. Optional pinned models must end in `:free`.
+The routing policy is **free-first, paid-capable**.
 
-An optional Google Gemini fallback is available with `GEMINI_API_KEY` plus the explicit `CS_GEMINI_FREE_TIER_CONFIRMED=true` setting. This flag must only be enabled for a verified Google AI Studio Free-tier project. Gemini model IDs are allowlisted. No Groq paid endpoint or paid fallback is enabled.
+For startup use, configure `OPENROUTER_API_KEY`; the default model is OpenRouter's
+`openrouter/free` router. Optional pinned free models must end in `:free`.
+Google Gemini can be used as a free fallback only when `GEMINI_API_KEY` and
+`CS_GEMINI_FREE_TIER_CONFIRMED=true` are both configured for an eligible
+Google AI Studio Free-tier project.
 
-The integration uses a small OpenAI-compatible HTTP adapter rather than bundling a local model or a separate gateway server. LiteLLM is documented as a future expansion option, not a runtime dependency. See [Free model backend and framework decision](docs/architecture/FREE_MODELS.md).
+Paid inference is supported for future growth. It requires all of:
+`CS_ALLOW_PAID_MODELS=true`, a positive `CS_PAID_SPEND_LIMIT_USD`, a provider
+key, and an explicit paid model ID (`CS_OPENROUTER_PAID_MODEL` or
+`CS_GEMINI_PAID_MODEL`). All configured free routes are attempted first.
+Configure an equal or lower provider-side API-key/workspace spending cap; the
+application-side setting alone cannot enforce a hard monetary ceiling.
 
-Create the application agent with `engine.runtime.create_agent(data_dir, tools)`. The application still needs to supply its Workspace/Project domain tool handlers and a secure settings/credential-injection surface. Free tiers require provider accounts and keys; they are quota-limited, not unlimited.
+See [Free-first hybrid model backend](docs/architecture/FREE_MODELS.md) for the
+routing policy, provider configuration, privacy notes and framework decision.
 
 ## Current implementation
 
-This repository contains the native agent orchestration core, free-only hosted-model adapter, runtime factory, durable JSON run store, approval gate, allowlisted tool execution, cancellation, bounded execution loop, unit tests and a Python validation workflow.
+This repository contains the native agent orchestration core, free-first
+hosted-model adapter, runtime factory, durable JSON run store, approval gate,
+allowlisted tool execution, cancellation, bounded execution loop, unit tests
+and a Python validation workflow.
 
-The Android application shell, provider settings UI, CS-next domain migration and APK build have not yet been ported into this repository. Do not treat the current engine as a complete product or verified APK.
+The Android application shell, provider settings UI, CS-next domain migration
+and APK build have not yet been ported into this repository. Do not treat the
+current engine as a complete product or verified APK.
