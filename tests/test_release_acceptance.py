@@ -233,7 +233,7 @@ class ReleaseAcceptanceTests(unittest.TestCase):
 
         content = self.post("content.create", {
             "workspace_id": self.ws, "project_id": self.pr, "title": "Panduan kopi tubruk",
-            "content_type": "article", "body": "Naskah kopi tubruk final.", "status": "approved",
+            "content_type": "article", "body": "Naskah kopi tubruk final.", "status": "draft",
             "media_asset_ids": [media["id"]],
             "platform_variants": [{"platform": "Instagram", "format": "feed", "caption": "Kopi tubruk"}],
         })
