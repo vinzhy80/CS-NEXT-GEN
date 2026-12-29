@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from engine.assets import get_asset, open_asset_stream
+from engine.asset_records import get_asset, open_asset_stream
 from engine.content import get_content
 from engine.evidence import capture_reference_snapshot, is_snapshot_valid
 from engine.planning import get_plan
