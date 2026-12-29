@@ -2,14 +2,16 @@ package com.contentstudio.app.ui.screens
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class StudioTab(val title: String, val icon: ImageVector) {
-    HOME("Beranda", Icons.Outlined.Home),
+    CHAT("Chat", Icons.Outlined.ChatBubbleOutline),
     WORKSPACE("Workspace", Icons.Outlined.VideoLibrary),
     GALLERY("Galeri", Icons.Outlined.CollectionsBookmark),
+    HOME("Beranda", Icons.Outlined.Home),
 }
 
 sealed interface StudioRoute {
