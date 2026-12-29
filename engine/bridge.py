@@ -110,6 +110,7 @@ from engine.conversations import (
     get_conversation, list_conversation_messages, list_conversations,
     migrate_legacy_projects, update_conversation,
 )
+from engine import studio as studio_domain
 
 MAX_BODY_BYTES = 256 * 1024
 
@@ -118,6 +119,16 @@ CAPABILITIES = {
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "conversation.list", "conversation.create", "conversation.get", "conversation.update",
         "conversation.message.list", "conversation.message.append", "conversation.migrate_legacy",
+        "studio.session.create", "studio.session.list", "studio.session.get", "studio.session.update",
+        "studio.chat.message.list", "studio.chat.message.append", "studio.transfer",
+        "studio.asset.list", "studio.asset.get", "studio.asset.import",
+        "studio.composition.create", "studio.composition.list", "studio.composition.get",
+        "studio.composition.update", "studio.composition.archive",
+        "studio.composition.revisions.list", "studio.composition.revision.restore",
+        "studio.clip.add", "studio.clip.update", "studio.clip.split", "studio.clip.trim",
+        "studio.clip.move", "studio.clip.remove", "studio.track.add", "studio.track.update",
+        "studio.captions.list", "studio.captions.generate", "studio.captions.export_srt",
+        "studio.render.timeline", "studio.render.timeline.verify", "studio.render.media",
         "project.list", "project.create", "project.get", "project.update", "project.patch_overrides",
         "reference.list", "reference.create", "reference.get", "reference.update", "reference.analyze_text", "reference.capture_media",
         "workspace_reference.list", "workspace_reference.create", "workspace_reference.get", "workspace_reference.update",
@@ -177,6 +188,11 @@ CAPABILITIES = {
         "workspace_scoped_agent_context": True,
         "workspace_conversations": True,
         "legacy_project_conversation_migration": True,
+        "standalone_studio": True,
+        "studio_workspace_transfer": True,
+        "studio_editing_chat": True,
+        "studio_composition_editing": True,
+        "studio_media_render": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
@@ -492,6 +508,154 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         )
     if action == "conversation.migrate_legacy":
         return migrate_legacy_projects(w)
+
+    if action == "studio.session.create":
+        return studio_domain.create_studio_session(data.get("title"), data.get("description", ""))
+    if action == "studio.session.list":
+        return {"sessions": studio_domain.list_studio_sessions()}
+    if action == "studio.session.get":
+        return studio_domain.get_studio_session(data.get("studio_id"))
+    if action == "studio.session.update":
+        return studio_domain.update_studio_session(
+            data.get("studio_id"), title=data.get("title"),
+            description=data.get("description"), status=data.get("status"),
+        )
+    if action == "studio.chat.message.list":
+        return studio_domain.list_studio_messages(
+            data.get("studio_id"), limit=data.get("limit", 100),
+            since_seq=data.get("since_seq", 0),
+        )
+    if action == "studio.chat.message.append":
+        return studio_domain.append_studio_message(
+            data.get("studio_id"), data.get("role"), data.get("content"),
+            metadata=data.get("metadata"),
+        )
+    if action == "studio.transfer":
+        return studio_domain.transfer_from_workspace(
+            w, p, title=data.get("title"),
+            asset_ids=data.get("asset_ids"), edit_ids=data.get("edit_ids"),
+            content_ids=data.get("content_ids"),
+        )
+    if action == "studio.asset.list":
+        return {"assets": studio_domain.list_studio_assets(
+            data.get("studio_id"), asset_type=data.get("asset_type"),
+        )}
+    if action == "studio.asset.get":
+        return studio_domain.get_studio_asset(
+            data.get("studio_id"), item, verify_file=_boolean_option(data, "verify_file"),
+        )
+    if action == "studio.asset.import":
+        staging_dir = os.environ.get("CSNEXT_STUDIO_IMPORT_DIR", "").strip() or os.environ.get("CSNEXT_IMPORT_DIR", "").strip()
+        if not staging_dir:
+            raise WorkspaceError("Direktori staging impor Studio belum dikonfigurasi")
+        return studio_domain.import_studio_asset(
+            data.get("studio_id"), data.get("source_path"), data.get("title"),
+            asset_type=data.get("asset_type"), description=data.get("description", ""),
+            tags=data.get("tags", []), allowed_root=staging_dir,
+        )
+    if action == "studio.composition.create":
+        return studio_domain.create_studio_composition(
+            data.get("studio_id"), data.get("title"), data.get("data", {}),
+        )
+    if action == "studio.composition.list":
+        return {"compositions": studio_domain.list_studio_compositions(data.get("studio_id"))}
+    if action == "studio.composition.get":
+        return studio_domain.get_studio_composition(data.get("studio_id"), data.get("composition_id"))
+    if action == "studio.composition.update":
+        return studio_domain.update_studio_composition(
+            data.get("studio_id"), data.get("composition_id"),
+            title=data.get("title"), data=data.get("data"),
+        )
+    if action == "studio.composition.archive":
+        return studio_domain.archive_studio_composition(data.get("studio_id"), data.get("composition_id"))
+    if action == "studio.composition.revisions.list":
+        return {"revisions": studio_domain.list_studio_composition_revisions(
+            data.get("studio_id"), data.get("composition_id"),
+        )}
+    if action == "studio.composition.revision.restore":
+        return studio_domain.restore_studio_composition_revision(
+            data.get("studio_id"), data.get("composition_id"), data.get("revision"),
+        )
+    if action == "studio.clip.add":
+        return studio_domain.add_studio_clip(
+            data.get("studio_id"), data.get("composition_id"), data.get("track_id"),
+            clip_type=data.get("clip_type"), asset_id=data.get("asset_id"),
+            title=data.get("title", ""), start_ms=data.get("start_ms", 0),
+            duration_ms=data.get("duration_ms"), source_in_ms=data.get("source_in_ms", 0),
+            source_out_ms=data.get("source_out_ms"), properties=data.get("properties"),
+            notes=data.get("notes", ""), keyframes=data.get("keyframes"),
+            transition_in=data.get("transition_in"), transition_out=data.get("transition_out"),
+        )
+    if action == "studio.clip.update":
+        return studio_domain.update_studio_clip(
+            data.get("studio_id"), data.get("composition_id"), data.get("track_id"), data.get("clip_id"),
+            title=data.get("title"), notes=data.get("notes"), gain_db=data.get("gain_db"),
+            fade_in_ms=data.get("fade_in_ms"), fade_out_ms=data.get("fade_out_ms"),
+            properties=data.get("properties"), keyframes=data.get("keyframes"),
+            transition_in=data.get("transition_in", _UNSET) if "transition_in" in data else _UNSET,
+            transition_out=data.get("transition_out", _UNSET) if "transition_out" in data else _UNSET,
+        )
+    if action == "studio.clip.split":
+        return studio_domain.split_studio_clip(
+            data.get("studio_id"), data.get("composition_id"),
+            data.get("track_id"), data.get("clip_id"), data.get("at_ms"),
+        )
+    if action == "studio.clip.trim":
+        return studio_domain.trim_studio_clip(
+            data.get("studio_id"), data.get("composition_id"),
+            data.get("track_id"), data.get("clip_id"),
+            duration_ms=data.get("duration_ms"), source_in_ms=data.get("source_in_ms"),
+            ripple=data.get("ripple", False),
+        )
+    if action == "studio.clip.move":
+        return studio_domain.move_studio_clip(
+            data.get("studio_id"), data.get("composition_id"),
+            data.get("track_id"), data.get("clip_id"),
+            target_track_id=data.get("target_track_id"), position=data.get("position"),
+        )
+    if action == "studio.clip.remove":
+        return studio_domain.remove_studio_clip(
+            data.get("studio_id"), data.get("composition_id"),
+            data.get("track_id"), data.get("clip_id"), ripple=data.get("ripple", True),
+        )
+    if action == "studio.track.add":
+        return studio_domain.add_studio_track(
+            data.get("studio_id"), data.get("composition_id"),
+            data.get("name"), track_type=data.get("track_type", "video"), order=data.get("order"),
+        )
+    if action == "studio.track.update":
+        return studio_domain.update_studio_track(
+            data.get("studio_id"), data.get("composition_id"), data.get("track_id"),
+            name=data.get("name"), enabled=data.get("enabled"),
+            muted=data.get("muted"), locked=data.get("locked"),
+        )
+    if action == "studio.captions.list":
+        return studio_domain.list_studio_captions(data.get("studio_id"), data.get("composition_id"))
+    if action == "studio.captions.generate":
+        return studio_domain.generate_studio_captions(
+            data.get("studio_id"), data.get("composition_id"),
+            chars_per_second=data.get("chars_per_second", 14.0),
+            min_duration_ms=data.get("min_duration_ms", 1200),
+            max_chars=data.get("max_chars", 42), start_ms=data.get("start_ms", 0),
+            replace_existing=data.get("replace_existing", True),
+        )
+    if action == "studio.captions.export_srt":
+        return studio_domain.export_studio_srt(data.get("studio_id"), data.get("composition_id"))
+    if action == "studio.render.timeline":
+        return studio_domain.render_studio_composition(
+            data.get("studio_id"), data.get("composition_id"),
+            width=data.get("width"), height=data.get("height"),
+            preview=data.get("preview", False),
+            preview_duration_ms=data.get("preview_duration_ms"),
+            still_time_ms=data.get("still_time_ms"),
+        )
+    if action == "studio.render.timeline.verify":
+        return studio_domain.verify_studio_render(data.get("studio_id"), item)
+    if action == "studio.render.media":
+        return studio_domain.render_studio_media(
+            data.get("studio_id"), data.get("asset_id"),
+            operation=data.get("operation"), options=data.get("options"),
+        )
 
     if action == "project.list":
         return {"projects": list_projects(w)}
@@ -1208,6 +1372,44 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                     return
                 except WorkspaceError:
                     self._send(404, {"ok": False, "error": "Media Asset tidak ditemukan atau tidak dapat diverifikasi"})
+                    return
+                except ValueError as exc:
+                    self._send(400, {"ok": False, "error": str(exc)})
+                    return
+                finally:
+                    if stream is not None:
+                        stream.close()
+            if parsed.path == "/v1/studio/media/download":
+                stream = None
+                try:
+                    query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+                    if set(query) != {"studio_id", "asset_id"} or any(
+                        len(values) != 1 or not values[0] for values in query.values()
+                    ):
+                        raise ValueError("Parameter download media Studio tidak lengkap atau tidak valid")
+                    stream, asset = studio_domain.open_studio_asset_stream(
+                        query["studio_id"][0], query["asset_id"][0],
+                    )
+                    filename = os.path.basename(asset.get("file_name", "media.bin"))
+                    filename = re.sub(r"[^A-Za-z0-9._-]", "_", filename)[:120] or "media.bin"
+                    mime_type = asset.get("mime_type", "")
+                    if not isinstance(mime_type, str) or not re.fullmatch(r"[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+", mime_type):
+                        mime_type = "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime_type)
+                    self.send_header("Content-Length", str(asset["size_bytes"]))
+                    self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    while True:
+                        chunk = stream.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                    return
+                except WorkspaceError:
+                    self._send(404, {"ok": False, "error": "Media Studio tidak ditemukan atau tidak dapat diverifikasi"})
                     return
                 except ValueError as exc:
                     self._send(400, {"ok": False, "error": str(exc)})

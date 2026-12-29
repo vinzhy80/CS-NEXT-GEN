@@ -23,6 +23,24 @@ KNOWN_OPERATIONS = frozenset({
     "list_conversation_messages",
     "append_conversation_message",
     "migrate_legacy_projects",
+    "list_studio_sessions",
+    "create_studio_session",
+    "get_studio_session",
+    "update_studio_session",
+    "list_studio_messages",
+    "append_studio_message",
+    "transfer_to_studio",
+    "list_studio_assets",
+    "get_studio_asset",
+    "list_studio_compositions",
+    "create_studio_composition",
+    "get_studio_composition",
+    "update_studio_composition",
+    "studio_composition_action",
+    "studio_captions",
+    "studio_render_timeline",
+    "studio_verify_render",
+    "studio_render_media",
     "discover_sources",
     "discover_media",
     "capture_reference",
@@ -193,7 +211,208 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         result["conversation"] = ensure_default_conversation(result["id"])
         return _safe_result(result)
 
+    if operation == "list_studio_sessions":
+        from engine.studio import list_studio_sessions
+        return _safe_result({"sessions": list_studio_sessions()})
+
+    if operation == "create_studio_session":
+        from engine.studio import create_studio_session
+        return _safe_result(create_studio_session(
+            _required_text(args, "title"), str(args.get("description") or ""),
+        ))
+
+    if operation == "get_studio_session":
+        from engine.studio import get_studio_session
+        return _safe_result(get_studio_session(_required_text(args, "studio_id")))
+
+    if operation == "update_studio_session":
+        from engine.studio import update_studio_session
+        status = args.get("studio_status")
+        return _safe_result(update_studio_session(
+            _required_text(args, "studio_id"), title=args.get("title"),
+            description=args.get("description"), status=status,
+        ))
+
+    if operation == "list_studio_messages":
+        from engine.studio import list_studio_messages
+        return _safe_result(list_studio_messages(
+            _required_text(args, "studio_id"),
+            limit=int(args.get("limit") or 100),
+            since_seq=int(args.get("since_seq") or 0),
+        ))
+
+    if operation == "append_studio_message":
+        from engine.studio import append_studio_message
+        metadata = args.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("metadata harus berupa objek JSON")
+        return _safe_result(append_studio_message(
+            _required_text(args, "studio_id"),
+            _required_text(args, "role"), _required_text(args, "content"), metadata=metadata,
+        ))
+
+    if operation == "list_studio_assets":
+        from engine.studio import list_studio_assets
+        return _safe_result({"assets": list_studio_assets(
+            _required_text(args, "studio_id"), asset_type=args.get("asset_type"),
+        )})
+
+    if operation == "get_studio_asset":
+        from engine.studio import get_studio_asset
+        return _safe_result(get_studio_asset(
+            _required_text(args, "studio_id"),
+            _required_text(args, "asset_id"),
+            verify_file=bool(args.get("verify_file") is True),
+        ))
+
+    if operation == "list_studio_compositions":
+        from engine.studio import list_studio_compositions
+        return _safe_result({"compositions": list_studio_compositions(_required_text(args, "studio_id"))})
+
+    if operation == "create_studio_composition":
+        from engine.studio import create_studio_composition
+        data = args.get("data")
+        if data is not None and not isinstance(data, dict):
+            raise ValueError("data harus berupa objek JSON")
+        return _safe_result(create_studio_composition(
+            _required_text(args, "studio_id"), _required_text(args, "title"), data,
+        ))
+
+    if operation == "get_studio_composition":
+        from engine.studio import get_studio_composition
+        return _safe_result(get_studio_composition(
+            _required_text(args, "studio_id"), _required_text(args, "composition_id"),
+        ))
+
+    if operation == "update_studio_composition":
+        from engine.studio import update_studio_composition
+        data = args.get("data")
+        if data is not None and not isinstance(data, dict):
+            raise ValueError("data harus berupa objek JSON")
+        return _safe_result(update_studio_composition(
+            _required_text(args, "studio_id"), _required_text(args, "composition_id"),
+            title=args.get("title"), data=data,
+        ))
+
+    if operation == "studio_composition_action":
+        from engine import studio as studio_domain
+        studio_id = _required_text(args, "studio_id")
+        composition_id = _required_text(args, "composition_id")
+        action = _required_text(args, "studio_action")
+        if action == "clip.add":
+            return _safe_result(studio_domain.add_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                clip_type=args.get("clip_type"), asset_id=args.get("asset_id"),
+                title=str(args.get("title") or ""), start_ms=args.get("start_ms", 0),
+                duration_ms=args.get("duration_ms"), source_in_ms=args.get("source_in_ms", 0),
+                source_out_ms=args.get("source_out_ms"), properties=args.get("properties"),
+                notes=str(args.get("notes") or ""), keyframes=args.get("keyframes"),
+                transition_in=args.get("transition_in"), transition_out=args.get("transition_out"),
+            ))
+        if action == "clip.update":
+            return _safe_result(studio_domain.update_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                _required_text(args, "clip_id"),
+                title=args.get("title"), notes=args.get("notes"),
+                gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"),
+                fade_out_ms=args.get("fade_out_ms"), properties=args.get("properties"),
+                keyframes=args.get("keyframes"),
+            ))
+        if action == "clip.split":
+            return _safe_result(studio_domain.split_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                _required_text(args, "clip_id"), args.get("at_ms"),
+            ))
+        if action == "clip.trim":
+            return _safe_result(studio_domain.trim_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                _required_text(args, "clip_id"), duration_ms=args.get("duration_ms"),
+                source_in_ms=args.get("source_in_ms"), ripple=args.get("ripple", False) if isinstance(args.get("ripple", False), bool) else False,
+            ))
+        if action == "clip.move":
+            return _safe_result(studio_domain.move_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                _required_text(args, "clip_id"), target_track_id=args.get("target_track_id"),
+                position=args.get("position"),
+            ))
+        if action == "clip.remove":
+            return _safe_result(studio_domain.remove_studio_clip(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                _required_text(args, "clip_id"), ripple=args.get("ripple", True) is True,
+            ))
+        if action == "track.add":
+            return _safe_result(studio_domain.add_studio_track(
+                studio_id, composition_id, _required_text(args, "name"),
+                track_type=str(args.get("track_type") or "video"), order=args.get("order"),
+            ))
+        if action == "track.update":
+            return _safe_result(studio_domain.update_studio_track(
+                studio_id, composition_id, _required_text(args, "track_id"),
+                name=args.get("name"), enabled=args.get("enabled"),
+                muted=args.get("muted"), locked=args.get("locked"),
+            ))
+        raise ValueError(
+            "Aksi komposisi Studio harus clip.add/update/split/trim/move/remove atau track.add/update"
+        )
+
+    if operation == "studio_captions":
+        from engine import studio as studio_domain
+        studio_id = _required_text(args, "studio_id")
+        composition_id = _required_text(args, "composition_id")
+        caption_action = _required_text(args, "caption_action")
+        if caption_action == "list":
+            return _safe_result(studio_domain.list_studio_captions(studio_id, composition_id))
+        if caption_action == "export_srt":
+            return _safe_result(studio_domain.export_studio_srt(studio_id, composition_id))
+        if caption_action == "generate":
+            return _safe_result(studio_domain.generate_studio_captions(
+                studio_id, composition_id,
+                chars_per_second=float(args.get("chars_per_second") or 14.0),
+                min_duration_ms=int(args.get("min_duration_ms") or 1200),
+                max_chars=int(args.get("max_chars") or 42),
+                start_ms=int(args.get("start_ms") or 0),
+                replace_existing=args.get("replace_existing", True) is not False,
+            ))
+        raise ValueError("caption_action harus list, generate, atau export_srt")
+
+    if operation == "studio_render_timeline":
+        from engine import studio as studio_domain
+        return _safe_result(studio_domain.render_studio_composition(
+            _required_text(args, "studio_id"), _required_text(args, "composition_id"),
+            width=args.get("width"), height=args.get("height"),
+            preview=args.get("preview", False) is True,
+            preview_duration_ms=args.get("preview_duration_ms"),
+            still_time_ms=args.get("still_time_ms"),
+        ))
+
+    if operation == "studio_verify_render":
+        from engine import studio as studio_domain
+        return _safe_result(studio_domain.verify_studio_render(
+            _required_text(args, "studio_id"), _required_text(args, "render_id"),
+        ))
+
+    if operation == "studio_render_media":
+        from engine import studio as studio_domain
+        return _safe_result(studio_domain.render_studio_media(
+            _required_text(args, "studio_id"), _required_text(args, "asset_id"),
+            operation=_required_text(args, "render_operation"), options=args.get("options"),
+        ))
+
     workspace_id = _resolve_workspace_id(args, active_workspace)
+
+    if operation == "transfer_to_studio":
+        from engine.studio import transfer_from_workspace
+        conversation_id = _resolve_project_id(workspace_id, args)
+        asset_ids = args.get("asset_ids", [])
+        edit_ids = args.get("edit_ids", [])
+        content_ids = args.get("content_ids", [])
+        for value, label in ((asset_ids, "asset_ids"), (edit_ids, "edit_ids"), (content_ids, "content_ids")):
+            if not isinstance(value, list):
+                raise ValueError(f"{label} harus berupa daftar")
+        return _safe_result(transfer_from_workspace(
+            workspace_id, conversation_id, title=args.get("title"),
+            asset_ids=asset_ids, edit_ids=edit_ids, content_ids=content_ids,
+        ))
 
     if operation == "list_conversations":
         from engine.conversations import list_conversations

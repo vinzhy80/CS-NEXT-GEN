@@ -14,6 +14,42 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 
+def _internal_studio_asset_path(payload: dict) -> dict:
+    """Resolve a Studio asset file to a path relative to CONTENTSTUDIO_ROOT.
+
+    Used only by the authenticated Node bridge to stream downloads. It is not
+    part of the model-facing csnext_workspace tool allowlist.
+    """
+    from pathlib import Path
+
+    from engine import studio as studio_domain
+
+    studio_id = str(payload.get("studio_id") or "")
+    asset_id = str(payload.get("asset_id") or "")
+    session = studio_domain.get_studio_session(studio_id)
+    asset = studio_domain.get_studio_asset(studio_id, asset_id, verify_file=True)
+    stored = asset.get("stored_path", "")
+    if not isinstance(stored, str) or not stored.startswith("files/"):
+        raise ValueError("Path aset Studio tidak valid")
+    base = (
+        studio_domain._studio_root()
+        / "work"
+        / session["backing_workspace_id"]
+        / "projects"
+        / session["backing_project_id"]
+        / "media"
+    )
+    target = (base / stored).resolve(strict=True)
+    if base.resolve() not in target.parents:
+        raise ValueError("Path aset Studio berada di luar direktori media")
+    root = Path(os.environ.get("CONTENTSTUDIO_ROOT", "") or ROOT_DIR).resolve()
+    try:
+        relative = target.relative_to(root).as_posix()
+    except ValueError:
+        relative = target.as_posix()
+    return {"path": relative}
+
+
 def main() -> int:
     try:
         raw = sys.stdin.read(1_000_001)
@@ -23,6 +59,10 @@ def main() -> int:
         if not isinstance(payload, dict):
             raise ValueError("Payload CS-next harus berupa objek JSON")
         os.environ["CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER"] = "1"
+        if payload.get("operation") == "internal_studio_asset_stream_path":
+            parsed = _internal_studio_asset_path(payload)
+            print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
+            return 0
         from engine.csnext_tools import execute_csnext_tool
 
         result = execute_csnext_tool(

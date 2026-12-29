@@ -3581,6 +3581,9 @@ function studioPythonEnv() {
     CONTENTSTUDIO_ROOT: CONTENT_STUDIO_DIR,
     CSNEXT_DATA_DIR: csNextDataDir,
     CSNEXT_WORKSPACES_DIR: path.join(csNextDataDir, 'workspaces'),
+    CSNEXT_STUDIO_DIR: path.join(csNextDataDir, 'studio'),
+    CSNEXT_IMPORT_DIR: path.join(csNextDataDir, 'import-staging'),
+    CSNEXT_STUDIO_IMPORT_DIR: path.join(csNextDataDir, 'import-staging'),
     CSNEXT_FFMPEG: path.join(PREFIX_DIR, 'bin', 'ffmpeg'),
     CSNEXT_FFPROBE: path.join(PREFIX_DIR, 'bin', 'ffprobe'),
     CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER: '1',
@@ -4837,6 +4840,268 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, result.status === 'ok' ? 200 : 400, result);
     } catch (e) {
       return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal menyimpan pesan Conversation' });
+    }
+  }
+
+  // ── Standalone Studio API ────────────────────────────────────────────────
+  const csNextStudioSessionsMatch = pathname.match(/^\/csnext\/studio\/sessions$/);
+  if (req.method === 'GET' && csNextStudioSessionsMatch) {
+    try {
+      const result = await runCsNextApi({ operation: 'list_studio_sessions' });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca sesi Studio' });
+    }
+  }
+  if (req.method === 'POST' && csNextStudioSessionsMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'create_studio_session', title: body.title, description: body.description || '',
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuat sesi Studio' });
+    }
+  }
+
+  const csNextStudioSessionMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)$/);
+  if (req.method === 'GET' && csNextStudioSessionMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'get_studio_session', studio_id: decodeURIComponent(csNextStudioSessionMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 404, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca sesi Studio' });
+    }
+  }
+  if (req.method === 'PATCH' && csNextStudioSessionMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'update_studio_session',
+        studio_id: decodeURIComponent(csNextStudioSessionMatch[1]),
+        title: body.title, description: body.description, studio_status: body.status,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal memperbarui sesi Studio' });
+    }
+  }
+
+  const csNextStudioMessagesMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/messages$/);
+  if (req.method === 'GET' && csNextStudioMessagesMatch) {
+    try {
+      const parsedUrl = new URL(req.url, 'http://127.0.0.1');
+      const result = await runCsNextApi({
+        operation: 'list_studio_messages',
+        studio_id: decodeURIComponent(csNextStudioMessagesMatch[1]),
+        limit: Number(parsedUrl.searchParams.get('limit') || 100),
+        since_seq: Number(parsedUrl.searchParams.get('since_seq') || 0),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca pesan Studio' });
+    }
+  }
+  if (req.method === 'POST' && csNextStudioMessagesMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'append_studio_message',
+        studio_id: decodeURIComponent(csNextStudioMessagesMatch[1]),
+        role: body.role, content: body.content, metadata: body.metadata || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal menyimpan pesan Studio' });
+    }
+  }
+
+  const csNextStudioAssetsMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/assets$/);
+  if (req.method === 'GET' && csNextStudioAssetsMatch) {
+    try {
+      const parsedUrl = new URL(req.url, 'http://127.0.0.1');
+      const result = await runCsNextApi({
+        operation: 'list_studio_assets',
+        studio_id: decodeURIComponent(csNextStudioAssetsMatch[1]),
+        asset_type: parsedUrl.searchParams.get('asset_type') || undefined,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca aset Studio' });
+    }
+  }
+
+  const csNextStudioAssetDownloadMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/assets\/([^/]+)\/download$/);
+  if (req.method === 'GET' && csNextStudioAssetDownloadMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'internal_studio_asset_stream_path',
+        studio_id: decodeURIComponent(csNextStudioAssetDownloadMatch[1]),
+        asset_id: decodeURIComponent(csNextStudioAssetDownloadMatch[2]),
+      });
+      if (result.status !== 'ok' || !result.result || !result.result.path) {
+        return sendJson(res, 404, { status: 'error', error: 'Aset Studio tidak ditemukan' });
+      }
+      const streamUrl = new URL('http://127.0.0.1/api/media/stream?path=' + encodeURIComponent(result.result.path));
+      return handleMediaStream(req, res, streamUrl);
+    } catch (e) {
+      return sendJson(res, 404, { status: 'error', error: e.message || 'Aset Studio tidak ditemukan' });
+    }
+  }
+
+  const csNextStudioCompositionsMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions$/);
+  if (req.method === 'GET' && csNextStudioCompositionsMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'list_studio_compositions',
+        studio_id: decodeURIComponent(csNextStudioCompositionsMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca komposisi Studio' });
+    }
+  }
+  if (req.method === 'POST' && csNextStudioCompositionsMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'create_studio_composition',
+        studio_id: decodeURIComponent(csNextStudioCompositionsMatch[1]),
+        title: body.title, data: body.data || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuat komposisi Studio' });
+    }
+  }
+
+  const csNextStudioCompositionMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions\/([^/]+)$/);
+  if (req.method === 'GET' && csNextStudioCompositionMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'get_studio_composition',
+        studio_id: decodeURIComponent(csNextStudioCompositionMatch[1]),
+        composition_id: decodeURIComponent(csNextStudioCompositionMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 404, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca komposisi Studio' });
+    }
+  }
+  if (req.method === 'PATCH' && csNextStudioCompositionMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'update_studio_composition',
+        studio_id: decodeURIComponent(csNextStudioCompositionMatch[1]),
+        composition_id: decodeURIComponent(csNextStudioCompositionMatch[2]),
+        title: body.title, data: body.data,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal memperbarui komposisi Studio' });
+    }
+  }
+
+  const csNextStudioCompositionActionMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions\/([^/]+)\/actions$/);
+  if (req.method === 'POST' && csNextStudioCompositionActionMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'studio_composition_action',
+        studio_id: decodeURIComponent(csNextStudioCompositionActionMatch[1]),
+        composition_id: decodeURIComponent(csNextStudioCompositionActionMatch[2]),
+        ...body,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Aksi komposisi Studio gagal' });
+    }
+  }
+
+  const csNextStudioCompositionRenderMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions\/([^/]+)\/render$/);
+  if (req.method === 'POST' && csNextStudioCompositionRenderMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'studio_render_timeline',
+        studio_id: decodeURIComponent(csNextStudioCompositionRenderMatch[1]),
+        composition_id: decodeURIComponent(csNextStudioCompositionRenderMatch[2]),
+        width: body.width, height: body.height, preview: body.preview === true,
+        preview_duration_ms: body.preview_duration_ms, still_time_ms: body.still_time_ms,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Render Studio gagal' });
+    }
+  }
+
+  const csNextStudioCaptionsMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions\/([^/]+)\/captions$/);
+  if (csNextStudioCaptionsMatch && (req.method === 'GET' || req.method === 'POST')) {
+    let body = {};
+    if (req.method === 'POST') {
+      try { body = await readJsonBody(req); } catch (error) {
+        if (rejectJsonBodyReadFailure(res, error)) return;
+      }
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'studio_captions',
+        studio_id: decodeURIComponent(csNextStudioCaptionsMatch[1]),
+        composition_id: decodeURIComponent(csNextStudioCaptionsMatch[2]),
+        caption_action: req.method === 'GET' ? 'list' : (body.caption_action || 'generate'),
+        max_chars: body.max_chars, chars_per_second: body.chars_per_second,
+        min_duration_ms: body.min_duration_ms, start_ms: body.start_ms,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Operasi caption Studio gagal' });
+    }
+  }
+
+  const csNextConversationTransferMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)\/transfer$/);
+  if (req.method === 'POST' && csNextConversationTransferMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'transfer_to_studio',
+        workspace_id: decodeURIComponent(csNextConversationTransferMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationTransferMatch[2]),
+        title: body.title,
+        asset_ids: body.asset_ids || [],
+        edit_ids: body.edit_ids || [],
+        content_ids: body.content_ids || [],
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Transfer ke Studio gagal' });
     }
   }
 

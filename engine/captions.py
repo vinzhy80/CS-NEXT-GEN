@@ -181,7 +181,10 @@ def _split_caption_chunks(text: str, max_chars: int) -> list[str]:
     return [chunk for chunk in chunks if chunk.strip()]
 
 
-def _caption_source(workspace_id: str, project_id: str) -> tuple[str, str, list[tuple[str, str]]]:
+def _caption_source(
+    workspace_id: str, project_id: str, *, allow_timeline_text_source: bool = False,
+    edit: dict[str, Any] | None = None,
+) -> tuple[str, str, list[tuple[str, str]]]:
     scripts = [
         item for item in list_artifacts(workspace_id, project_id, artifact_type="script")
         if item.get("status") != "archived"
@@ -216,6 +219,15 @@ def _caption_source(workspace_id: str, project_id: str) -> tuple[str, str, list[
                 segments.append((str(scene.get("title") or f"Scene {index + 1}"), text))
         if segments:
             return "scene_plan", str(plan.get("title", "Scene Plan")), segments
+    if allow_timeline_text_source and edit is not None:
+        entries = _caption_entries(workspace_id, project_id, edit)
+        segments = []
+        for entry in entries:
+            text = _sanitize_caption_text(entry.get("text", ""), 8000)
+            if text:
+                segments.append((entry.get("title") or "Teks timeline", text))
+        if segments:
+            return "timeline_text", "Teks timeline", segments
     raise WorkspaceError(
         "Belum ada Script atau Scene Plan berisi teks untuk dijadikan caption. Simpan Script dulu atau tambahkan clip teks."
     )
@@ -228,6 +240,7 @@ def generate_captions(
     max_chars: Any = 42,
     start_ms: Any = 0,
     replace_existing: Any = True,
+    allow_timeline_text_source: bool = False,
 ) -> dict[str, Any]:
     """Create editable caption clips from the saved Script/Scene Plan text.
 
@@ -246,7 +259,13 @@ def generate_captions(
         raise WorkspaceError("start_ms harus bilangan bulat tidak negatif")
     if not isinstance(replace_existing, bool):
         raise WorkspaceError("replace_existing harus boolean")
-    source_type, source_title, segments = _caption_source(workspace_id, project_id)
+    if not isinstance(allow_timeline_text_source, bool):
+        raise WorkspaceError("allow_timeline_text_source harus boolean")
+    source_type, source_title, segments = _caption_source(
+        workspace_id, project_id,
+        allow_timeline_text_source=allow_timeline_text_source,
+        edit=edit,
+    )
     chunks: list[str] = []
     for _label, text in segments:
         for chunk in _split_caption_chunks(text, max_chars):
