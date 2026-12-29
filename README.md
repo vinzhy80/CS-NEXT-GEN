@@ -1,43 +1,64 @@
 # CS-NEXT-GEN
 
-CS-NEXT-GEN is the destination application for the current CS foundation and selected CS-next content-production capabilities.
+CS-NEXT-GEN is the Android-first, local-first content production application. This repository is the destination implementation; useful code from the current CS and CS-next source repositories is selectively migrated here.
 
-## Architecture
+## Product model
 
-- Chat is the primary control surface.
-- Workspace owns durable identity, DNA, knowledge, accounts, references and media context.
-- Project scopes a production task and its artifacts.
-- Research, reference analysis, planning, production, editing, quality control and export are application capabilities invoked through Chat.
-- The agent runtime is owned by this repository. Model inference is injected through a provider adapter; the orchestrator bundles no model, API key, or external agent framework.
-- Consequential actions require explicit user approval. Paid inference is supported but never enabled silently.
+- **Chat** is the default launch surface and primary control point.
+- **Workspace** owns durable DNA, references, research context, knowledge, social account metadata, media library and outputs.
+- **Project** scopes a content brief, research, plan, assets, edit timeline, QC and exports.
+- Research, reference analysis, concept/script/scene planning, media acquisition, production, editing, quality control and export are backend capabilities orchestrated through Chat.
+- Editor and Gallery remain focused visual surfaces. Final publishing remains user-approved; this repository does not silently post to third-party accounts.
 
-## Model strategy
+The product supports many content types, genres, platforms and formats. No example or one content vertical is a product limit.
 
-The routing policy is **free-first, paid-capable**.
+## Android and embedded runtime
 
-For startup use, configure `OPENROUTER_API_KEY`; the default model is OpenRouter's
-`openrouter/free` router. Optional pinned free models must end in `:free`.
-Google Gemini can be used as a free fallback only when `GEMINI_API_KEY` and
-`CS_GEMINI_FREE_TIER_CONFIRMED=true` are both configured for an eligible
-Google AI Studio Free-tier project.
+The primary deliverable is a native Kotlin/Jetpack Compose APK with a private ARM64 Debian-compatible Linux userspace. The embedded Node bridge and Python engine run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app.
 
-Paid inference is supported for future growth. It requires all of:
-`CS_ALLOW_PAID_MODELS=true`, a positive `CS_PAID_SPEND_LIMIT_USD`, a provider
-key, and an explicit paid model ID (`CS_OPENROUTER_PAID_MODEL` or
-`CS_GEMINI_PAID_MODEL`). All configured free routes are attempted first.
-Configure an equal or lower provider-side API-key/workspace spending cap; the
-application-side setting alone cannot enforce a hard monetary ceiling.
+The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Project screens, provider settings, Gallery, and production screens are under `android/`. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
 
-See [Free-first hybrid model backend](docs/architecture/FREE_MODELS.md) for the
-routing policy, provider configuration, privacy notes and framework decision.
+## AI and provider policy
 
-## Current implementation
+The policy is **free-first, paid-capable**:
 
-This repository contains the native agent orchestration core, free-first
-hosted-model adapter, runtime factory, durable JSON run store, approval gate,
-allowlisted tool execution, cancellation, bounded execution loop, unit tests
-and a Python validation workflow.
+- Auto Router prioritizes providers/models explicitly verified as free and with suitable task capabilities.
+- Paid models remain available for explicit manual selection. The picker marks paid models; the app does not silently switch from a free model to a paid one.
+- The provider registry supports direct API, public/no-auth, optional local endpoint, and custom OpenAI-compatible providers. A provider framework is not an inference service.
+- Provider API keys are stored in the private application runtime config with restrictive file permissions. Never commit, log, export or include keys in run records.
+- Configure provider-side spend limits before using paid models. Application-side usage tracking is advisory and is not a guaranteed hard billing cap.
+- No mandatory local LLM is downloaded or run on the phone.
 
-The Android application shell, provider settings UI, CS-next domain migration
-and APK build have not yet been ported into this repository. Do not treat the
-current engine as a complete product or verified APK.
+See [provider routing and billing policy](docs/architecture/FREE_MODELS.md).
+
+## Build an ARM64 debug APK
+
+Requirements: JDK 17 or 21, Python 3, curl, SHA-256 utility, Android SDK Platform 34 and Build Tools 34.0.0.
+
+```bash
+bash android/scripts/build-apk-local.sh
+```
+
+The build script downloads the pinned ARM64 Termux bootstrap, packages the current `AGENTS.md` and `engine/` into `studio-core.zip`, builds the APK, verifies APK/ZIP structure and signing, then writes:
+
+- `dist/ContentStudio-arm64-debug.apk`
+- `dist/ContentStudio-arm64-debug.apk.sha256`
+
+A debug APK is suitable for personal installation. Official release signing/keystore is not a completion requirement for this private-use target.
+
+GitHub Actions:
+- `Python validation` runs the unit suite.
+- `Android APK Build (ARM64)` builds and uploads the APK artifact when Android/engine inputs change or when manually dispatched.
+
+## Engine modules
+
+The repository combines:
+- Current CS provider hub, model registry, usage tracking, task router, local bridge CLI, media search/acquisition, asset workers and production runtime.
+- CS-next Workspace/Project persistence, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, render queue, QC, knowledge, account metadata and export packages.
+- A CS-owned bounded agent orchestrator with approval gates and durable run records.
+
+Cybara is not a runtime dependency. Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.
+
+## Verification status
+
+Source integration and build automation are present, but do not infer a successful APK or device workflow from source files alone. Use the latest GitHub Actions run and device acceptance evidence for the exact commit. Current verified and unverified items are recorded in [implementation status](docs/audit/IMPLEMENTATION_STATUS.md).
