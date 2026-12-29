@@ -184,7 +184,7 @@ CAPABILITIES = {
         "workspace_knowledge_library": True,
         "project_knowledge_linking": True,
         "persistent_workflow_jobs": True,
-        "csnext_agent_execution": True,
+        "csnext_agent_execution": False,
         "android_product_agent_chat": True,
         "csnext_live_session_status_stream": True,
         "csnext_session_stop_control": True,
@@ -258,12 +258,13 @@ CAPABILITIES = {
         "authenticated_workspace_media_upload": True,
     },
     "partial": {
-        "csnext_agent_execution": "Authenticated local chat, durable per-Project session IDs, live assistant-token/status streaming, and remote stop requests are integrated. Automatic structured response persistence is still a reviewed handoff: JSON treatments are validated and saved as versioned concept candidates; provider/gateway availability and on-device lifecycle recovery still require verification.",
+        "csnext_agent_execution": "This Python bridge exposes Workspace/Project context but does not run a complete agent session. Android Chat uses llm_hub.py and studio_cli.py; end-to-end device execution and lifecycle recovery still require verification.",
         "project_quality_control": "Consolidated QC reports combine deterministic plan checks, research review state, linked-media rights and file checks, caption timing, render integrity/audio flags, and explicit manual DNA/visual review gates.",
         "workspace_media_import_recovery": "Android keeps a private staged source file after an interrupted upload and retries the upload; byte-range resume is not implemented.",
         "android_product_agent_chat": "Android Project chat now exposes live Agent activity, token streaming, stop control, persisted session history and draft recovery. Structured treatment JSON can be validated and saved as concept candidates; build/device verification remains outstanding.",
     },
     "not_implemented": {
+        "csnext_agent_execution": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
