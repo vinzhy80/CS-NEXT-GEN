@@ -94,11 +94,16 @@ fun SetupScreen(
     var copiedLog by remember { mutableStateOf(false) }
     val logListState = rememberLazyListState()
 
-    val isAlreadyInstalled = remember {
+    // Antigravity is an optional provider adapter, never a prerequisite for
+    // entering the app. Detect the base runtime using the components required by
+    // the local engine instead of an optional CLI binary.
+    val isBaseRuntimeInstalled = remember {
         val paths = BootstrapInstaller.getPaths(context)
         BootstrapInstaller.isBootstrapInstalled(context) &&
-            File(paths.prefixDir, "bin/node").exists() &&
-            File(paths.prefixDir, "bin/antigravity").exists()
+            File(paths.prefixDir, "bin/node").isFile &&
+            (File(paths.prefixDir, "bin/python3").isFile ||
+                File(paths.prefixDir, "bin/python").isFile) &&
+            File(paths.prefixDir, "lib/node_modules/npm/bin/npm-cli.js").isFile
     }
 
     val progressAnim = remember { Animatable(0.05f) }
@@ -188,7 +193,7 @@ fun SetupScreen(
                     color = TextPrimary
                 )
 
-                if (!isAlreadyInstalled) {
+                if (!isBaseRuntimeInstalled) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -219,10 +224,10 @@ fun SetupScreen(
             }
 
             Text(
-                text = if (isAlreadyInstalled) {
+                text = if (isBaseRuntimeInstalled) {
                     "Menyalakan layanan lokal..."
                 } else {
-                    "Menyiapkan lingkungan Linux lokal, Node.js, Python, dan Antigravity CLI (hanya sekali saat pemasangan pertama)."
+                    "Menyiapkan runtime Linux privat, Node.js, Python, dan layanan lokal. Koneksi AI dapat diatur setelah aplikasi siap."
                 },
                 fontFamily = FontFamily.Default,
                 fontSize = 13.sp,
@@ -230,7 +235,7 @@ fun SetupScreen(
             )
 
             // Progress Bar Track (Flat tipis 4.dp #232328)
-            if (isAlreadyInstalled) {
+            if (isBaseRuntimeInstalled) {
                 // Mode startup cepat: indeterminate sliding pill halus
                 BoxWithConstraints(
                     modifier = Modifier
@@ -279,7 +284,7 @@ fun SetupScreen(
             }
 
             AnimatedContent(
-                targetState = if (isAlreadyInstalled && setupError == null) "Menyalakan layanan lokal..." else message,
+                targetState = if (isBaseRuntimeInstalled && setupError == null) "Menyalakan layanan lokal..." else message,
                 transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) },
                 label = "setupMsgAnim"
             ) { currentMsg ->
