@@ -15,7 +15,8 @@
 - CS-next Workspace/Project, reference, research/evidence, planning, content, asset library, edit timeline, render queue, QC, knowledge, account metadata and export domain modules.
 - Namespace collision between the legacy `engine/assets/` worker package and CS-next project asset registry resolved by moving the CS-next registry to `engine/asset_records.py`.
 - `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project/DNA, source discovery and capture, research ledger, planning, render queue, QC, content and manual export operations; it also exposes bounded evidence-backed Project context. No arbitrary shell or third-party publishing.
-- Android Workspace list now surfaces CS-next Workspace records; details show Workspace DNA and Projects, allow Project creation, and pass the selected Workspace ID into Chat.
+- Android Workspace list now surfaces CS-next Workspace records; details show and edit Workspace DNA, list Projects, allow Project creation, and pass the selected Workspace/Project IDs into Chat.
+- Android JVM unit tests and instrumented device-acceptance tests from the source app are present. The ARM64 build script runs JVM unit tests before assembling the APK.
 - Paid Gemini/OpenRouter models are exposed for manual selection when verified model/pricing catalogue data is available. Auto Router remains restricted to explicitly verified free models.
 - Root `AGENTS.md` and product constitution now describe the destination architecture and operating rules.
 
@@ -28,7 +29,7 @@
 
 ## Not yet verified
 
-- Android Gradle build and APK ZIP/bootstrap/core validation for the current destination commit.
+- Android Gradle build and APK ZIP/bootstrap/core validation for the current destination commit. The latest Actions job was created but failed before runner assignment (runner_id=0, no steps/logs); this is not a test result.
 - Installation, runtime bootstrap, bridge health, and app launch on a physical ARM64 Android device.
 - Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
 - Real provider connectivity and paid billing behavior.
