@@ -10,6 +10,7 @@ class ProviderTierTests(unittest.TestCase):
         free_model = sorted(pc.GEMINI_FREE_CHAT_MODELS)[0]
         paid_model = "gemini-paid-manual-test"
         cfg = pc.default_config()
+        cfg["keys"]["gemini"] = "test-key"
         cfg["verified_models"]["gemini"] = [
             {"id": free_model, "label": "Free allowlist model"},
             {"id": paid_model, "label": "Paid model"},
@@ -28,6 +29,7 @@ class ProviderTierTests(unittest.TestCase):
 
     def test_openrouter_paid_models_are_visible_but_not_auto_free(self):
         cfg = pc.default_config()
+        cfg["keys"]["openrouter"] = "test-key"
         cfg["verified_models"]["openrouter"] = [
             {
                 "id": "provider/free-model:free",
