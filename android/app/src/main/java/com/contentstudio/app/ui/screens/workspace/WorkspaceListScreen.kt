@@ -58,6 +58,7 @@ fun WorkspaceListScreen(
     val csNextWorkspaceError by StudioRepository.csNextWorkspaceError.collectAsState()
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
+    var createError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         StudioRepository.refreshWorkspaces()
@@ -283,6 +284,7 @@ fun WorkspaceListScreen(
         CsNextCreateWorkspaceDialog(
             onDismiss = { showCreate = false },
             onCreate = { name, description ->
+                createError = null
                 scope.launch {
                     try {
                         val created = StudioRepository.createCsNextWorkspace(name, description)
