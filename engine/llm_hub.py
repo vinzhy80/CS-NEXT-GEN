@@ -953,14 +953,14 @@ def _base_system_prompt(mode: str = "director") -> str:
     active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
     if active_workspace_id:
         prompt += (
-            "\\nACTIVE CS-NEXT WORKSPACE ID: " + active_workspace_id +
-            "\\nGunakan ID Workspace ini sebagai scope default untuk semua tool csnext_workspace. "
+            "\nACTIVE CS-NEXT WORKSPACE ID: " + active_workspace_id +
+            "\nGunakan ID Workspace ini sebagai scope default untuk semua tool csnext_workspace. "
             "Jangan memilih Workspace lain atau meminta ID ulang kecuali pengguna memang meminta berpindah."
         )
     if active_project_id:
         prompt += (
-            "\\nACTIVE CS-NEXT PROJECT ID: " + active_project_id +
-            "\\nGunakan ID Project ini sebagai scope default untuk operasi yang memerlukan Project."
+            "\nACTIVE CS-NEXT PROJECT ID: " + active_project_id +
+            "\nGunakan ID Project ini sebagai scope default untuk operasi yang memerlukan Project."
         )
     return prompt
 
