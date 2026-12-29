@@ -704,9 +704,17 @@ def execute_local_tool(name: str, args: Dict[str, Any], session: Dict[str, Any])
         if command == "channel" and action == "link":
             return "[BLOCKED] Perubahan koneksi akun/channel eksternal memerlukan persetujuan eksplisit pengguna."
         if command == "topic-history" and action in {"record", "set-status"}:
-            if any(normalized[index:index + 2] == ["--status", value]
-                   for index in range(len(normalized) - 1)
-                   for value in ("published", "deleted")):
+            status_values = [
+                normalized[index + 1]
+                for index in range(len(normalized) - 1)
+                if normalized[index] == "--status"
+            ]
+            status_values.extend(
+                item.split("=", 1)[1]
+                for item in normalized
+                if item.startswith("--status=")
+            )
+            if any(value in {"published", "deleted"} for value in status_values):
                 return "[BLOCKED] AI tidak boleh menandai konten published/deleted. Pengguna mengonfirmasi status akhir secara manual."
         if command in {"upload", "post", "schedule", "social-upload", "social-post"}:
             return "[BLOCKED] Publikasi eksternal tidak tersedia; gunakan paket posting manual dan persetujuan pengguna."
