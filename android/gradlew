@@ -18,7 +18,7 @@ fi
 if [ ! -f "$WRAPPER_JAR" ]; then
 echo "Downloading gradle-wrapper.jar..."
 mkdir -p "$DIR/gradle/wrapper"
-curl -sSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/gradle/wrapper/gradle-wrapper.jar" -o "$WRAPPER_JAR" || {
+curl -fSL "https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/gradle/wrapper/gradle-wrapper.jar" -o "$WRAPPER_JAR" || {
     echo "Error: Failed to obtain gradle-wrapper.jar and no gradle installation found."
     exit 1
 }
