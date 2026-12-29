@@ -19,7 +19,7 @@ from typing import Any
 from engine.file_lock import serialized_update
 from engine.workspaces import WorkspaceError, _now, _workspace_dir, get_workspace
 
-PROVIDERS = frozenset({"groq", "openrouter", "google", "z.ai", "kilo"})
+PROVIDERS = frozenset({"gemini", "groq", "cerebras", "openrouter", "kilo", "horde", "ollama", "custom"})
 TIERS = frozenset({"free", "paid"})
 SETTINGS_FILE = "runtime-settings.json"
 _MODEL_PATTERN = re.compile(r"[A-Za-z0-9._:/@+-]{1,200}")
