@@ -161,7 +161,7 @@ class AgentServiceTests(unittest.TestCase):
             agent_service.get_agent_run("../escape")
         with self.assertRaises(WorkspaceError):
             agent_service.start_agent_run("00000000-0000-4000-8000-000000000000", "x", provider="openrouter", model="free-model")
-        with self.assertRaises(AgentError):
+        with self.assertRaises(WorkspaceError):
             agent_service.approve_agent_run(run["run_id"], "yes")
 
     def test_bridge_exposes_durable_agent_run_actions(self):
