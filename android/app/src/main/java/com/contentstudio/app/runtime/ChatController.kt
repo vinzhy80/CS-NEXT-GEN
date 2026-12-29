@@ -463,7 +463,7 @@ object ChatController {
                     }
                     val activeCsNextWorkspaceId = LinuxRuntimeManager.activeCsNextWorkspaceId.value
                     val scopedSessions = list.filter { item ->
-                        if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank()
+                        if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank() && item.workspace.isBlank()
                         else item.csNextWorkspaceId == activeCsNextWorkspaceId
                     }
                     _sessions.value = scopedSessions
