@@ -68,7 +68,7 @@ def _required_text(args: dict[str, Any], key: str) -> str:
 
 
 def _resolve_workspace_id(args: dict[str, Any], active_workspace: str = "") -> str:
-    from engine.workspaces import get_workspace, list_workspaces
+    from engine.workspaces import WorkspaceError, get_workspace, list_workspaces
 
     explicit = str(args.get("workspace_id") or "").strip()
     if explicit:
