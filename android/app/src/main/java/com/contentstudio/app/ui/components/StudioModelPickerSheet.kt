@@ -63,7 +63,7 @@ private val PickerAccent = Color(0xFF2A2F3A)
 private val PickerText = Color(0xFFF2F4F8)
 private val PickerMuted = Color(0xFF8A919E)
 private val PickerSafe = Color(0xFF34D399)
-private val PickerWarn = Color(0xFFFBBF24)
+private val PickerWarn = Color(0xFF93A4B8)
 private val PickerDanger = Color(0xFFF87171)
 
 @OptIn(ExperimentalMaterial3Api::class)
