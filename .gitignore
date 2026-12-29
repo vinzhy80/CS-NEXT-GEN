@@ -18,6 +18,7 @@ android/local.properties
 dist/
 workspaces/
 library/
+csnext-data/
 config/providers.json
 *.jks
 *.keystore
