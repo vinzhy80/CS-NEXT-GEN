@@ -1,5 +1,7 @@
 package com.contentstudio.app.runtime
 
+import android.net.Uri
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -93,6 +96,20 @@ data class WorkspaceRefreshState(
     val lastSuccessAt: Long = 0L,
 )
 
+data class CsNextWorkspaceSummary(
+    val id: String,
+    val name: String,
+    val description: String,
+    val updatedAt: String,
+)
+
+data class CsNextProjectSummary(
+    val id: String,
+    val title: String,
+    val brief: String,
+    val status: String,
+)
+
 /**
  * SSOT data studio. Setiap mutasi memperbarui StateFlow lebih dulu (optimistic),
  * lalu menyegarkan ulang dari server agar UI tidak pernah menampilkan data zombie.
@@ -108,6 +125,17 @@ object StudioRepository {
     val workspaceRefreshState: StateFlow<WorkspaceRefreshState> = _workspaceRefreshState.asStateFlow()
 
     private val workspaceRefreshMutex = Mutex()
+
+    private val _csNextWorkspaces = MutableStateFlow<List<CsNextWorkspaceSummary>>(emptyList())
+    val csNextWorkspaces: StateFlow<List<CsNextWorkspaceSummary>> = _csNextWorkspaces.asStateFlow()
+
+    private val _csNextWorkspaceError = MutableStateFlow<String?>(null)
+    val csNextWorkspaceError: StateFlow<String?> = _csNextWorkspaceError.asStateFlow()
+
+    private val _csNextProjects = MutableStateFlow<Map<String, List<CsNextProjectSummary>>>(emptyMap())
+    val csNextProjects: StateFlow<Map<String, List<CsNextProjectSummary>>> = _csNextProjects.asStateFlow()
+
+    private val csNextWorkspaceMutex = Mutex()
 
     private val _galleryTree = MutableStateFlow(GalleryTreeResult())
     val galleryTree: StateFlow<GalleryTreeResult> = _galleryTree.asStateFlow()
@@ -159,6 +187,106 @@ object StudioRepository {
             }
         }
     }
+
+    suspend fun refreshCsNextWorkspaces(): List<CsNextWorkspaceSummary> = withContext(Dispatchers.IO) {
+        csNextWorkspaceMutex.withLock {
+            try {
+                val response = StudioApiClient.getBlocking("/csnext/workspaces")
+                if (!response.isOk) throw IllegalStateException(response.error)
+                val rows = response.optJSONObject("result")?.optJSONArray("workspaces") ?: JSONArray()
+                val parsed = (0 until rows.length()).mapNotNull { index ->
+                    rows.optJSONObject(index)?.let { row ->
+                        val id = row.optString("id").trim()
+                        val name = row.optString("name").trim()
+                        if (id.isBlank() || name.isBlank()) null else CsNextWorkspaceSummary(
+                            id = id,
+                            name = name,
+                            description = row.optString("description"),
+                            updatedAt = row.optString("updated_at", row.optString("created_at")),
+                        )
+                    }
+                }
+                _csNextWorkspaces.value = parsed
+                _csNextWorkspaceError.value = null
+                parsed
+            } catch (error: Exception) {
+                rethrowCancellationIfNeeded(error) { }
+                _csNextWorkspaceError.value = error.message ?: "Workspace CS-next tidak dapat diperbarui"
+                _csNextWorkspaces.value
+            }
+        }
+    }
+
+    suspend fun createCsNextWorkspace(
+        name: String,
+        description: String = "",
+        dna: JSONObject = JSONObject(),
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.postBlocking(
+            "/csnext/workspaces",
+            JSONObject().put("name", name).put("description", description).put("dna", dna),
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshCsNextWorkspaces()
+        response.optJSONObject("result")
+    }
+
+    suspend fun getCsNextWorkspace(workspaceId: String): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking("/csnext/workspaces/${Uri.encode(workspaceId)}")
+        if (!response.isOk) throw IllegalStateException(response.error)
+        response.optJSONObject("result")
+    }
+
+    suspend fun refreshCsNextProjects(workspaceId: String): List<CsNextProjectSummary> = withContext(Dispatchers.IO) {
+        try {
+            val response = StudioApiClient.getBlocking(
+                "/csnext/workspaces/${Uri.encode(workspaceId)}/projects"
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            val rows = response.optJSONObject("result")?.optJSONArray("projects") ?: JSONArray()
+            val parsed = (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    val id = row.optString("id").trim()
+                    val title = row.optString("title").trim()
+                    if (id.isBlank() || title.isBlank()) null else CsNextProjectSummary(
+                        id = id,
+                        title = title,
+                        brief = row.optString("brief"),
+                        status = row.optString("status", "draft"),
+                    )
+                }
+            }
+            _csNextProjects.value = _csNextProjects.value + (workspaceId to parsed)
+            parsed
+        } catch (error: Exception) {
+            rethrowCancellationIfNeeded(error) { }
+            _csNextProjects.value[workspaceId].orEmpty()
+        }
+    }
+
+    suspend fun createCsNextProject(
+        workspaceId: String,
+        title: String,
+        brief: String = "",
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.postBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/projects",
+            JSONObject().put("title", title).put("brief", brief),
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshCsNextProjects(workspaceId)
+        response.optJSONObject("result")
+    }
+
+    suspend fun updateCsNextWorkspaceDna(workspaceId: String, dna: JSONObject): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.putBlocking(
+                "/csnext/workspaces/${Uri.encode(workspaceId)}/dna",
+                JSONObject().put("dna", dna),
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
 
     suspend fun refreshGallery(): GalleryTreeResult = withContext(Dispatchers.IO) {
         _galleryRefreshState.value = _galleryRefreshState.value.copy(loading = true, error = null)
