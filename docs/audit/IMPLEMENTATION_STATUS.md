@@ -11,6 +11,7 @@
 - Workspace, Gallery, settings, project board, media, voiceover and production UI components ported from the current CS application.
 - Private ARM64 Linux runtime manager, foreground lifecycle, authenticated local API client, bootstrap installer and bridge assets.
 - Reproducible engine packaging script, pinned Termux bootstrap downloader, local ARM64 APK build script and GitHub Actions APK artifact workflow.
+- Persistent CS-next render worker is started by the Android Node bridge; short-lived API/Chat subprocesses persist queue records and do not launch daemon render threads. The worker scans durable queues and observes cross-process cancellation flags.
 - Current CS provider registry, provider settings, model catalogue, task router, LLM hub, CLI, media acquisition, asset workers and usage tracker.
 - CS-next Workspace/Project, reference, research/evidence, planning, content, asset library, edit timeline, render queue, QC, knowledge, account metadata and export domain modules.
 - Namespace collision between the legacy `engine/assets/` worker package and CS-next project asset registry resolved by moving the CS-next registry to `engine/asset_records.py`.
