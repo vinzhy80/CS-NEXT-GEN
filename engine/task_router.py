@@ -258,7 +258,12 @@ def _quota_ok(provider: str, usage_tracker: Any) -> bool:
 
 def _model_matches(model: Dict[str, Any], profile: Dict[str, Any]) -> bool:
     caps = model.get("capabilities") or {}
-    if profile.get("requires_multimodal") and not caps.get("multimodal"):
+    if profile.get("requires_multimodal") and caps.get("multimodal") is not True:
+        return False
+    # Production/agent tasks cannot be routed to a model that is known not to
+    # support function calling. A best-effort text-only provider is suitable
+    # for chat, not for a task whose completion depends on executing tools.
+    if profile.get("requires_tools") and caps.get("tools") is not True:
         return False
     return True
 
@@ -291,13 +296,8 @@ def _route_for(provider: Dict[str, Any], preferred_models: List[str],
         ]
     if not ordered:
         return None
-    if profile.get("requires_tools") and not is_cli:
-        # Tool support is a ranking signal; catalogs may under-report it.
-        # The actual provider response confirms whether a tool call is supported.
-        ordered.sort(
-            key=lambda m: bool((m.get("capabilities") or {}).get("tools")),
-            reverse=True,
-        )
+    # _model_matches has already enforced verified tool support for non-CLI
+    # models. Do not downgrade a required capability to a ranking preference.
 
     # Penalaran dan kecepatan adalah preferensi, bukan hard lock:
     # utamakan model dengan bukti kapabilitas yang cocok, tetapi jangan
@@ -390,9 +390,12 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
             "label": task_profile.get("label") or TASK_LABELS.get(task_type),
             "profile": task_profile,
             "no_provider_reason": (
-                "Belum ada model AI gratis dengan status kuota yang terverifikasi tersedia. "
-                "Perbarui katalog dan status kuota provider, lalu coba lagi. Groq/Cerebras "
-                "hanya tersedia melalui pemilihan manual."
+                ("Belum ada model AI gratis dengan status kuota dan kemampuan tool calling "
+                 "yang terverifikasi untuk tugas ini. Perbarui katalog/provider atau pilih "
+                 "model yang mendukung tools secara manual." if task_profile.get("requires_tools") else
+                 "Belum ada model AI gratis dengan status kuota yang terverifikasi tersedia. "
+                 "Perbarui katalog dan status kuota provider, lalu coba lagi. Groq/Cerebras "
+                 "hanya tersedia melalui pemilihan manual.")
             ),
         }
 
