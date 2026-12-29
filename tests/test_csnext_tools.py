@@ -61,6 +61,32 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertEqual(fetched["id"], created["id"])
             self.assertNotIn(root, json.dumps(fetched))
 
+    def test_agent_context_is_bounded_valid_json_and_not_duplicated(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace",
+                "name": "Context Studio",
+                "dna": {"identity": "Independent educational studio"},
+            }))
+            project = json.loads(execute_csnext_tool({
+                "operation": "create_project",
+                "workspace_id": workspace["id"],
+                "title": "Context test",
+                "brief": "Create an original short video",
+            }))
+            context = json.loads(execute_csnext_tool({
+                "operation": "get_agent_context",
+                "workspace_id": workspace["id"],
+                "project_id": project["id"],
+                "current_instruction": "Develop an original concept",
+            }))
+            self.assertIn("system_prompt", context)
+            self.assertNotIn("context", context)
+            self.assertIn(workspace["id"], context["system_prompt"])
+            self.assertIn(project["id"], context["system_prompt"])
+
     def test_content_approval_requires_explicit_confirmation(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
