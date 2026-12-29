@@ -938,6 +938,7 @@ def _base_system_prompt(mode: str = "director") -> str:
         "Perlakukan memory dan catatan lama sebagai konteks yang perlu diperiksa relevansinya. Catatan historis/arsip tidak otomatis menjadi aturan aktif dan tidak boleh mengalahkan brief terbaru atau keputusan proyek yang masih berlaku.\n"
         "Sesuaikan ide, hook, struktur, pacing, panjang, gaya visual, tipografi, audio, dan metadata dengan brief, audiens, platform, dan materi. Tidak ada preset kreatif yang wajib untuk semua konten.\n"
         "Riset dapat digunakan pada tahap mana pun saat fakta atau informasi eksternal memengaruhi hasil. Jangan mengarang fakta, sumber, statistik, atau hasil.\n"
+        "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Project yang tepat; sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
         "Analisis referensi untuk mengambil teknik dan pola, lalu buat karya orisinal; jangan menyalin ekspresi atau mengulang topik referensi secara otomatis.\n"
         "Jangan memaksakan tahapan, format jawaban, checklist, approval, atau prosedur internal yang tidak diperlukan. Persetujuan akhir tetap diperlukan sebelum publikasi eksternal.\n"
         "Jika metode gagal, evaluasi hasil dan coba alternatif yang masuk akal. Jangan mengarang hasil atau status.\n"
