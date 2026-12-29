@@ -285,7 +285,7 @@ def _route_for(provider: Dict[str, Any], preferred_models: List[str],
             if m.get("id") == mid and _model_matches(m, profile, is_cli=is_cli):
                 ordered.append(m)
     for m in models:
-        if m not in ordered and _model_matches(m, profile):
+        if m not in ordered and _model_matches(m, profile, is_cli=is_cli):
             ordered.append(m)
     # Katalog provider BYOK dapat berisi model berbayar. Auto Router tidak
     # boleh memilihnya hanya karena key tersedia; model harus eksplisit free.
