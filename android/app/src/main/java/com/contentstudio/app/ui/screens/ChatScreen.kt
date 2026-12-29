@@ -387,7 +387,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .clip(RoundedCornerShape(16.dp))
                     .background(MatteSurface)
-                    .clickable {
+                    .clickable(enabled = activeCsNextWorkspaceId.isBlank()) {
                         scope.launch(Dispatchers.IO) {
                             val loaded = parseWorkspacesJson(LinuxRuntimeManager.listWorkspaces())
                             withContext(Dispatchers.Main) {
@@ -418,12 +418,14 @@ fun ChatScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 96.dp)
                     )
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = "Switch Project",
-                        tint = TextMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    if (activeCsNextWorkspaceId.isBlank()) {
+                        Icon(
+                            imageVector = Icons.Outlined.ExpandMore,
+                            contentDescription = "Switch Project",
+                            tint = TextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
