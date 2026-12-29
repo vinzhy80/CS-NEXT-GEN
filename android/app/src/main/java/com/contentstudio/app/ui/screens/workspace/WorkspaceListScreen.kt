@@ -19,8 +19,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,15 +49,19 @@ import kotlinx.coroutines.launch
 fun WorkspaceListScreen(
     modifier: Modifier = Modifier,
     onOpenWorkspace: (String) -> Unit,
+    onOpenCsNextWorkspace: (String) -> Unit,
 ) {
     val colors = StudioPalette.current
     val workspaces by StudioRepository.workspaces.collectAsState()
     val refreshState by StudioRepository.workspaceRefreshState.collectAsState()
+    val csNextWorkspaces by StudioRepository.csNextWorkspaces.collectAsState()
+    val csNextWorkspaceError by StudioRepository.csNextWorkspaceError.collectAsState()
     val scope = rememberCoroutineScope()
     var showCreate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         StudioRepository.refreshWorkspaces()
+        StudioRepository.refreshCsNextWorkspaces()
     }
 
     Column(
@@ -80,7 +87,7 @@ fun WorkspaceListScreen(
                     color = colors.textPrimary
                 )
                 Text(
-                    text = "${workspaces.size} workspace kreatif",
+                    text = "${csNextWorkspaces.size} Workspace CS-next · ${workspaces.size} legacy",
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 12.sp,
                     color = colors.textSecondary
@@ -163,6 +170,56 @@ fun WorkspaceListScreen(
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item {
+                Text(
+                    text = "Workspace CS-next",
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                )
+            }
+            if (!csNextWorkspaceError.isNullOrBlank()) {
+                item {
+                    Text(
+                        text = "Workspace CS-next belum dapat diperbarui: ${csNextWorkspaceError.orEmpty()}",
+                        fontSize = 11.sp,
+                        color = colors.dangerText,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { scope.launch { StudioRepository.refreshCsNextWorkspaces() } }
+                            .padding(vertical = 6.dp)
+                    )
+                }
+            }
+            if (csNextWorkspaces.isEmpty()) {
+                item {
+                    Text(
+                        text = "Belum ada Workspace CS-next. Buat Workspace untuk menyimpan DNA, referensi, riset, dan Project.",
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 12.sp,
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            }
+            items(csNextWorkspaces, key = { "csnext-${it.id}" }) { workspace ->
+                CsNextWorkspaceCard(workspace = workspace) {
+                    onOpenCsNextWorkspace(workspace.id)
+                }
+            }
+
+            item {
+                Text(
+                    text = "Workspace lama",
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                )
+            }
             if (workspaces.isEmpty()) {
                 item {
                     Column(
@@ -223,13 +280,22 @@ fun WorkspaceListScreen(
     }
 
     if (showCreate) {
-        StudioCreateWorkspaceDialog(
-            title = "Workspace Baru",
+        CsNextCreateWorkspaceDialog(
             onDismiss = { showCreate = false },
-            onCreated = { name ->
-                showCreate = false
-                onOpenWorkspace(name)
-            }
+            onCreate = { name, description ->
+                scope.launch {
+                    try {
+                        val created = StudioRepository.createCsNextWorkspace(name, description)
+                        val id = created?.optString("id").orEmpty()
+                        showCreate = false
+                        StudioRepository.refreshCsNextWorkspaces()
+                        if (id.isNotBlank()) onOpenCsNextWorkspace(id)
+                    } catch (error: Exception) {
+                        createError = error.message ?: "Workspace tidak dapat dibuat"
+                    }
+                }
+            },
+            error = createError,
         )
     }
 }
@@ -299,4 +365,99 @@ private fun WorkspaceCard(workspace: WorkspaceSummary, onClick: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun CsNextWorkspaceCard(workspace: com.contentstudio.app.runtime.CsNextWorkspaceSummary, onClick: () -> Unit) {
+    val colors = StudioPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .clickable { onClick() }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.pill),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = workspace.name.take(2).uppercase(),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = workspace.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = workspace.description.ifBlank { "DNA, referensi, riset, dan Projects" },
+                fontSize = 11.sp,
+                color = colors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Text(
+            text = "BUKA",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.textPrimary
+        )
+    }
+}
+
+@Composable
+private fun CsNextCreateWorkspaceDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, String) -> Unit,
+    error: String?,
+) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Workspace baru") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nama Workspace") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Deskripsi (opsional)") },
+                    minLines = 2,
+                    maxLines = 3,
+                )
+                if (!error.isNullOrBlank()) {
+                    Text(error, color = StudioPalette.current.dangerText, fontSize = 11.sp)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.trim().length >= 2,
+                onClick = { onCreate(name.trim(), description.trim()) },
+            ) { Text("Buat") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
 }
