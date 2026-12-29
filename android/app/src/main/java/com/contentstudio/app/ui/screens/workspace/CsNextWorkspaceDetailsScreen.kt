@@ -142,6 +142,8 @@ fun CsNextWorkspaceDetailsScreen(
                     text = record.optJSONObject("dna")?.toString(2) ?: "DNA belum disetel.",
                     fontSize = 11.sp,
                     color = colors.textPrimary,
+                    maxLines = 8,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 TextButton(onClick = { showEditDna = true }) {
                     Text("Atur DNA Workspace")
