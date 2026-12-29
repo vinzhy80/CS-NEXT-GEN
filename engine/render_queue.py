@@ -325,6 +325,7 @@ def _reconcile(workspace_id: str, project_id: str) -> None:
     if not directory.exists():
         return
     queued: list[str] = []
+    external_worker = os.environ.get("CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER") == "1"
     with _QUEUE_LOCK:
         for path in directory.glob("*.json"):
             if path.is_symlink() or not path.is_file():
@@ -336,7 +337,11 @@ def _reconcile(workspace_id: str, project_id: str) -> None:
             if record.get("workspace_id") != workspace_id or record.get("project_id") != project_id:
                 continue
             job_id = path.stem
-            if record.get("status") in {"running", "cancelling"} and job_id not in _ACTIVE:
+            if (
+                record.get("status") in {"running", "cancelling"}
+                and job_id not in _ACTIVE
+                and not external_worker
+            ):
                 now = _now()
                 record["status"] = "interrupted"
                 record["error"] = "Proses render terhenti sebelum selesai; aman untuk dicoba lagi."
@@ -351,11 +356,13 @@ def _reconcile(workspace_id: str, project_id: str) -> None:
                 })
                 record["attempts"] = attempts[-20:]
                 _write_job(directory, path, record)
-            elif record.get("status") == "queued":
+            elif record.get("status") == "queued" and not external_worker:
                 queued.append(job_id)
-    # A process restart clears the in-memory queue. Rebuild it from durable records.
-    for job_id in queued:
-        _enqueue_job(workspace_id, project_id, job_id)
+    # Short-lived API processes never enqueue or reconcile active worker state.
+    # The persistent worker owns scheduling and recovery for external mode.
+    if not external_worker:
+        for job_id in queued:
+            _enqueue_job(workspace_id, project_id, job_id)
 
 
 def submit_render_job(workspace_id: str, project_id: str, kind: Any, data: dict[str, Any]) -> dict[str, Any]:
@@ -524,7 +531,11 @@ def discover_queued_jobs() -> int:
             project_id = str(project.get("id") or "")
             if not project_id:
                 continue
-            directory = _queue_dir(workspace_id, project_id)
+            try:
+                _reconcile(workspace_id, project_id)
+                directory = _queue_dir(workspace_id, project_id)
+            except WorkspaceError:
+                continue
             if not directory.exists():
                 continue
             for path in directory.glob("*.json"):
