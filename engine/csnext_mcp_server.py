@@ -389,14 +389,8 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
             raise MCPError("analysis must be valid JSON") from exc
         if len(encoded.encode("utf-8")) > 20_000:
             raise MCPError("analysis exceeds the 20 KB persistence limit")
-    if name == "cs.propose_workspace_dna_patch":
-        return {
-            "applied": False,
-            "requires_user_action": True,
-            "workspace_id": workspace_id,
-            "proposed_patch": args["patch"],
-            "notice": "Proposal only. Review and save this change in the Workspace UI; no DNA data was modified.",
-        }
+    if name == "cs.propose_workspace_dna_patch" and not isinstance(args.get("patch"), dict):
+        raise MCPError("patch must be an object")
     if name == "cs.validate_content":
         if args.get("artifact_type") not in {
             "brief", "concept", "script", "scene_plan", "research_synthesis",
@@ -612,6 +606,14 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
 def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> Any:
     _validate_arguments(name, args)
     workspace_id, project_id = _scope(args, allowed_scopes)
+    if name == "cs.propose_workspace_dna_patch":
+        return {
+            "applied": False,
+            "requires_user_action": True,
+            "workspace_id": workspace_id,
+            "proposed_patch": args["patch"],
+            "notice": "Proposal only. Review and save this change in the Workspace UI; no DNA data was modified.",
+        }
     if name == "cs.validate_content":
         from engine.content_validation import validate_content_payload
         return validate_content_payload(args["artifact_type"], args["payload"])
