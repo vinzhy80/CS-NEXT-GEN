@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.projects import _project_dir, get_project
-from engine.assets import get_asset
+from engine.asset_records import get_asset
 from engine.workspaces import WorkspaceError, _now
 from engine.file_lock import serialized_update
 
