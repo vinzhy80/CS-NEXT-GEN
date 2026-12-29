@@ -1000,7 +1000,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "description": (
             "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Project, " 
             "Reference Library, riset berbukti, planning, edit project, QC, content, dan export. "
-            "Tool ini lokal dan allowlisted; bukan shell dan tidak mempublikasikan ke platform. "
+            "Tool ini lokal dan allowlisted; bukan shell dan tidak mengunggah atau mempublikasikan ke platform. "
             "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
             "Project-specific operation memerlukan project_id; gunakan list_projects untuk ID. "
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
