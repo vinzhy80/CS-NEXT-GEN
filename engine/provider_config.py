@@ -948,7 +948,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     "fast",
                 ),
                 free=False,
-            )]
+            ) | {"billing_note": "Custom endpoint: biaya dan kebijakan billing mengikuti penyedia endpoint. Periksa tarif sebelum digunakan."}]
         return []
     verified = (cfg.get("verified_models") or {}).get(provider)
     if not isinstance(verified, list):
@@ -1040,8 +1040,8 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     auto_free=False,
                     billing_tier_status="paid",
                     billing_note=(
-                        "Model berbayar. Dipakai hanya setelah dipilih secara eksplisit; "
-                        "periksa harga input/output terkini di OpenRouter."
+                        f"Berbayar • input {prompt_price} / token • output {completion_price} / token. "
+                        "Periksa tarif dan spend limit terkini di OpenRouter."
                     ),
                 )
             else:
@@ -1071,7 +1071,17 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
     # Keep them selectable for text chat, but never infer tools/multimodal from
     # provider membership or stale cached flags.
     return [
-        dict(m, free=False, multimodal=False, capabilities=_caps())
+        dict(
+            m,
+            free=False,
+            auto_free=False,
+            multimodal=False,
+            capabilities=_caps(),
+            billing_note=str(m.get("billing_note") or (
+                f"Model {provider} tidak masuk jalur gratis Auto Router. "
+                "Periksa tarif dan batas pengeluaran pada akun provider sebelum memilih."
+            )),
+        )
         for m in verified if isinstance(m, dict)
     ]
 
