@@ -3,10 +3,11 @@ import unittest
 import urllib.error
 
 from engine.free_model_router import (
-    FreeModelError,
     FreeModelRouter,
+    ModelRouterError,
     GEMINI_FREE_CONFIRM_ENV,
-    _decode_response,
+    PAID_OPT_IN_ENV,
+    PAID_BUDGET_ENV,
 )
 
 
@@ -24,121 +25,124 @@ class FakeResponse:
         return self.data[:size]
 
 
-class FreeModelRouterTests(unittest.TestCase):
-    def test_openrouter_free_router_is_default_and_supports_tool_calls(self):
+class FreeFirstRouterTests(unittest.TestCase):
+    def test_openrouter_free_is_default_and_tool_calls_work(self):
         payload = {"choices": [{"message": {"tool_calls": [{
-            "function": {
-                "name": "research.search",
-                "arguments": "{\"query\":\"topic\"}",
-            }
+            "function": {"name": "research.search", "arguments": "{\\"query\\":\\"topic\\"}"}
         }]}}]}
         seen = {}
 
         def opener(request, timeout):
-            seen["url"] = request.full_url
             seen["body"] = json.loads(request.data)
-            seen["auth"] = request.get_header("Authorization")
-            seen["title"] = request.get_header("X-title")
             return FakeResponse(json.dumps(payload).encode())
 
-        router = FreeModelRouter({"OPENROUTER_API_KEY": "test-key"}, opener=opener)
-        result = router(
-            [{"role": "user", "content": "Research"}],
-            [{"name": "research.search", "description": "Search"}],
-        )
+        router = FreeModelRouter({"OPENROUTER_API_KEY": "key"}, opener=opener)
+        result = router([{"role": "user", "content": "Research"}], [
+            {"name": "research.search", "description": "Search"}
+        ])
         self.assertEqual(result["type"], "tool_call")
-        self.assertEqual(result["name"], "research.search")
-        self.assertEqual(seen["auth"], "Bearer test-key")
+        self.assertEqual(result["tier"], "free")
         self.assertEqual(seen["body"]["model"], "openrouter/free")
         self.assertEqual(seen["body"]["tools"][0]["function"]["name"], "research.search")
-        self.assertEqual(router.last_provider, "openrouter")
 
-    def test_openrouter_rejects_non_free_model(self):
+    def test_openrouter_free_route_rejects_paid_model_override(self):
         router = FreeModelRouter({
-            "OPENROUTER_API_KEY": "test-key",
+            "OPENROUTER_API_KEY": "key",
             "CS_OPENROUTER_MODEL": "provider/model",
         })
-        with self.assertRaises(FreeModelError):
+        with self.assertRaises(ModelRouterError):
             router.configured_routes()
 
-    def test_openrouter_allows_pinned_free_variant(self):
-        router = FreeModelRouter({
-            "OPENROUTER_API_KEY": "test-key",
-            "CS_OPENROUTER_MODEL": "provider/model:free",
-        })
-        self.assertEqual(router.configured_routes()[0][2], "provider/model:free")
-
-    def test_gemini_is_disabled_without_explicit_free_tier_confirmation(self):
-        router = FreeModelRouter({"GEMINI_API_KEY": "test-key"})
+    def test_gemini_free_requires_explicit_confirmation(self):
+        router = FreeModelRouter({"GEMINI_API_KEY": "key"})
         self.assertEqual(router.configured_routes(), [])
-        self.assertTrue(router.status()["gemini_requires_confirmation"])
+        self.assertTrue(router.status()["gemini_free_tier_requires_confirmation"])
 
-    def test_gemini_free_tier_model_is_available_after_confirmation(self):
+    def test_paid_routes_are_disabled_without_both_opt_in_and_budget(self):
         router = FreeModelRouter({
-            "GEMINI_API_KEY": "test-key",
+            "OPENROUTER_API_KEY": "key",
+            "CS_OPENROUTER_PAID_MODEL": "provider/paid-model",
+            PAID_OPT_IN_ENV: "true",
+        })
+        self.assertEqual([r.tier for r in router.configured_routes()], ["free"])
+        self.assertFalse(router.status()["paid_enabled"])
+
+    def test_paid_routes_are_ordered_after_free_routes(self):
+        router = FreeModelRouter({
+            "OPENROUTER_API_KEY": "or-key",
+            "GEMINI_API_KEY": "gem-key",
             GEMINI_FREE_CONFIRM_ENV: "true",
+            "CS_OPENROUTER_PAID_MODEL": "provider/paid-model",
+            "CS_GEMINI_PAID_MODEL": "gemini-paid-model",
+            PAID_OPT_IN_ENV: "true",
+            PAID_BUDGET_ENV: "3.50",
         })
         routes = router.configured_routes()
-        self.assertEqual(routes[0][0].provider, "gemini")
-        self.assertEqual(routes[0][2], "gemini-3.8-flash")
+        self.assertEqual([r.tier for r in routes], ["free", "free", "paid", "paid"])
+        self.assertEqual(routes[2].model, "provider/paid-model")
+        self.assertEqual(router.status()["paid_budget_limit_usd"], 3.5)
 
-    def test_gemini_rejects_model_outside_free_allowlist(self):
+    def test_paid_route_requires_explicit_model(self):
         router = FreeModelRouter({
-            "GEMINI_API_KEY": "test-key",
-            GEMINI_FREE_CONFIRM_ENV: "true",
-            "CS_GEMINI_MODEL": "gemini-4-carbon",
+            "OPENROUTER_API_KEY": "key",
+            PAID_OPT_IN_ENV: "true",
+            PAID_BUDGET_ENV: "1",
         })
-        with self.assertRaises(FreeModelError):
-            router.configured_routes()
+        self.assertEqual([r.tier for r in router.configured_routes()], ["free"])
 
-    def test_no_keys_has_no_paid_fallback(self):
-        router = FreeModelRouter({})
-        with self.assertRaisesRegex(FreeModelError, "Belum ada backend gratis"):
-            router([], [])
-        self.assertFalse(router.status()["paid_fallback"])
-
-    def test_transient_failure_falls_back_only_to_confirmed_free_gemini(self):
-        payload = {"choices": [{"message": {"content": "OK"}}]}
+    def test_free_failure_falls_through_to_explicit_paid_route(self):
+        payload = {"choices": [{"message": {"content": "paid answer"}}]}
         calls = []
 
         def opener(request, timeout):
-            calls.append(request.full_url)
+            body = json.loads(request.data)
+            calls.append(body["model"])
             if len(calls) == 1:
-                raise urllib.error.HTTPError(request.full_url, 429, "limit", {}, None)
+                raise urllib.error.HTTPError(request.full_url, 429, "limited", {}, None)
             return FakeResponse(json.dumps(payload).encode())
 
         router = FreeModelRouter({
-            "OPENROUTER_API_KEY": "openrouter",
-            "GEMINI_API_KEY": "gemini",
-            GEMINI_FREE_CONFIRM_ENV: "true",
+            "OPENROUTER_API_KEY": "key",
+            "CS_OPENROUTER_PAID_MODEL": "provider/paid-model",
+            PAID_OPT_IN_ENV: "true",
+            PAID_BUDGET_ENV: "1.00",
         }, opener=opener)
         result = router([], [])
-        self.assertEqual(result, {"type": "final", "content": "OK"})
-        self.assertEqual(len(calls), 2)
-        self.assertIn("generativelanguage.googleapis.com", calls[1])
-        self.assertEqual(router.last_provider, "gemini")
+        self.assertEqual(calls, ["openrouter/free", "provider/paid-model"])
+        self.assertEqual(result["tier"], "paid")
+        self.assertEqual(router.last_model, "provider/paid-model")
 
-    def test_auth_failure_does_not_fallback(self):
+    def test_auth_error_does_not_trigger_paid_fallback(self):
         calls = []
 
         def opener(request, timeout):
-            calls.append(request.full_url)
+            calls.append(json.loads(request.data)["model"])
             raise urllib.error.HTTPError(request.full_url, 401, "unauthorized", {}, None)
 
         router = FreeModelRouter({
-            "OPENROUTER_API_KEY": "bad",
-            "GEMINI_API_KEY": "good",
-            GEMINI_FREE_CONFIRM_ENV: "true",
+            "OPENROUTER_API_KEY": "key",
+            "CS_OPENROUTER_PAID_MODEL": "provider/paid-model",
+            PAID_OPT_IN_ENV: "true",
+            PAID_BUDGET_ENV: "1",
         }, opener=opener)
-        with self.assertRaisesRegex(FreeModelError, "HTTP 401"):
+        with self.assertRaisesRegex(ModelRouterError, "HTTP 401"):
             router([], [])
-        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls, ["openrouter/free"])
 
-    def test_decode_rejects_non_object_tool_arguments(self):
+    def test_paid_fallback_not_enabled_by_budget_alone(self):
+        router = FreeModelRouter({
+            "OPENROUTER_API_KEY": "key",
+            "CS_OPENROUTER_PAID_MODEL": "provider/paid-model",
+            PAID_BUDGET_ENV: "5",
+        })
+        self.assertEqual([r.tier for r in router.configured_routes()], ["free"])
+
+    def test_invalid_tool_arguments_are_rejected(self):
+        from engine.free_model_router import _decode_response
         payload = {"choices": [{"message": {"tool_calls": [{
             "function": {"name": "x", "arguments": "[]"}
         }]}}]}
-        with self.assertRaises(FreeModelError):
+        with self.assertRaises(ModelRouterError):
             _decode_response(json.dumps(payload).encode())
 
 
