@@ -1,9 +1,9 @@
-"""Bounded single-Job worker for CS-next.
+"""Bounded local Job worker for CS-NEXT-GEN.
 
-The worker claims one queued Job at a time through the existing lease
-mechanism, keeps that lease alive with heartbeats, runs an injected executor,
-and records the outcome. It does not render media, infer models itself, or
-switch to a paid provider/model. Run as a supervisor child process:
+The worker claims one queued Job at a time through the lease mechanism, keeps
+the lease alive with heartbeats, runs an allowlisted local executor, and records
+the outcome. It can submit render work and run QC, but never selects providers,
+changes billing tiers, or invokes an external agent gateway. Run as a supervisor child process:
 
   python3 -m engine.worker --workspace-id UUID --project-id UUID --once
 """
