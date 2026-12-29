@@ -15,6 +15,8 @@
 - Current CS provider registry, provider settings, model catalogue, task router, LLM hub, CLI, media acquisition, asset workers and usage tracker.
 - CS-next Workspace/Project, reference, research/evidence, planning, content, asset library, edit timeline, render queue, QC, knowledge, account metadata and export domain modules.
 - Namespace collision between the legacy `engine/assets/` worker package and CS-next project asset registry resolved by moving the CS-next registry to `engine/asset_records.py`.
+- Home attachments are uploaded into the private bridge before being passed to Chat; raw `content://` URIs are no longer sent as engine paths.
+- The CS-next Chat capability sheet no longer exposes legacy Project Memory/Global Preferences or claims static engine components are all active; it describes actual CS-next capabilities and tool-capable provider requirements.
 - `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project, source discovery/capture, text reference breakdown and persistence, research ledger, planning, render queue, QC, content and manual export operations; it also exposes bounded evidence-backed Project context. DNA writes are blocked from model tools and proposed changes must be saved in the Workspace UI. No arbitrary shell or third-party publishing.
 - Auto Router now hard-requires verified function-calling capability for tool-dependent direct/no-auth/local model routes; CLI adapters retain their own execution contract.
 - The scoped MCP server has a distinct context profile with multimodal reference-inspection tools; internal Chat is instructed only about tools it actually exposes. MCP DNA changes are proposal-only.
@@ -32,7 +34,8 @@
 
 ## Not yet verified
 
-- Android Gradle build and APK ZIP/bootstrap/core validation for the current destination commit. The latest Actions job was created but failed before runner assignment (runner_id=0, no steps/logs); this is not a test result.
+- Android Gradle build and APK ZIP/bootstrap/core validation for the current destination commit. Python CI now installs FFmpeg/FFprobe and runs real render integration tests where available; the latest test run for commit `2414b72285b85a30908292ee8d3e3a86ff6ba510` is pending at the time of this status update.
+- The runtime currently uses a pinned Termux bootstrap, not an actual Debian root filesystem. If the product requirement is a Debian rootfs rather than a generic private Linux userspace, this remains an architectural acceptance gap.
 - Installation, runtime bootstrap, bridge health, and app launch on a physical ARM64 Android device.
 - Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
 - Real provider connectivity and paid billing behavior.
