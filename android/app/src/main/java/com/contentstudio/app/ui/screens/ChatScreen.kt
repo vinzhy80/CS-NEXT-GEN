@@ -172,7 +172,11 @@ fun ChatScreen(
     val isStreaming by ChatController.isStreaming.collectAsState()
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
-    val activeWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
+    val legacyActiveWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
+    val activeCsNextWorkspaceId by ChatController.activeCsNextWorkspaceId.collectAsState()
+    // CS-next has its own UUID-scoped domain. Never feed a legacy Workspace name
+    // into its Chat context, memories, or project actions.
+    val activeWorkspace = if (activeCsNextWorkspaceId.isBlank()) legacyActiveWorkspace else ""
     val lastError by ChatController.lastError.collectAsState()
     val thinkingStartMs by ChatController.thinkingStartTimeMs.collectAsState()
     val thinkingEntries by ChatController.thinkingEntries.collectAsState()
@@ -201,13 +205,17 @@ fun ChatScreen(
     var attachmentError by remember { mutableStateOf<String?>(null) }
     val contextItems by produceState(
         initialValue = listOf("@script", "@scenes", "@channel_dna", "@memory"),
-        key1 = activeWorkspace
+        key1 = activeWorkspace,
+        key2 = activeCsNextWorkspaceId,
     ) {
-        value = LinuxRuntimeManager.getProjectContextItems(context, activeWorkspace)
+        value = if (activeCsNextWorkspaceId.isNotBlank()) emptyList()
+        else LinuxRuntimeManager.getProjectContextItems(context, activeWorkspace)
     }
 
-    LaunchedEffect(activeWorkspace) {
-        ChatController.refreshMemories(activeWorkspace)
+    LaunchedEffect(activeWorkspace, activeCsNextWorkspaceId) {
+        if (activeCsNextWorkspaceId.isBlank()) {
+            ChatController.refreshMemories(activeWorkspace)
+        }
     }
 
     val listState = rememberLazyListState()
@@ -402,7 +410,7 @@ fun ChatScreen(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = activeWorkspace.ifBlank { "No Project" },
+                        text = if (activeCsNextWorkspaceId.isNotBlank()) "CS-next Workspace" else activeWorkspace.ifBlank { "No Project" },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = if (activeWorkspace.isNotBlank()) TextPrimary else TextSecondary,
