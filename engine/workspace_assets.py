@@ -17,7 +17,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from engine.assets import ASSET_TYPES, MAX_ASSET_BYTES, _text
+from engine.asset_records import ASSET_TYPES, MAX_ASSET_BYTES, _text
 from engine.projects import _project_dir, get_project
 from engine.workspaces import WorkspaceError, _workspace_dir, get_workspace, _now
 from engine.file_lock import serialized_update
