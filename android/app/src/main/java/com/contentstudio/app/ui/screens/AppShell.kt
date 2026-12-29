@@ -267,7 +267,6 @@ fun AppShell(
                         ChatController.setDraftPrompt(text)
                         push(StudioRoute.Chat)
                     },
-                    onOpenWorkspace = { name -> openWorkspace(name) },
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
