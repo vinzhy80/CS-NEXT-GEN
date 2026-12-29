@@ -172,7 +172,7 @@ fun ChatScreen(
     val isStreaming by ChatController.isStreaming.collectAsState()
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
-    val activeCsNextWorkspaceId by ChatController.activeCsNextWorkspaceId.collectAsState()
+    val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
     // This Chat surface is CS-next only. Legacy Workspace state remains stored
     // separately but is never selected or injected into the current agent context.
     val activeWorkspace = ""
