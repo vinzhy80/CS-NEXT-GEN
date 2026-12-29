@@ -64,7 +64,7 @@ fun AppShell(
     onIncomingPackageHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Home) }
+    val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Chat) }
     var stickyWorkspace by remember { mutableStateOf<String?>(null) }
     var exitArmedAt by remember { mutableLongStateOf(0L) }
 
@@ -125,6 +125,7 @@ fun AppShell(
 
     fun selectTab(tab: StudioTab) {
         when (tab) {
+            StudioTab.CHAT -> goRoot(StudioRoute.Chat)
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
             StudioTab.WORKSPACE -> when (route) {
@@ -163,6 +164,20 @@ fun AppShell(
 
             is StudioRoute.WorkspaceList, is StudioRoute.Gallery -> goRoot(StudioRoute.Home)
 
+            is StudioRoute.Chat -> {
+                if (stack.size > 1) {
+                    stack.removeAt(stack.lastIndex)
+                } else {
+                    val now = System.currentTimeMillis()
+                    if (now - exitArmedAt < 2000L) {
+                        (context as? android.app.Activity)?.finish()
+                    } else {
+                        exitArmedAt = now
+                        Toast.makeText(context, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+
             is StudioRoute.Home -> {
                 val now = System.currentTimeMillis()
                 if (now - exitArmedAt < 2000L) {
@@ -178,6 +193,7 @@ fun AppShell(
     }
 
     val showBottomBar = !isImeVisible && when (route) {
+        is StudioRoute.Chat,
         is StudioRoute.Home,
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
@@ -317,6 +333,7 @@ fun AppShell(
         if (showBottomBar) {
             StudioBottomBar(
                 activeTab = when (route) {
+                    is StudioRoute.Chat -> StudioTab.CHAT
                     is StudioRoute.Gallery -> StudioTab.GALLERY
                     is StudioRoute.Workspace, is StudioRoute.WorkspaceList -> StudioTab.WORKSPACE
                     else -> StudioTab.HOME
