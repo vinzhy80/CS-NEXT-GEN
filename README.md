@@ -6,7 +6,8 @@ CS-NEXT-GEN is the Android-first, local-first content production application. Th
 
 - **Chat** is the default launch surface and primary control point.
 - **Workspace** owns durable DNA, references, research context, knowledge, social account metadata, media library and outputs.
-- **Project** scopes a content brief, research, plan, assets, edit timeline, QC and exports.
+- **Workspace** owns its DNA and a dedicated durable **Conversation** for research, plan, production, review and approval; legacy Project records migrate to Conversations without data loss.
+- **Studio** is a standalone editing/post-production space with its own editing Chat and explicit, provenance-preserving transfer from Workspace output.
 - Research, reference analysis, concept/script/scene planning, media acquisition, production, editing, quality control and export are backend capabilities orchestrated through Chat.
 - Editor and Gallery remain focused visual surfaces. Final publishing remains user-approved; this repository does not silently post to third-party accounts.
 
@@ -16,7 +17,7 @@ The product supports many content types, genres, platforms and formats. No examp
 
 The primary deliverable is a native Kotlin/Jetpack Compose APK with an app-private ARM64 Linux userspace. The current implementation is built from the pinned Termux bootstrap and Termux packages; it is not a Debian root filesystem. The embedded Node bridge, Python engine and persistent render worker run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app. A true Debian rootfs remains a separate requirement if Debian itself is mandatory.
 
-The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Project screens, provider settings, Gallery, and production screens are under `android/`. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
+The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Conversation screens, Studio tab, provider settings, Gallery, and production screens are under `android/`. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
 
 ## AI and provider policy
 
@@ -54,7 +55,7 @@ GitHub Actions:
 
 The repository combines:
 - Current CS provider hub, model registry, usage tracking, task router, local bridge CLI, media search/acquisition, asset workers and production runtime.
-- CS-next Workspace/Project persistence, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, render queue, QC, knowledge, account metadata and export packages.
+- CS-next Workspace/Conversation and standalone Studio persistence, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, durable agent runs, render queue, QC, knowledge, account metadata and export packages.
 - A CS-owned bounded agent orchestrator core with approval gates and durable run records. The current Android Chat execution path remains `llm_hub.py`/`studio_cli.py`; the standalone orchestrator is a separate backend component.
 
 Cybara is not a runtime dependency. Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.

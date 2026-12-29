@@ -23,6 +23,8 @@ KNOWN_OPERATIONS = frozenset({
     "list_conversation_messages",
     "append_conversation_message",
     "migrate_legacy_projects",
+    "list_conversation_outputs",
+    "list_assets",
     "list_studio_sessions",
     "create_studio_session",
     "get_studio_session",
@@ -180,7 +182,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             scoped_args.get("project_id") or scoped_args.get("conversation_id") or ""
         ).strip()
         if requested_project_id and requested_project_id != active_project_id:
-            raise PermissionError("Tool ditolak: ID Conversation berbeda dari scope CS-next yang sedang dipilih.")
+            raise PermissionError("Tool ditolak: Project ID berbeda dari scope CS-next yang sedang dipilih.")
         scoped_args["project_id"] = active_project_id
         scoped_args.setdefault("conversation_id", active_project_id)
     args = scoped_args
@@ -536,6 +538,24 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             notes=str(args.get("notes") or ""),
             tags=args.get("tags") if isinstance(args.get("tags"), list) else [],
         ))
+
+    if operation == "list_conversation_outputs":
+        from engine.asset_records import list_assets
+        from engine.content import list_contents
+        from engine.editing import list_edit_projects
+        conversation_id = _resolve_project_id(workspace_id, args)
+        return _safe_result({
+            "conversation_id": conversation_id,
+            "assets": list_assets(workspace_id, conversation_id),
+            "compositions": list_edit_projects(workspace_id, conversation_id),
+            "content": list_contents(workspace_id, conversation_id),
+        }, max_chars=64_000)
+
+    if operation == "list_assets":
+        from engine.asset_records import list_assets
+        conversation_id = _resolve_project_id(workspace_id, args)
+        asset_type = args.get("asset_type")
+        return _safe_result({"assets": list_assets(workspace_id, conversation_id, asset_type=asset_type)})
 
     if operation == "list_projects":
         from engine.projects import list_projects

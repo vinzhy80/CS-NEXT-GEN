@@ -4,7 +4,7 @@
 **Source of product truth:** `docs/architecture/PRODUCT_CONSTITUTION.md`  
 **Agent operating contract:** `/AGENTS.md`  
 **Execution branch:** `main` only.  
-**Status:** Initial tracker created; implementation status must be verified against current code and test evidence.
+**Status:** Execution in progress; see Checkpoint log for commits, evidence and remaining gaps.
 
 ## Execution rules
 1. This is one continuous assignment, not seven separately approved projects. Audit and implement; do not stop after producing plans or reports.
@@ -24,49 +24,57 @@
 
 Priority does not impose a rigid phase gate. Execute in dependency order; parallelize only independent tasks that do not create conflicting writes.
 
+## Progress summary
+- WS1 audit/architecture: baseline full test suite PASS (597 tests), architecture correction ongoing (Conversation model implemented; Debian rootfs gap remains).
+- WS2 Workspace/Conversation: backend domain, bridge, Chat tool, JS routes and Android Conversation UI implemented. Android compile NOT VERIFIED locally.
+- WS3 runtime/agent orchestration: durable `AgentOrchestrator` run service with HubModelAdapter and scoped allowlisted tool implemented and unit-tested. Android Chat loop still uses the earlier llm_hub path (partial).
+- WS4 standalone Studio: backend domain, bridge, JS routes, authenticated media download and Android Studio tab implemented. Editing Chat persists messages; AI-driven editing turn and full professional multi-track UI remain partial.
+- WS5/WS6: existing research/scraping/content-learning/production modules remain covered by existing tests; Conversation-scoped aliases connect them to the new model.
+- WS7: Python tests, compileall and JS syntax checks run locally. APK build/device/Debian runtime NOT VERIFIED in this environment.
+
 ## Seven workstreams
 
 ### WS1 — Repository audit and architecture correction
 **Priority:** P0  
 **Scope:** Inspect the full repository, implementation, tests, build workflows and docs. Identify real/partial/missing capabilities, duplicate/obsolete components, broken integrations, security/data risks and dependency conflicts. Reconcile all docs with the Product Constitution.  
 **Acceptance:** A code-backed gap inventory exists; no contradictory active product instruction remains; data migration risks are identified; implementation work proceeds without waiting for a report-only phase.  
-**Status:** NOT STARTED — verify current state.
+**Status:** PARTIAL — baseline audit/test suite done; Conversation/Studio architecture changes made; Debian rootfs acceptance gap remains.
 
 ### WS2 — Workspace and Conversation
 **Priority:** P0/P1  
 **Scope:** Each Workspace owns DNA and a dedicated durable Conversation for research, reference learning, concept, script, scene planning, production, review and approval. Remove the duplicate user-facing Project layer. Adapt/migrate legacy Project-scoped persistence and APIs internally without data loss.  
 **Acceptance:** Workspace isolation, Conversation persistence/history/context, attachments/assets, restart recovery and user-facing navigation work end-to-end; no duplicate Project destination or selector remains; existing user data is preserved.  
-**Status:** NOT STARTED — verify current state.
+**Status:** PASS (backend/unit tests) + NOT VERIFIED (Android compile) — Conversation persistence, default Conversation, legacy migration, API/tool/bridge and Android Conversation UI in place.
 
 ### WS3 — Backend runtime and agent orchestration
 **Priority:** P0/P1  
 **Scope:** Integrate the Android Chat/runtime path with bounded agent execution, allowlisted tools, durable jobs, progress, cancellation, retry, recovery, provider routing and approval gates. Preserve loopback authentication and render worker lifecycle.  
 **Acceptance:** Real end-to-end tool execution from Android; safe scope enforcement; interruption/restart recovery; no arbitrary shell/path access; no silent paid routing.  
-**Status:** NOT STARTED — verify current state.
+**Status:** PARTIAL — durable agent run service and bridge actions pass mocked-provider tests; Android Chat loop is not yet migrated to it in this checkpoint.
 
 ### WS4 — Standalone Studio and professional editing
 **Priority:** P1  
 **Scope:** Studio is independent from Workspace and has its own editing Chat. Support explicit Workspace-to-Studio transfer with provenance. Expose usable editing controls and connect them to real backend operations: image, multi-track video/timeline, audio, graphics, compositing, masks, keyframes, effects, color, subtitles, revisions and export. Capabilities are independently invocable, not a forced linear pipeline.  
 **Acceptance:** Studio can start independently, accept transferred assets/context, edit and preview real media, persist revisions, render and export; provenance remains intact. Do not mark imported legacy screens as complete without integration evidence.  
-**Status:** NOT STARTED — verify current state.
+**Status:** PARTIAL — standalone Studio backend (sessions, transfer with provenance, assets, compositions, captions, FFmpeg render, authenticated download), JS routes and Android Studio tab pass backend tests; AI editing turn and full multi-track visual editor remain incomplete.
 
 ### WS5 — Research, scraping, reference analysis and Content Learning
 **Priority:** P1  
 **Scope:** Broad lawful source discovery/collection; source provenance and rights; evidence ledger; fact verification; reference deconstruction; transferable learning of visual materials, story, audio, editing grammar, overlays/compositing, motion and platform conventions. Apply research throughout ideation and production.  
 **Acceptance:** Actual sources can be discovered/collected within access rules; evidence distinguishes fact/claim/opinion/inference; reference breakdown produces reusable techniques and an original adapted recipe rather than a superficial summary or copied expression.  
-**Status:** NOT STARTED — verify current state.
+**Status:** Existing modules unchanged; covered by full Python suite; research/learning end-to-end UI not expanded in this run.
 
 ### WS6 — Concept, production, media and asset lifecycle
 **Priority:** P1/P2  
 **Scope:** Brief interpretation, anti-cliché concepts, scripts, scene plans, sourced/uploaded/generated/stock/archive assets, media preparation, metadata, provenance, asset library, production orchestration and reusable prompt/knowledge resources.  
 **Acceptance:** A complete content task can move from brief/research through planning and production with durable assets and traceable source context; failures and retries are observable and recoverable.  
-**Status:** NOT STARTED — verify current state.
+**Status:** Existing modules unchanged; connected to Conversation via project_id alias; covered by full Python suite.
 
 ### WS7 — QC, export, UX, performance and release
 **Priority:** P1/P2/P3  
 **Scope:** Validate actual media outputs, audio/video streams, captions, sync, dimensions, duration, codec and integrity; configurable rendering/export; Workspace account metadata and performance feedback; mobile UX; resource optimization; APK packaging, installation and device validation.  
 **Acceptance:** QC inspects actual files; export artifacts are verified; mobile flows are usable; build, runtime, installation and device acceptance are reported separately with evidence.  
-**Status:** NOT STARTED — verify current state.
+**Status:** PARTIAL — Python suite, compileall, JS syntax pass; APK build, device and Debian runtime NOT VERIFIED locally.
 
 ## Dependency guidance
 - WS1 establishes the actual baseline and architecture constraints; implementation must begin immediately after each finding is confirmed.
@@ -98,3 +106,8 @@ The assignment is complete only when the acceptance criteria for all required wo
 
 ## Checkpoint log
 - Initial plan committed. No implementation completion is implied by creating this document.
+
+- 2026-12-29 UTC — Commit d195069: WS2 Workspace/Conversation backend (`engine/conversations.py`, bridge actions, csnext_tools ops, llm_hub schema, JS routes). Evidence: `python3 -m unittest tests.test_conversations` PASS. Next: Studio.
+- 2026-12-29 UTC — Commit eda9474: WS4 standalone Studio backend (`engine/studio.py`, transfer with provenance/asset remap, compositions, captions, FFmpeg render, bridge routes, authenticated media download, JS routes). Evidence: `python3 -m unittest tests.test_studio` PASS. Next: durable agent runs.
+- 2026-12-29 UTC — Commits 7fbe692, c0761ed: WS3 durable agent runs (`engine/agent_service.py`, `AgentRun.provider/model`, bridge actions). Evidence: `python3 -m unittest tests.test_agent_service` PASS with mocked provider. Next: Android UI wiring.
+- 2026-12-29 UTC — HEAD (this commit): WS1/WS2/WS4 Android wiring and integration fixes: `StudioRepository.kt` conversation/Studio methods, `StudioApiClient.patchBlocking`, `CsNextWorkspaceDetailsScreen.kt` Conversations + transfer dialog, `StudioScreen.kt` sessions/editing Chat/assets/compositions/render, `StudioRoute.kt`/`AppShell.kt` Studio tab; `list_conversation_outputs`/`list_assets` tool ops and `/outputs` JS route; legacy `list_projects` hides Conversation-owned records while migration still sees them. Evidence: `python3 -m compileall -q engine tests` PASS; `node --check android/app/src/main/assets/studio-bridge.js` PASS; `python3 -m unittest discover -s tests` result recorded in final report. Android Kotlin compile/unit tests SKIPPED (no JDK/Android SDK in environment) therefore NOT VERIFIED. Remaining risks: Studio Chat does not yet run an AI editing turn; multi-track editor UI minimal; Android APK/device and Debian rootfs not verified; live provider connectivity not verified.

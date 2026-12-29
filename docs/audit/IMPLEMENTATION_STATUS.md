@@ -47,6 +47,14 @@
 - Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
 - The standalone `AgentOrchestrator` is present but is not yet the Android Chat's execution loop; current Chat uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
 
+## 2026-12-29 implementation checkpoint (Conversation, standalone Studio, durable agent runs)
+
+- Workspace owns Conversations: `engine/conversations.py` provides durable Workspace-scoped Conversations with messages, a dedicated default Conversation, and lossless migration of legacy Projects (`migrated_from=legacy_project`). Legacy `project_id` domain APIs keep working via aliases; legacy Project listing hides Conversation-owned records.
+- Standalone Studio: separate `CSNEXT_STUDIO_DIR` data root with sessions, editing Chat message history, Workspace-to-Studio transfer preserving provenance and remapping assets, asset listing/import, composition CRUD/revisions, clip/track operations, captions, timeline verify and real FFmpeg media render with authenticated download.
+- Durable agent runs: `engine/agent_service.py` uses `AgentOrchestrator` with a non-streaming `HubModelAdapter`, explicit provider/model or Auto Router free-first selection, scoped allowlisted `csnext_workspace` tool, cancellation, approval and persistence without credentials.
+- Android UI: Conversation screens call `/conversations`; Studio tab/screen calls `/csnext/studio/*`; Conversation transfer dialog loads `/outputs` and posts selected assets/compositions/content to `/transfer`.
+- Test evidence: full Python suite, `compileall` and `node --check studio-bridge.js` pass (see completion plan checkpoint log). Android Kotlin compile/unit tests and APK are NOT VERIFIED in this environment (no JDK/Android SDK). Debian rootfs is still not implemented (pinned Termux bootstrap remains). Live provider and paid billing are NOT VERIFIED. Studio editing Chat currently persists messages but has no AI editing turn yet.
+
 ## Acceptance rule
 
 A source file, workflow submission, or generated artifact is not end-to-end acceptance. Mark a capability PASS only after the exact build/test/device flow succeeds. Use the current GitHub Actions run for Python and Android build status, and record device evidence separately.

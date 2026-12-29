@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,7 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.contentstudio.app.runtime.CsNextProjectSummary
+import com.contentstudio.app.runtime.CsNextConversationSummary
 import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
@@ -52,15 +53,16 @@ fun CsNextWorkspaceDetailsScreen(
     onOpenChat: (String?) -> Unit,
 ) {
     val colors = StudioPalette.current
-    val projectMap by StudioRepository.csNextProjects.collectAsState()
-    val projects = projectMap[workspaceId].orEmpty()
+    val conversationMap by StudioRepository.csNextConversations.collectAsState()
+    val conversations = conversationMap[workspaceId].orEmpty()
     val scope = rememberCoroutineScope()
     var workspace by remember(workspaceId) { mutableStateOf<JSONObject?>(null) }
     var loading by remember(workspaceId) { mutableStateOf(true) }
     var error by remember(workspaceId) { mutableStateOf<String?>(null) }
-    var showCreateProject by remember { mutableStateOf(false) }
-    var projectTitle by remember { mutableStateOf("") }
-    var projectBrief by remember { mutableStateOf("") }
+    var notice by remember(workspaceId) { mutableStateOf<String?>(null) }
+    var showCreateConversation by remember { mutableStateOf(false) }
+    var conversationTitle by remember { mutableStateOf("") }
+    var conversationBrief by remember { mutableStateOf("") }
     var showEditDna by remember { mutableStateOf(false) }
     var savingDna by remember { mutableStateOf(false) }
     var dnaIdentity by remember { mutableStateOf("") }
@@ -68,20 +70,68 @@ fun CsNextWorkspaceDetailsScreen(
     var dnaAudience by remember { mutableStateOf("") }
     var dnaCharacter by remember { mutableStateOf("") }
     var dnaStandards by remember { mutableStateOf("") }
+    var transferTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
+    var transferOutputs by remember { mutableStateOf<JSONObject?>(null) }
+    var transferLoading by remember { mutableStateOf(false) }
+    var transferError by remember { mutableStateOf<String?>(null) }
+    var transferring by remember { mutableStateOf(false) }
+    val selectedAssetIds = remember { mutableStateListOf<String>() }
+    val selectedEditIds = remember { mutableStateListOf<String>() }
+    val selectedContentIds = remember { mutableStateListOf<String>() }
 
-    LaunchedEffect(workspaceId) {
-        loading = true
-        error = null
-        try {
-            workspace = StudioRepository.getCsNextWorkspace(workspaceId)
-            StudioRepository.refreshCsNextProjects(workspaceId)
-            if (workspace == null) error = "Workspace tidak ditemukan."
-        } catch (e: Exception) {
-            error = e.message ?: "Workspace tidak dapat dimuat."
-        } finally {
-            loading = false
+    fun loadWorkspace() {
+        scope.launch {
+            loading = true
+            error = null
+            try {
+                workspace = StudioRepository.getCsNextWorkspace(workspaceId)
+                StudioRepository.refreshCsNextConversations(workspaceId)
+                if (workspace == null) error = "Workspace tidak ditemukan."
+            } catch (e: Exception) {
+                error = e.message ?: "Workspace tidak dapat dimuat."
+            } finally {
+                loading = false
+            }
         }
     }
+
+    fun openTransfer(conversation: CsNextConversationSummary) {
+        transferTarget = conversation
+        transferOutputs = null
+        transferError = null
+        selectedAssetIds.clear()
+        selectedEditIds.clear()
+        selectedContentIds.clear()
+        transferLoading = true
+        scope.launch {
+            try {
+                val outputs = StudioRepository.getConversationOutputs(workspaceId, conversation.id)
+                transferOutputs = outputs
+                // Preselect every available output for an explicit one-tap transfer.
+                outputs?.optJSONArray("assets")?.let { rows ->
+                    for (i in 0 until rows.length()) {
+                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedAssetIds.add(it) }
+                    }
+                }
+                outputs?.optJSONArray("compositions")?.let { rows ->
+                    for (i in 0 until rows.length()) {
+                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedEditIds.add(it) }
+                    }
+                }
+                outputs?.optJSONArray("content")?.let { rows ->
+                    for (i in 0 until rows.length()) {
+                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedContentIds.add(it) }
+                    }
+                }
+            } catch (e: Exception) {
+                transferError = e.message ?: "Output Conversation tidak dapat dimuat."
+            } finally {
+                transferLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(workspaceId) { loadWorkspace() }
 
     LaunchedEffect(workspace) {
         val dna = workspace?.optJSONObject("dna") ?: JSONObject()
@@ -112,7 +162,7 @@ fun CsNextWorkspaceDetailsScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text("CS-next Workspace", fontSize = 10.sp, color = colors.textSecondary)
+                Text("Workspace", fontSize = 10.sp, color = colors.textSecondary)
             }
             TextButton(onClick = { onOpenChat(null) }) { Text("Buka Chat") }
         }
@@ -120,30 +170,21 @@ fun CsNextWorkspaceDetailsScreen(
         if (loading) {
             Text("Memuat Workspace...", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.padding(18.dp))
         }
+        if (!notice.isNullOrBlank()) {
+            Text(
+                notice.orEmpty(),
+                fontSize = 12.sp,
+                color = colors.textPrimary,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+            )
+        }
         if (!error.isNullOrBlank()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(error.orEmpty(), fontSize = 12.sp, color = colors.dangerText)
-                TextButton(
-                    enabled = !loading,
-                    onClick = {
-                        scope.launch {
-                            loading = true
-                            error = null
-                            try {
-                                workspace = StudioRepository.getCsNextWorkspace(workspaceId)
-                                StudioRepository.refreshCsNextProjects(workspaceId)
-                                if (workspace == null) error = "Workspace tidak ditemukan."
-                            } catch (e: Exception) {
-                                error = e.message ?: "Workspace tidak dapat dimuat."
-                            } finally {
-                                loading = false
-                            }
-                        }
-                    },
-                ) {
+                TextButton(enabled = !loading, onClick = { loadWorkspace() }) {
                     Text(if (loading) "Memuat..." else "Coba lagi")
                 }
             }
@@ -182,12 +223,12 @@ fun CsNextWorkspaceDetailsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text("Projects", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                Text("${projects.size} Project", fontSize = 10.sp, color = colors.textSecondary)
+                Text("Percakapan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                Text("${conversations.size} Conversation", fontSize = 10.sp, color = colors.textSecondary)
             }
-            TextButton(onClick = { showCreateProject = true }) {
+            TextButton(onClick = { showCreateConversation = true }) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
-                Text(" Project")
+                Text(" Conversation")
             }
         }
 
@@ -195,18 +236,22 @@ fun CsNextWorkspaceDetailsScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (projects.isEmpty()) {
+            if (conversations.isEmpty()) {
                 item {
                     Text(
-                        "Belum ada Project. Buat Project untuk memulai riset dan produksi.",
+                        "Belum ada Conversation. Buat Conversation untuk memulai riset, konsep, produksi, dan review.",
                         fontSize = 12.sp,
                         color = colors.textSecondary,
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                     )
                 }
             }
-            items(projects, key = { it.id }) { project ->
-                CsNextProjectCard(project) { onOpenChat(project.id) }
+            items(conversations, key = { it.id }) { conversation ->
+                CsNextConversationCard(
+                    conversation = conversation,
+                    onOpen = { onOpenChat(conversation.id) },
+                    onTransfer = { openTransfer(conversation) },
+                )
             }
         }
     }
@@ -220,41 +265,11 @@ fun CsNextWorkspaceDetailsScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = dnaIdentity,
-                        onValueChange = { dnaIdentity = it },
-                        label = { Text("Identitas") },
-                        minLines = 2,
-                        maxLines = 3,
-                    )
-                    OutlinedTextField(
-                        value = dnaDirection,
-                        onValueChange = { dnaDirection = it },
-                        label = { Text("Arah dan tujuan") },
-                        minLines = 2,
-                        maxLines = 3,
-                    )
-                    OutlinedTextField(
-                        value = dnaAudience,
-                        onValueChange = { dnaAudience = it },
-                        label = { Text("Audiens") },
-                        minLines = 2,
-                        maxLines = 3,
-                    )
-                    OutlinedTextField(
-                        value = dnaCharacter,
-                        onValueChange = { dnaCharacter = it },
-                        label = { Text("Karakter dan gaya") },
-                        minLines = 2,
-                        maxLines = 3,
-                    )
-                    OutlinedTextField(
-                        value = dnaStandards,
-                        onValueChange = { dnaStandards = it },
-                        label = { Text("Aturan dan standar konten") },
-                        minLines = 2,
-                        maxLines = 4,
-                    )
+                    OutlinedTextField(value = dnaIdentity, onValueChange = { dnaIdentity = it }, label = { Text("Identitas") }, minLines = 2, maxLines = 3)
+                    OutlinedTextField(value = dnaDirection, onValueChange = { dnaDirection = it }, label = { Text("Arah dan tujuan") }, minLines = 2, maxLines = 3)
+                    OutlinedTextField(value = dnaAudience, onValueChange = { dnaAudience = it }, label = { Text("Audiens") }, minLines = 2, maxLines = 3)
+                    OutlinedTextField(value = dnaCharacter, onValueChange = { dnaCharacter = it }, label = { Text("Karakter dan gaya") }, minLines = 2, maxLines = 3)
+                    OutlinedTextField(value = dnaStandards, onValueChange = { dnaStandards = it }, label = { Text("Aturan dan standar konten") }, minLines = 2, maxLines = 4)
                 }
             },
             confirmButton = {
@@ -264,9 +279,7 @@ fun CsNextWorkspaceDetailsScreen(
                         scope.launch {
                             savingDna = true
                             try {
-                                val dna = JSONObject(
-                                    workspace?.optJSONObject("dna")?.toString() ?: "{}"
-                                )
+                                val dna = JSONObject(workspace?.optJSONObject("dna")?.toString() ?: "{}")
                                 listOf(
                                     "identity" to dnaIdentity,
                                     "direction" to dnaDirection,
@@ -293,21 +306,21 @@ fun CsNextWorkspaceDetailsScreen(
         )
     }
 
-    if (showCreateProject) {
+    if (showCreateConversation) {
         AlertDialog(
-            onDismissRequest = { showCreateProject = false },
-            title = { Text("Project baru") },
+            onDismissRequest = { showCreateConversation = false },
+            title = { Text("Conversation baru") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = projectTitle,
-                        onValueChange = { projectTitle = it },
-                        label = { Text("Judul Project") },
+                        value = conversationTitle,
+                        onValueChange = { conversationTitle = it },
+                        label = { Text("Judul Conversation") },
                         singleLine = true,
                     )
                     OutlinedTextField(
-                        value = projectBrief,
-                        onValueChange = { projectBrief = it },
+                        value = conversationBrief,
+                        onValueChange = { conversationBrief = it },
                         label = { Text("Brief (opsional)") },
                         minLines = 2,
                         maxLines = 4,
@@ -316,43 +329,130 @@ fun CsNextWorkspaceDetailsScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = projectTitle.trim().length >= 2,
+                    enabled = conversationTitle.trim().length >= 2,
                     onClick = {
                         scope.launch {
                             try {
-                                StudioRepository.createCsNextProject(
-                                    workspaceId, projectTitle.trim(), projectBrief.trim()
+                                StudioRepository.createCsNextConversation(
+                                    workspaceId, conversationTitle.trim(), conversationBrief.trim()
                                 )
-                                projectTitle = ""
-                                projectBrief = ""
-                                showCreateProject = false
+                                conversationTitle = ""
+                                conversationBrief = ""
+                                showCreateConversation = false
                             } catch (e: Exception) {
-                                error = e.message ?: "Project tidak dapat dibuat."
+                                error = e.message ?: "Conversation tidak dapat dibuat."
                             }
                         }
                     },
                 ) { Text("Buat") }
             },
-            dismissButton = { TextButton(onClick = { showCreateProject = false }) { Text("Batal") } },
+            dismissButton = { TextButton(onClick = { showCreateConversation = false }) { Text("Batal") } },
+        )
+    }
+
+    val target = transferTarget
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { if (!transferring) transferTarget = null },
+            title = { Text("Transfer ke Studio") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(target.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                    Text(
+                        "Aset, komposisi, dan konten yang dipilih akan disalin ke Studio dengan provenance Workspace/Conversation ini.",
+                        fontSize = 11.sp,
+                        color = colors.textSecondary,
+                    )
+                    if (transferLoading) {
+                        Text("Memuat output Conversation...", fontSize = 11.sp, color = colors.textSecondary)
+                    }
+                    if (!transferError.isNullOrBlank()) {
+                        Text(transferError.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
+                    }
+                    transferOutputs?.let { outputs ->
+                        Text("Aset: ${selectedAssetIds.size}", fontSize = 11.sp, color = colors.textPrimary)
+                        Text("Komposisi: ${selectedEditIds.size}", fontSize = 11.sp, color = colors.textPrimary)
+                        Text("Konten: ${selectedContentIds.size}", fontSize = 11.sp, color = colors.textPrimary)
+                        val total = selectedAssetIds.size + selectedEditIds.size + selectedContentIds.size
+                        if (total == 0) {
+                            Text(
+                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Tambahkan lewat Chat terlebih dahulu.",
+                                fontSize = 11.sp,
+                                color = colors.textSecondary,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                val total = selectedAssetIds.size + selectedEditIds.size + selectedContentIds.size
+                TextButton(
+                    enabled = !transferring && !transferLoading && total > 0,
+                    onClick = {
+                        scope.launch {
+                            transferring = true
+                            transferError = null
+                            try {
+                                val session = StudioRepository.transferConversationToStudio(
+                                    workspaceId = workspaceId,
+                                    conversationId = target.id,
+                                    assetIds = selectedAssetIds.toList(),
+                                    editIds = selectedEditIds.toList(),
+                                    contentIds = selectedContentIds.toList(),
+                                )
+                                val title = session?.optString("title").orEmpty().ifBlank { "Studio" }
+                                notice = "Output ditransfer ke Studio: $title"
+                                transferTarget = null
+                            } catch (e: Exception) {
+                                transferError = e.message ?: "Transfer ke Studio gagal."
+                            } finally {
+                                transferring = false
+                            }
+                        }
+                    },
+                ) { Text(if (transferring) "Mentransfer..." else "Transfer") }
+            },
+            dismissButton = {
+                TextButton(enabled = !transferring, onClick = { transferTarget = null }) { Text("Batal") }
+            },
         )
     }
 }
 
 @Composable
-private fun CsNextProjectCard(project: CsNextProjectSummary, onClick: () -> Unit) {
+private fun CsNextConversationCard(
+    conversation: CsNextConversationSummary,
+    onOpen: () -> Unit,
+    onTransfer: () -> Unit,
+) {
     val colors = StudioPalette.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
             .clip(RoundedCornerShape(10.dp)).background(colors.surface)
             .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
+            .clickable(onClick = onOpen)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(project.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-        if (project.brief.isNotBlank()) {
-            Text(project.brief, fontSize = 11.sp, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(conversation.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+        if (conversation.brief.isNotBlank()) {
+            Text(conversation.brief, fontSize = 11.sp, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Text(project.status.uppercase(), fontSize = 9.sp, color = colors.textSecondary)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = conversation.status.uppercase() +
+                    if (conversation.migratedFrom.isNotBlank()) " · dipindahkan dari Project lama" else "",
+                fontSize = 9.sp,
+                color = colors.textSecondary,
+            )
+            TextButton(onClick = onTransfer) { Text("Ke Studio") }
+        }
     }
 }

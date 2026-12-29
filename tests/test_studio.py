@@ -111,6 +111,14 @@ class StudioSessionTests(StudioBase):
             workspace["id"], conversation["id"], "Naskah", content_type="article",
             body="Isi naskah", status="draft",
         )
+        from engine.csnext_tools import execute_csnext_tool
+        outputs = json.loads(execute_csnext_tool({
+            "operation": "list_conversation_outputs",
+            "workspace_id": workspace["id"], "conversation_id": conversation["id"],
+        }))
+        self.assertEqual([item["id"] for item in outputs["assets"]], [asset["id"]])
+        self.assertEqual([item["id"] for item in outputs["compositions"]], [edit["id"]])
+        self.assertEqual([item["id"] for item in outputs["content"]], [content["id"]])
         session = studio.transfer_from_workspace(
             workspace["id"], conversation["id"],
             title="Transfer Studio", asset_ids=[asset["id"]],

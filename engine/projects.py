@@ -169,10 +169,11 @@ def get_project(workspace_id: str, project_id: str) -> dict[str, Any]:
     return record
 
 
-def list_projects(workspace_id: str) -> list[dict[str, Any]]:
+def list_projects(workspace_id: str, *, include_conversations: bool = False) -> list[dict[str, Any]]:
     root = _project_root(workspace_id)
     if not root.exists():
         return []
+    conversations_dir = _workspace_dir(workspace_id) / "conversations"
     records: list[dict[str, Any]] = []
     for child in root.iterdir():
         if child.is_symlink() or not child.is_dir():
@@ -180,6 +181,11 @@ def list_projects(workspace_id: str) -> list[dict[str, Any]]:
         try:
             resolved = child.resolve(strict=True)
             if resolved.parent != root:
+                continue
+            # Records owned by a Workspace Conversation are exposed through the
+            # Conversation API, not through the legacy Project listing.
+            conversation_record = conversations_dir / child.name / "conversation.json"
+            if conversation_record.exists() and not include_conversations:
                 continue
             record = _read_project_record(resolved)
             if record.get("workspace_id") == workspace_id and record.get("id") == child.name:

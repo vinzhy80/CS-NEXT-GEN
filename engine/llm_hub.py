@@ -1029,6 +1029,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "list_workspaces", "create_workspace", "get_workspace",
                 "list_conversations", "create_conversation", "get_conversation", "update_conversation",
                 "list_conversation_messages", "append_conversation_message", "migrate_legacy_projects",
+                "list_conversation_outputs", "list_assets",
                 "list_studio_sessions", "create_studio_session", "get_studio_session", "update_studio_session",
                 "list_studio_messages", "append_studio_message", "transfer_to_studio",
                 "list_studio_assets", "get_studio_asset", "list_studio_compositions",

@@ -5083,6 +5083,20 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const csNextConversationOutputsMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)\/outputs$/);
+  if (req.method === 'GET' && csNextConversationOutputsMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'list_conversation_outputs',
+        workspace_id: decodeURIComponent(csNextConversationOutputsMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationOutputsMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca output Conversation' });
+    }
+  }
+
   const csNextConversationTransferMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)\/transfer$/);
   if (req.method === 'POST' && csNextConversationTransferMatch) {
     let body = {};

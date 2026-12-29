@@ -101,6 +101,9 @@ object StudioApiClient {
     fun putBlocking(path: String, payload: JSONObject, timeoutMs: Int = 45_000): StudioApiResponse =
         execute("PUT", path, payload.toString(), timeoutMs)
 
+    fun patchBlocking(path: String, payload: JSONObject, timeoutMs: Int = 45_000): StudioApiResponse =
+        execute("PATCH", path, payload.toString(), timeoutMs)
+
     fun deleteBlocking(path: String, timeoutMs: Int = 45_000): StudioApiResponse =
         execute("DELETE", path, null, timeoutMs)
 

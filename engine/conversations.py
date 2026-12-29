@@ -177,11 +177,13 @@ def migrate_legacy_projects(workspace_id: str) -> dict[str, Any]:
     root = _conversation_root(workspace_id, create=True)
     migrated: list[str] = []
     already: list[str] = []
-    for project in list_projects(workspace_id):
+    for project in list_projects(workspace_id, include_conversations=True):
         directory = root / project["id"].lower()
         record_path = directory / "conversation.json"
         if record_path.is_file() and not record_path.is_symlink():
-            already.append(project["id"])
+            existing_record = _read_conversation(directory)
+            if existing_record.get("migrated_from") == "legacy_project":
+                already.append(project["id"])
             continue
         directory.mkdir(mode=0o700, exist_ok=True)
         record = _conversation_record(

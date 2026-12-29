@@ -48,6 +48,7 @@ import com.contentstudio.app.ui.screens.gallery.GalleryScreen
 import com.contentstudio.app.ui.screens.home.HomeScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
+import com.contentstudio.app.ui.screens.studio.StudioScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.CsNextWorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceListScreen
@@ -128,6 +129,7 @@ fun AppShell(
         when (tab) {
             StudioTab.CHAT -> goRoot(StudioRoute.Chat)
             StudioTab.HOME -> goRoot(StudioRoute.Home)
+            StudioTab.STUDIO -> goRoot(StudioRoute.Studio)
             StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
             StudioTab.WORKSPACE -> when (route) {
                 is StudioRoute.Workspace -> {
@@ -170,7 +172,7 @@ fun AppShell(
                 }
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery -> goRoot(StudioRoute.Home)
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Home)
 
             is StudioRoute.Chat -> {
                 if (stack.size > 1) {
@@ -206,6 +208,7 @@ fun AppShell(
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
+        is StudioRoute.Studio,
         is StudioRoute.Gallery -> true
 
         else -> false
@@ -310,6 +313,10 @@ fun AppShell(
                     onOpenChat = { push(StudioRoute.Chat) },
                 )
 
+                is StudioRoute.Studio -> StudioScreen(
+                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
+                )
+
                 is StudioRoute.Gallery -> GalleryScreen()
 
                 is StudioRoute.Settings -> SettingsHomeScreen(
@@ -363,6 +370,7 @@ fun AppShell(
                     is StudioRoute.Chat -> StudioTab.CHAT
                     is StudioRoute.Gallery -> StudioTab.GALLERY
                     is StudioRoute.Workspace, is StudioRoute.WorkspaceList, is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
+                    is StudioRoute.Studio -> StudioTab.STUDIO
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },

@@ -110,6 +110,23 @@ data class CsNextProjectSummary(
     val status: String,
 )
 
+data class CsNextConversationSummary(
+    val id: String,
+    val title: String,
+    val brief: String,
+    val status: String,
+    val kind: String,
+    val migratedFrom: String,
+)
+
+data class StudioSessionSummary(
+    val id: String,
+    val title: String,
+    val description: String,
+    val status: String,
+    val updatedAt: String,
+)
+
 /**
  * SSOT data studio. Setiap mutasi memperbarui StateFlow lebih dulu (optimistic),
  * lalu menyegarkan ulang dari server agar UI tidak pernah menampilkan data zombie.
@@ -134,6 +151,12 @@ object StudioRepository {
 
     private val _csNextProjects = MutableStateFlow<Map<String, List<CsNextProjectSummary>>>(emptyMap())
     val csNextProjects: StateFlow<Map<String, List<CsNextProjectSummary>>> = _csNextProjects.asStateFlow()
+
+    private val _csNextConversations = MutableStateFlow<Map<String, List<CsNextConversationSummary>>>(emptyMap())
+    val csNextConversations: StateFlow<Map<String, List<CsNextConversationSummary>>> = _csNextConversations.asStateFlow()
+
+    private val _studioSessions = MutableStateFlow<List<StudioSessionSummary>>(emptyList())
+    val studioSessions: StateFlow<List<StudioSessionSummary>> = _studioSessions.asStateFlow()
 
     private val csNextWorkspaceMutex = Mutex()
 
@@ -289,6 +312,172 @@ object StudioRepository {
             if (!response.isOk) throw IllegalStateException(response.error)
             response.optJSONObject("result")
         }
+
+    // ── Conversation sebagai unit kerja durable di Workspace ───────────────
+
+    suspend fun refreshCsNextConversations(workspaceId: String): List<CsNextConversationSummary> =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.getBlocking(
+                "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations"
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            val rows = response.optJSONObject("result")?.optJSONArray("conversations") ?: JSONArray()
+            val parsed = (0 until rows.length()).mapNotNull { index ->
+                rows.optJSONObject(index)?.let { row ->
+                    val id = row.optString("id").trim()
+                    val title = row.optString("title").trim()
+                    if (id.isBlank() || title.isBlank()) null else CsNextConversationSummary(
+                        id = id,
+                        title = title,
+                        brief = row.optString("brief"),
+                        status = row.optString("status", "draft"),
+                        kind = row.optString("kind", "workspace"),
+                        migratedFrom = row.optString("migrated_from", ""),
+                    )
+                }
+            }
+            _csNextConversations.value = _csNextConversations.value + (workspaceId to parsed)
+            parsed
+        }
+
+    suspend fun createCsNextConversation(
+        workspaceId: String,
+        title: String,
+        brief: String = "",
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.postBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations",
+            JSONObject().put("title", title).put("brief", brief),
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshCsNextConversations(workspaceId)
+        response.optJSONObject("result")
+    }
+
+    suspend fun getConversationOutputs(workspaceId: String, conversationId: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.getBlocking(
+                "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/outputs"
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
+    suspend fun transferConversationToStudio(
+        workspaceId: String,
+        conversationId: String,
+        title: String = "",
+        assetIds: List<String> = emptyList(),
+        editIds: List<String> = emptyList(),
+        contentIds: List<String> = emptyList(),
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            if (title.isNotBlank()) put("title", title.trim())
+            put("asset_ids", JSONArray(assetIds))
+            put("edit_ids", JSONArray(editIds))
+            put("content_ids", JSONArray(contentIds))
+        }
+        val response = StudioApiClient.postBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/transfer",
+            payload,
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshStudioSessions()
+        response.optJSONObject("result")
+    }
+
+    // ── Studio mandiri (sesi editing, chat, aset, komposisi) ───────────────
+
+    suspend fun refreshStudioSessions(): List<StudioSessionSummary> = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking("/csnext/studio/sessions")
+        if (!response.isOk) throw IllegalStateException(response.error)
+        val rows = response.optJSONObject("result")?.optJSONArray("sessions") ?: JSONArray()
+        val parsed = (0 until rows.length()).mapNotNull { index ->
+            rows.optJSONObject(index)?.let { row ->
+                val id = row.optString("id").trim()
+                val title = row.optString("title").trim()
+                if (id.isBlank() || title.isBlank()) null else StudioSessionSummary(
+                    id = id,
+                    title = title,
+                    description = row.optString("description"),
+                    status = row.optString("status", "active"),
+                    updatedAt = row.optString("updated_at", row.optString("created_at")),
+                )
+            }
+        }
+        _studioSessions.value = parsed
+        parsed
+    }
+
+    suspend fun createStudioSession(title: String, description: String = ""): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.postBlocking(
+                "/csnext/studio/sessions",
+                JSONObject().put("title", title).put("description", description),
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            refreshStudioSessions()
+            response.optJSONObject("result")
+        }
+
+    suspend fun getStudioSession(studioId: String): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking("/csnext/studio/sessions/${Uri.encode(studioId)}")
+        if (!response.isOk) throw IllegalStateException(response.error)
+        response.optJSONObject("result")
+    }
+
+    suspend fun listStudioMessages(studioId: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/messages"
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        val rows = response.optJSONObject("result")?.optJSONArray("messages") ?: JSONArray()
+        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+
+    suspend fun appendStudioMessage(studioId: String, role: String, content: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.postBlocking(
+                "/csnext/studio/sessions/${Uri.encode(studioId)}/messages",
+                JSONObject().put("role", role).put("content", content),
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
+    suspend fun listStudioAssets(studioId: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/assets"
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        val rows = response.optJSONObject("result")?.optJSONArray("assets") ?: JSONArray()
+        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+
+    suspend fun listStudioCompositions(studioId: String): List<JSONObject> = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.getBlocking(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions"
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        val rows = response.optJSONObject("result")?.optJSONArray("compositions") ?: JSONArray()
+        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+
+    suspend fun renderStudioComposition(studioId: String, compositionId: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.postBlocking(
+                "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions/${Uri.encode(compositionId)}/render",
+                JSONObject(),
+                120_000,
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
+    suspend fun studioAssetDownloadUrl(studioId: String, assetId: String): String =
+        StudioApiClient.absoluteUrl(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/assets/${Uri.encode(assetId)}/download"
+        )
 
     suspend fun refreshGallery(): GalleryTreeResult = withContext(Dispatchers.IO) {
         _galleryRefreshState.value = _galleryRefreshState.value.copy(loading = true, error = null)

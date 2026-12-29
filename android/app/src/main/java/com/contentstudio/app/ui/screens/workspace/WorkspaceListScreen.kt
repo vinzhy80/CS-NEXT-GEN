@@ -151,7 +151,7 @@ fun WorkspaceListScreen(
             if (csNextWorkspaces.isEmpty()) {
                 item {
                     Text(
-                        text = "Belum ada Workspace CS-next. Buat Workspace untuk menyimpan DNA, referensi, riset, dan Project.",
+                        text = "Belum ada Workspace. Buat Workspace untuk menyimpan DNA, referensi, riset, dan Conversation.",
                         fontFamily = FontFamily.SansSerif,
                         fontSize = 12.sp,
                         color = colors.textSecondary,
@@ -227,7 +227,7 @@ private fun CsNextWorkspaceCard(workspace: com.contentstudio.app.runtime.CsNextW
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = workspace.description.ifBlank { "DNA, referensi, riset, dan Projects" },
+                text = workspace.description.ifBlank { "DNA, referensi, riset, dan Conversation" },
                 fontSize = 11.sp,
                 color = colors.textSecondary,
                 maxLines = 2,

@@ -243,6 +243,7 @@ class ConversationBridgeTests(unittest.TestCase):
         self.assertTrue("csNextConversationsMatch" in source)
         self.assertTrue("operation: 'list_conversations'" in source)
         self.assertTrue("operation: 'append_conversation_message'" in source)
+        self.assertTrue("operation: 'list_conversation_outputs'" in source)
 
     def test_csnext_tool_conversation_operations_and_scope_alias(self):
         created = json.loads(execute_csnext_tool({
