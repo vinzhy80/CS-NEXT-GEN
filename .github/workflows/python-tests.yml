@@ -26,5 +26,10 @@ jobs:
       - name: Validate Android bridge JavaScript syntax
         run: node --check android/app/src/main/assets/studio-bridge.js
 
+      - name: Install media integration test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+
       - name: Run all Python unit tests
         run: python -m unittest discover -s tests -v
