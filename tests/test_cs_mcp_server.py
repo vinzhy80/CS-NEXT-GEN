@@ -13,7 +13,7 @@ from unittest.mock import patch
 from engine.csnext_mcp_server import TOOLS, _coverage_state_is_incomplete, handle_message, parse_args
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, update_reference
-from engine.workspaces import create_workspace
+from engine.workspaces import create_workspace, get_workspace
 
 def _inspection_fingerprint(workspace_id, project_id, reference_id):
     record = get_reference(workspace_id, project_id, reference_id)
@@ -127,7 +127,7 @@ class CSMCPServerTests(unittest.TestCase):
 
     def test_scoped_timeline_clip_and_track_tools_are_exposed_and_dispatched(self):
         from unittest.mock import patch
-        from engine import cs_mcp_server as server
+        from engine import csnext_mcp_server as server
 
         edit_id = "edit-1"
         track_id = "track-1"
