@@ -117,6 +117,37 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertEqual(route["model"], "provider/free-model:free")
 
+    def test_required_tools_excludes_public_text_only_provider(self):
+        provider = {
+            "id": "kilo", "label": "Kilo", "kind": "no-auth", "configured": True,
+            "models": [{
+                "id": "kilo-auto/free", "free": True, "auto_free": True,
+                "capabilities": {"multimodal": True, "tools": False},
+            }],
+        }
+        route = _route_for(provider, [], {
+            "requires_multimodal": False,
+            "requires_tools": True,
+            "requires_reasoning": False,
+        })
+        self.assertIsNone(route)
+
+    def test_required_tools_accepts_verified_tool_capable_free_model(self):
+        provider = {
+            "id": "openrouter", "label": "OpenRouter", "kind": "direct", "configured": True,
+            "models": [{
+                "id": "provider/free-tools:free", "free": True, "auto_free": True,
+                "capabilities": {"tools": True},
+            }],
+        }
+        route = _route_for(provider, [], {
+            "requires_multimodal": False,
+            "requires_tools": True,
+            "requires_reasoning": False,
+        })
+        self.assertIsNotNone(route)
+        self.assertEqual(route["model"], "provider/free-tools:free")
+
     def test_optional_local_endpoint_is_manual_only(self):
         cfg = pc.default_config()
         cfg["local"]["ollama"] = {
