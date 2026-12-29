@@ -266,8 +266,15 @@ object ChatController {
     }
 
     /** Set an isolated CS-next Workspace context; legacy workspace state is not reused. */
-    fun setCsNextWorkspaceContext(workspaceId: String?) {
-        LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspaceId)
+    fun setCsNextWorkspaceContext(workspaceId: String?, projectId: String? = null) {
+        LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspaceId, projectId)
+        // A Workspace switch is a hard conversation boundary. Keep old sessions
+        // and their background jobs intact, but never leave their messages active.
+        synchronized(sendLock) {
+            sessionLoadGeneration.invalidatePendingRequests()
+            _activeSessionId.value = ""
+        }
+        publishToActiveFlow("")
     }
 
     fun setChatMode(mode: String) {
@@ -442,6 +449,8 @@ object ChatController {
                                         updatedAt = item.optLong("updated_at", 0L),
                                         messageCount = count,
                                         workspace = item.optString("workspace", ""),
+                                        csNextWorkspaceId = item.optString("csnext_workspace_id", ""),
+                                        csNextProjectId = item.optString("csnext_project_id", ""),
                                     )
                                 )
                             }
