@@ -1,47 +1,54 @@
 # Agent Runtime
 
-## Production Android Chat path
-
-The Android Chat currently runs through the CS-owned local runtime:
+## Current implementation facts
+The production Android Chat currently uses the CS-owned local runtime:
 - `android/app/src/main/assets/studio-bridge.js` — authenticated loopback bridge and Python process boundary.
 - `engine/studio_cli.py` — application CLI and tool entrypoint.
 - `engine/llm_hub.py` — provider request/stream handling, strict tool-call validation and tool dispatch.
-- `engine/provider_config.py` and `engine/provider_registry.json` — provider and model catalogue, credentials, capabilities and connection checks.
+- `engine/provider_config.py` and `engine/provider_registry.json` — provider/model catalogue, credentials, capabilities and connection checks.
 - `engine/task_router.py` — task-aware Auto Router.
-- `engine/csnext_tools.py` — allowlisted access to CS-next Workspace, Project, research, plan, edit, QC, content and export modules.
+- `engine/csnext_tools.py` — allowlisted access to current CS-next domain operations.
 
-The Cybara framework, Cybara gateway and Cybara binaries are not runtime dependencies. Useful product capabilities are implemented as CS-owned domain modules and tool handlers.
+The Cybara framework, gateway and binaries are not runtime dependencies. Useful product capabilities must be implemented as CS-owned domain modules and explicit tool handlers.
+
+## Required product interaction model
+The product architecture is defined in `docs/architecture/PRODUCT_CONSTITUTION.md`:
+- Each Workspace owns a dedicated content-production Conversation and its DNA/context.
+- Studio is a standalone editing environment with its own editing Chat.
+- There is no second user-facing Project layer. Existing Project-scoped persistence, identifiers and APIs are transitional implementation details that must be migrated, adapted or hidden behind the Workspace/Conversation model without losing user data.
+- Workspace-to-Studio transfer is explicit and must preserve source identity, assets, metadata and provenance.
+- Studio editing capabilities are independently invocable; do not impose a fixed image/video/audio processing sequence.
+
+## Integration status — do not overstate
+The current Android Chat request path uses `llm_hub.py` and `studio_cli.py`. `engine/agent_orchestrator.py` provides a separate provider-agnostic bounded run lifecycle with durable state, legacy Workspace/Project scope, allowlisted tools, approval gates, cancellation and recovery; `engine/agent_runtime.py` wires that core to its model adapter.
+
+The standalone orchestrator has not replaced the Android Chat execution loop unless and until that integration is implemented and verified. Likewise, the existence of CS-next research, planning, editing, render or QC modules does not prove that all are exposed through complete end-to-end Android workflows.
 
 ## Provider policy
+- Auto Router may select only explicitly verified free models with capabilities suitable for the task.
+- Paid models are available only through explicit user selection/opt-in and must be visibly labelled.
+- No automatic paid selection or silent paid fallback.
+- Any future paid-auto fallback requires a separate explicit setting, visible cost disclosure, provider-side spending controls and reliable usage accounting.
+- App-private file permissions are not equivalent to Android Keystore encryption. Describe credential protection accurately.
+- Never claim a provider is configured or working without a real successful connection check.
+- Provider credentials must never be written to agent run records, logs or exported content.
 
-- Auto Router selects only explicitly verified free models with suitable capabilities.
-- Paid models are available for explicit manual selection and are labelled as paid in the model picker.
-- No automatic paid selection or silent paid fallback is permitted.
-- A future paid-auto fallback requires an explicit setting, visible cost disclosure, provider-side spend limit and usage accounting.
-- API keys are stored in the app-private runtime configuration with restrictive file permissions; this is sandbox protection, not Android Keystore encryption.
-- Provider credentials are never written to agent run records or exported content.
+## Tool and security boundary
+- Expose fixed allowlisted domain operations only. Do not expose arbitrary shell commands, arbitrary filesystem paths, arbitrary Python execution or unrestricted network requests to the model.
+- Validate Workspace and Conversation ownership/scope on every operation. During migration, legacy Project identifiers may exist internally, but must not reappear as a duplicate user-facing product concept.
+- Destructive actions, publishing and consequential external account mutations require approval originating from a user-initiated UI action. A model-provided flag is not proof of consent.
+- External publication remains separate from manual export unless an explicitly approved publishing integration is implemented.
 
-## Standalone orchestration core
+## Persistence, jobs and migration
+- Persist conversations, research/evidence, references, assets, edits, render jobs, outputs and provenance in app-private storage with recoverable state.
+- Long-running jobs need progress, bounded retries, cancellation, restart recovery and clear error states.
+- Migrate legacy Project-scoped records into Conversation/workspace-aligned ownership safely. Preserve identifiers as internal migration references if needed; never silently discard user data.
+- Keep CS-next data separated from legacy CS schemas until an explicit validated migration exists.
+- Preserve the render-worker ownership contract: the Android Node bridge starts one persistent `engine/render_queue_worker.py`; short-lived API/Chat subprocesses set `CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER=1`, persist jobs without starting daemon worker threads, and propagate cancellation through durable state.
+- Do not introduce concurrent render workers or break process locking and cross-process cancellation.
 
-`engine/agent_orchestrator.py` provides a provider-agnostic bounded run lifecycle with durable state, Workspace/Project scope, allowlisted tools, approval gates, cancellation and recovery. `engine/agent_runtime.py` wires that core to the hybrid model adapter.
+## Runtime target
+The product target is a private embedded ARM64 Debian-compatible Linux userspace managed by the APK. If the current bootstrap is a pinned Termux bootstrap rather than an actual Debian root filesystem, that is an acceptance gap. Do not describe it as Debian until verified. Core operation must not depend on a separately installed Termux app, root, ADB or a hosted Vercel/Replit runtime.
 
-This standalone orchestrator is present as an application-owned orchestration core, but the current Android Chat request path still uses `llm_hub.py` and `studio_cli.py`. Do not claim that the standalone `AgentOrchestrator` has replaced the Chat execution loop until that integration is implemented and verified.
-
-## CS-next domain tool boundary
-
-`csnext_workspace` exposes a fixed operation allowlist. It cannot execute shell commands, arbitrary paths, arbitrary Python, network requests or third-party publication. Each operation validates Workspace and Project identifiers through the domain modules. Content approval requires an explicit confirmation flag. External publication is not exposed by this tool.
-
-CS-next data is persisted under `CSNEXT_DATA_DIR` in the private embedded runtime, separate from legacy CS Workspace folders to avoid mixing the two schemas.
-
-## Migration and lifecycle
-
-- Do not port Cybara binaries, gateway services, clients, registration scripts or Cybara-specific configuration.
-- Port useful domain operations as CS-NEXT-GEN modules and explicit tool handlers.
-- Keep run state durable and bounded. Provider credentials must not enter run JSON.
-- Destructive actions, publishing and other consequential external actions require explicit user approval.
-- Report PASS, FAIL, NOT VERIFIED and SKIPPED only with evidence from the exact commit and runtime.
-
-
-## Render worker lifecycle
-
-The Android Node bridge starts one persistent `engine/render_queue_worker.py` process. Short-lived Python API and Chat subprocesses set `CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER=1`, persist render jobs without starting daemon threads, and leave scheduling to the persistent worker. The worker scans Workspace/Project render queues, recovers abandoned leases, and executes queued timeline/media jobs. Cancellation is propagated through the durable `cancel_requested` flag so the worker can observe requests made by a different process.
+## Verification language
+Use PASS, FAIL, NOT VERIFIED and SKIPPED accurately. A source file, test file, successful compile, server start, workflow submission or artifact upload alone is not proof of end-to-end product completion. Every claim must identify the exact commit/runtime/device and the check actually performed.
