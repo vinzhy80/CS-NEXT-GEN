@@ -47,7 +47,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun WorkspaceListScreen(
     modifier: Modifier = Modifier,
-    onOpenWorkspace: (String) -> Unit,
     onOpenCsNextWorkspace: (String) -> Unit,
 ) {
     val colors = StudioPalette.current
@@ -189,73 +188,6 @@ fun WorkspaceListScreen(
             },
             error = createError,
         )
-    }
-}
-
-@Composable
-private fun WorkspaceCard(workspace: WorkspaceSummary, onClick: () -> Unit) {
-    val colors = StudioPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .clickable { onClick() }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.pill),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = workspace.name.take(2).uppercase(),
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textPrimary
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = workspace.name,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "${workspace.filesCount} proyek · ${formatStudioDate(workspace.updatedAt)}",
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 11.sp,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.pill)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-        ) {
-            Text(
-                text = workspace.aspectRatio,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = colors.textSecondary
-            )
-        }
     }
 }
 
