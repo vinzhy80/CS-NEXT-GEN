@@ -6,7 +6,7 @@ schedules, changes publication state, or claims that files were exported.
 from __future__ import annotations
 from typing import Any
 
-from engine.assets import get_asset
+from engine.asset_records import get_asset
 from engine.content import get_content
 from engine.workspace_accounts import get_workspace_account, is_account_linked
 from engine.workspace_assets import asset_rights_accepted
