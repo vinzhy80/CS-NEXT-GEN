@@ -58,6 +58,25 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
 
 
+    def test_workspace_dna_patch_is_proposal_only(self):
+        names = {tool["name"] for tool in TOOLS}
+        self.assertIn("cs.propose_workspace_dna_patch", names)
+        self.assertNotIn("cs.patch_workspace_dna", names)
+        before = get_workspace(self.workspace_id)["dna"]
+        response = handle_message({
+            "jsonrpc": "2.0", "id": 79, "method": "tools/call",
+            "params": {"name": "cs.propose_workspace_dna_patch", "arguments": {
+                "workspace_id": self.workspace_id,
+                "project_id": self.project_id,
+                "patch": {"identity": "Unapproved change"},
+            }},
+        }, self.scopes)
+        self.assertFalse(response["result"]["isError"], response)
+        proposal = json.loads(response["result"]["content"][0]["text"])
+        self.assertFalse(proposal["applied"])
+        self.assertTrue(proposal["requires_user_action"])
+        self.assertEqual(get_workspace(self.workspace_id)["dna"], before)
+
     def test_scoped_editing_tools_create_update_list_and_restore_revisions(self):
         def call(name, arguments, request_id):
             return handle_message({
