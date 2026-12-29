@@ -256,14 +256,16 @@ def _quota_ok(provider: str, usage_tracker: Any) -> bool:
         return True
 
 
-def _model_matches(model: Dict[str, Any], profile: Dict[str, Any]) -> bool:
+def _model_matches(
+    model: Dict[str, Any], profile: Dict[str, Any], *, is_cli: bool = False
+) -> bool:
     caps = model.get("capabilities") or {}
     if profile.get("requires_multimodal") and caps.get("multimodal") is not True:
         return False
-    # Production/agent tasks cannot be routed to a model that is known not to
-    # support function calling. A best-effort text-only provider is suitable
-    # for chat, not for a task whose completion depends on executing tools.
-    if profile.get("requires_tools") and caps.get("tools") is not True:
+    # Production/agent tasks cannot be routed to a non-CLI model unless tool
+    # calling is explicitly verified. CLI adapters provide their own tool
+    # execution contract and are exempt from provider API function-calling caps.
+    if profile.get("requires_tools") and not is_cli and caps.get("tools") is not True:
         return False
     return True
 
@@ -280,7 +282,7 @@ def _route_for(provider: Dict[str, Any], preferred_models: List[str],
     ordered: List[Dict[str, Any]] = []
     for mid in preferred_models:
         for m in models:
-            if m.get("id") == mid and _model_matches(m, profile):
+            if m.get("id") == mid and _model_matches(m, profile, is_cli=is_cli):
                 ordered.append(m)
     for m in models:
         if m not in ordered and _model_matches(m, profile):
