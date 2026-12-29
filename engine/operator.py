@@ -707,6 +707,20 @@ def execute_local_tool(name: str, args: Dict[str, Any], session: Dict[str, Any])
         cli_args = args.get("args", [])
         if not isinstance(cli_args, list) or not all(isinstance(a, str) for a in cli_args):
             return "[ERR] Argumen run_studio_cli harus berupa array string."
+        normalized = [item.strip().lower() for item in cli_args]
+        command = normalized[0] if normalized else ""
+        action = normalized[1] if len(normalized) > 1 else ""
+        if command == "project" and action == "delete":
+            return "[BLOCKED] Penghapusan Project memerlukan persetujuan eksplisit pengguna melalui UI."
+        if command == "memory" and action == "remove":
+            return "[BLOCKED] Penghapusan memory memerlukan persetujuan eksplisit pengguna."
+        if command == "topic-history" and action in {"record", "set-status"}:
+            if any(normalized[index:index + 2] == ["--status", value]
+                   for index in range(len(normalized) - 1)
+                   for value in ("published", "deleted")):
+                return "[BLOCKED] AI tidak boleh menandai konten published/deleted. Pengguna mengonfirmasi status akhir secara manual."
+        if command in {"upload", "post", "schedule", "social-upload", "social-post"}:
+            return "[BLOCKED] Publikasi eksternal tidak tersedia; gunakan paket posting manual dan persetujuan pengguna."
         cli_py = os.path.join(_script_dir, "studio_cli.py")
         cmd = [sys.executable, cli_py] + list(cli_args)
         bridge_token = _read_bridge_cli_token()
