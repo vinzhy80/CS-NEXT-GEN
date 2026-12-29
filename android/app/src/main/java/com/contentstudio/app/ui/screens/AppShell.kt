@@ -287,6 +287,7 @@ fun AppShell(
                         } else {
                             "Gunakan Project ID $projectId sebagai konteks kerja aktif."
                         }
+                        ChatController.setCsNextWorkspaceContext(route.id)
                         ChatController.setDraftPrompt(
                             "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $projectContext Jangan membuat Workspace atau Project baru kecuali diminta."
                         )
