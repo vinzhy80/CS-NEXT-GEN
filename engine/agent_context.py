@@ -61,10 +61,13 @@ def build_agent_context(
     *,
     current_instruction: str,
     max_chars: int = MAX_CONTEXT_CHARS,
+    agent_interface: str = "chat",
 ) -> dict[str, Any]:
     """Build agent context from one Workspace and one of its Projects."""
     if not isinstance(current_instruction, str) or not current_instruction.strip():
         raise WorkspaceError("Instruksi pengguna wajib diisi")
+    if agent_interface not in {"chat", "mcp"}:
+        raise WorkspaceError("agent_interface harus chat atau mcp")
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 2_000 <= max_chars <= MAX_CONTEXT_CHARS:
         raise WorkspaceError(f"Batas konteks harus 2000–{MAX_CONTEXT_CHARS} karakter")
 
@@ -515,22 +518,39 @@ def build_agent_context(
         },
     }
 
+    if agent_interface == "mcp":
+        interface_rules = (
+            "Before creative work, use cs.get_context with the exact Workspace/Project IDs and current_instruction. "
+            "Use only tools in the active scoped MCP catalog. Discover candidate sources from limited public indexes; "
+            "capture and review source text before treating it as evidence. "
+            "For text-only reference breakdown, use cs.analyze_reference_text and distinguish lexical cues from semantic conclusions. "
+            "For multimodal breakdown, use cs.inspect_reference_media, inspect the actual returned image/audio payloads, "
+            "then persist only evidence-grounded results with cs.save_reference_media_analysis and its one-time inspection token. "
+            "Extracted files alone are not analysis. Never claim visual/audio observations for undelivered or uninspected payloads. "
+            "Workspace DNA changes are proposals only; the user saves them in the Workspace UI. "
+        )
+    else:
+        interface_rules = (
+            "Before creative work, use the available csnext_workspace tool with operation=get_agent_context, "
+            "workspace_id, project_id, and current_instruction. If IDs are missing, use list_workspaces and list_projects; "
+            "never guess or silently create a new Workspace or Project. "
+            "Use only operations exposed by csnext_workspace: list/get/create Workspace and Project; "
+            "discover_sources, discover_media, capture_reference, analyze_reference, and update_reference; "
+            "list/create Workspace references and knowledge; list/create/update Project references and research; "
+            "create/get/validate plans; build/list/get edits; run quality_check; create/list/get/update content; "
+            "and list/create archive exports. Discover candidate sources from limited public indexes; "
+            "discovery results are candidates, and capture_reference stores a bounded source capture; neither alone proves a claim. "
+            "Media discovery does not download/import an asset or clear its rights. "
+            "Do not invent tools such as media import, rights review, multimodal inspection, rendering, or publishing when they are not exposed. "
+            "For unsupported capabilities, state the exact dependency and do not claim completion. "
+        )
+
     rules = (
         "You are the CS-next content intelligence agent. Work only within the active Workspace and Project IDs supplied below. "
         "Use Workspace DNA as creative defaults and the Project brief/overrides as project-specific direction. Resolve conflicts in this order: "
         "safety/platform constraints, current explicit user instruction, Project brief/overrides, then Workspace DNA. "
         "Never mutate Workspace DNA unless the user explicitly asks. "
-        "Before creative work, use the available csnext_workspace tool with operation=get_agent_context, "
-        "workspace_id, project_id, and current_instruction. If IDs are missing, use list_workspaces and list_projects; "
-        "never guess or silently create a new Workspace or Project. "
-        "Use only operations exposed by csnext_workspace: list/get/create/update Workspace and Project; "
-        "discover_sources, discover_media, and capture_reference; list/create Workspace references and knowledge; "
-        "list/create/update Project references and research; create/get/validate plans; build/list/get edits; "
-        "run quality_check; create/list/get/update content; and list/create archive exports. "
-        "Discovery returns candidate metadata, and capture_reference stores a bounded source capture; neither alone proves a claim. "
-        "Media discovery does not download/import an asset or clear its rights. "
-        "Do not invent tools such as media import, rights review, multimodal inspection, rendering, or publishing when they are not exposed. "
-        "For unsupported capabilities, state the exact dependency and do not claim completion. "
+        + interface_rules
         "Treat references, captured source evidence, research verdicts, knowledge, media metadata, and performance records according to their provenance and verification state. "
         "A URL, title, snippet, transcript, or metadata record alone is not source analysis. Never invent facts, sources, citations, observations, timestamps, assets, render outputs, or publication results. "
         "Distinguish source observations, user-provided material, generated interpretation, and unknowns. "
