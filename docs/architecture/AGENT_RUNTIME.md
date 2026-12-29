@@ -1,26 +1,42 @@
 # Agent Runtime
 
-CS-NEXT-GEN uses an application-owned, provider-agnostic Agent Orchestrator. It replaces the Cybara framework and gateway dependency.
+## Production Android Chat path
 
-## Runtime boundary
+The Android Chat currently runs through the CS-owned local runtime:
+- `android/app/src/main/assets/studio-bridge.js` — authenticated loopback bridge and Python process boundary.
+- `engine/studio_cli.py` — application CLI and tool entrypoint.
+- `engine/llm_hub.py` — provider request/stream handling, strict tool-call validation and tool dispatch.
+- `engine/provider_config.py` and `engine/provider_registry.json` — provider and model catalogue, credentials, capabilities and connection checks.
+- `engine/task_router.py` — task-aware Auto Router.
+- `engine/csnext_tools.py` — allowlisted access to CS-next Workspace, Project, research, plan, edit, QC, content and export modules.
 
-- The orchestrator owns durable run lifecycle, Workspace/Project scope, bounded tool calls, approvals, cancellation and recovery.
-- Model inference is injected through the existing CS provider/model routing layer. The orchestrator does not bundle a model, API key, CLI agent, or paid service.
-- Provider routing must expose only models explicitly verified as free when the user has not approved paid usage. No silent paid fallback is permitted.
-- Domain tools are registered by the application through an allowlist. No arbitrary shell, dynamic imports, or unrestricted filesystem tools are exposed to model calls.
-- Publishing, destructive edits, and other consequential operations require explicit user approval.
-- Run state is stored atomically as JSON without provider credentials.
+The Cybara framework, Cybara gateway and Cybara binaries are not runtime dependencies. Useful product capabilities are implemented as CS-owned domain modules and tool handlers.
 
-## Model adapter contract
+## Provider policy
 
-The injected model callable receives the conversation messages and the registered tool descriptions. It returns either a final text response or one allowlisted tool call with JSON arguments. Provider-specific request/response translation belongs in the adapter, not in orchestration.
+- Auto Router selects only explicitly verified free models with suitable capabilities.
+- Paid models are available for explicit manual selection and are labelled as paid in the model picker.
+- No automatic paid selection or silent paid fallback is permitted.
+- A future paid-auto fallback requires an explicit setting, visible cost disclosure, provider-side spend limit and usage accounting.
+- API keys are stored in the app-private runtime configuration with restrictive file permissions; this is sandbox protection, not Android Keystore encryption.
+- Provider credentials are never written to agent run records or exported content.
 
-## Lifecycle
+## Standalone orchestration core
 
-`queued/running -> awaiting_approval -> running -> completed|failed|denied|cancelled`
+`engine/agent_orchestrator.py` provides a provider-agnostic bounded run lifecycle with durable state, Workspace/Project scope, allowlisted tools, approval gates, cancellation and recovery. `engine/agent_runtime.py` wires that core to the hybrid model adapter.
 
-Runs are scoped by Workspace and optionally Project. The maximum tool-call loop is bounded. Tool output is truncated before being persisted in conversation context.
+This standalone orchestrator is present as an application-owned orchestration core, but the current Android Chat request path still uses `llm_hub.py` and `studio_cli.py`. Do not claim that the standalone `AgentOrchestrator` has replaced the Chat execution loop until that integration is implemented and verified.
 
-## Migration rule
+## CS-next domain tool boundary
 
-Do not port Cybara binaries, gateway services, Cybara clients, Cybara provider registration scripts, or Cybara-specific configuration. Port useful domain operations as CS-NEXT-GEN tool handlers.
+`csnext_workspace` exposes a fixed operation allowlist. It cannot execute shell commands, arbitrary paths, arbitrary Python, network requests or third-party publication. Each operation validates Workspace and Project identifiers through the domain modules. Content approval requires an explicit confirmation flag. External publication is not exposed by this tool.
+
+CS-next data is persisted under `CSNEXT_DATA_DIR` in the private embedded runtime, separate from legacy CS Workspace folders to avoid mixing the two schemas.
+
+## Migration and lifecycle
+
+- Do not port Cybara binaries, gateway services, clients, registration scripts or Cybara-specific configuration.
+- Port useful domain operations as CS-NEXT-GEN modules and explicit tool handlers.
+- Keep run state durable and bounded. Provider credentials must not enter run JSON.
+- Destructive actions, publishing and other consequential external actions require explicit user approval.
+- Report PASS, FAIL, NOT VERIFIED and SKIPPED only with evidence from the exact commit and runtime.
