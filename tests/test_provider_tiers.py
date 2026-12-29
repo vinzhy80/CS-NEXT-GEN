@@ -148,6 +148,22 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertEqual(route["model"], "provider/free-tools:free")
 
+    def test_cli_route_remains_eligible_for_tool_required_task(self):
+        provider = {
+            "id": "cline", "label": "Cline CLI", "kind": "cli", "configured": True,
+            "models": [{
+                "id": "default", "free": False,
+                "capabilities": {"tools": False},
+            }],
+        }
+        route = _route_for(provider, [], {
+            "requires_multimodal": False,
+            "requires_tools": True,
+            "requires_reasoning": False,
+        })
+        self.assertIsNotNone(route)
+        self.assertEqual(route["provider"], "cline")
+
     def test_optional_local_endpoint_is_manual_only(self):
         cfg = pc.default_config()
         cfg["local"]["ollama"] = {
