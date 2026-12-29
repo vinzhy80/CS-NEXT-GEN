@@ -367,6 +367,17 @@ object LinuxRuntimeManager {
     const val BRIDGE_PORT = 18950
     const val BRIDGE_BASE_URL = "http://127.0.0.1:$BRIDGE_PORT"
 
+    /** Match engine.workspace_paths.validate_workspace_name before constructing legacy paths. */
+    private fun requireWorkspaceName(value: String): String {
+        val name = value.trim()
+        val valid = name.isNotEmpty() && name !in setOf(".", "..") &&
+            '/' !in name && '\\' !in name &&
+            name.none { it.code < 32 || it.code == 127 } &&
+            File(name).name == name
+        require(valid) { "Nama workspace tidak valid" }
+        return name
+    }
+
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile
     private var setupInProgress = false
