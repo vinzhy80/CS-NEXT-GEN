@@ -64,13 +64,16 @@ def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
     raise ValueError("project_id wajib. Panggil list_projects untuk memperoleh ID.")
 
 
-def _safe_result(value: Any) -> str:
+def _safe_result(value: Any, *, max_chars: int = MAX_RESULT_CHARS) -> str:
     root = os.environ.get("CONTENTSTUDIO_ROOT", "")
     text = json.dumps(value, ensure_ascii=False, default=str)
     if root:
         text = text.replace(root, "[app-private]")
-    if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + "... [HASIL DIPOTONG]"
+    if len(text) > max_chars:
+        raise ValueError(
+            f"Hasil tool melebihi batas aman ({len(text)} > {max_chars} karakter); "
+            "persempit konteks atau ambil bagian yang relevan."
+        )
     return text
 
 
@@ -170,11 +173,15 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     if operation == "get_agent_context":
         from engine.agent_context import build_agent_context
         project_id = _resolve_project_id(workspace_id, args)
-        return _safe_result(build_agent_context(
+        context = build_agent_context(
             workspace_id,
             project_id,
             current_instruction=_required_text(args, "current_instruction"),
-        ))
+        )
+        # The system_prompt already contains the bounded JSON context. Do not
+        # duplicate the full context object in the tool result.
+        context.pop("context", None)
+        return _safe_result(context, max_chars=64_000)
 
     if operation == "update_project":
         from engine.projects import update_project
