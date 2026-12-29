@@ -51,3 +51,8 @@ The provider registry is the source of truth. Do not hardcode a provider list in
 ## Framework choice
 
 LiteLLM is a possible future gateway if central routing, additional providers, budgets and observability justify a separate service. LiteLLM is not a model host and does not make inference free. The current direct provider hub avoids an additional proxy/service in the embedded Android runtime while keeping provider routing behind a replaceable interface.
+
+
+## Spend-limit truth
+
+The app does not currently enforce a hard USD spend ceiling. Token/request usage records and catalogue price notes are not a billing meter. OpenRouter price notes are informational and can change; configure the provider's own key/workspace budget as the authoritative limit. Never represent the application as able to prevent provider-side charges once a paid request is sent.
