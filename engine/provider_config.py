@@ -929,8 +929,13 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
         row = (cfg.get("local") or {}).get(provider) or {}
         manual = str((row if isinstance(row, dict) else {}).get("model_id") or "").strip()
         if manual and resolve_base_url(provider, cfg):
-            model = _model(manual, manual, _caps(), None, free=True)
-            model["auto_free"] = True
+            model = _model(manual, manual, _caps(), None, free=False)
+            model["auto_free"] = False
+            model["billing_tier_status"] = "unknown"
+            model["billing_note"] = (
+                "Optional local/remote endpoint. Auto Router will not select it; "
+                "no on-device model is downloaded or installed."
+            )
             return [model]
         return []
     if provider == "custom":
@@ -948,7 +953,11 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     "fast",
                 ),
                 free=False,
-            ) | {"billing_note": "Custom endpoint: biaya dan kebijakan billing mengikuti penyedia endpoint. Periksa tarif sebelum digunakan."}]
+            ) | {
+                "auto_free": False,
+                "billing_tier_status": "unknown",
+                "billing_note": "Custom endpoint: biaya dan kebijakan billing mengikuti penyedia endpoint. Periksa tarif sebelum digunakan.",
+            }]
         return []
     verified = (cfg.get("verified_models") or {}).get(provider)
     if not isinstance(verified, list):
@@ -1075,6 +1084,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             m,
             free=False,
             auto_free=False,
+            billing_tier_status="paid_or_unknown",
             multimodal=False,
             capabilities=_caps(),
             billing_note=str(m.get("billing_note") or (
