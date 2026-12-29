@@ -1021,7 +1021,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "create_plan", "save_plan", "get_plan", "validate_plan",
                 "build_edit_from_plan", "list_edits", "get_edit", "quality_check",
                 "create_content", "list_content", "get_content", "update_content",
-                "list_exports", "create_archive_export"
+                "create_manual_publication_package", "list_exports", "create_archive_export"
             ]},
             "workspace_id": {"type": "string"},
             "workspace_name": {"type": "string"},
@@ -1068,7 +1068,10 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "content_type": {"type": "string"},
             "body": {"type": "string"},
             "summary": {"type": "string"},
-            "content_status": {"type": "string", "enum": ["idea", "draft", "in_review", "approved", "scheduled", "published", "archived"]},
+            "content_status": {"type": "string", "enum": ["idea", "draft", "in_review", "approved", "archived"]},
+            "platform": {"type": "string"},
+            "account_id": {"type": "string"},
+            "format": {"type": "string"},
             "approval_confirmed": {"type": "boolean"},
             "language": {"type": "string"},
             "media_asset_ids": {"type": "array", "items": {"type": "string"}},
