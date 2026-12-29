@@ -275,7 +275,12 @@ fun AppShell(
                             stack.add(StudioRoute.WorkspaceList)
                         }
                     },
-                    onOpenChat = { push(StudioRoute.Chat) },
+                    onOpenChat = {
+                        ChatController.setDraftPrompt(
+                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. Jangan membuat Workspace baru kecuali diminta."
+                        )
+                        push(StudioRoute.Chat)
+                    },
                 )
 
                 is StudioRoute.Workspace -> WorkspaceDetailsScreen(
