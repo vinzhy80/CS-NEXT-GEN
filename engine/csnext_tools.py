@@ -129,19 +129,11 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         from engine.workspaces import get_workspace
         return _safe_result(get_workspace(workspace_id))
 
-    if operation == "update_workspace_dna":
-        from engine.workspaces import update_workspace_dna
-        dna = args.get("dna")
-        if not isinstance(dna, dict):
-            raise ValueError("dna harus berupa objek JSON")
-        return _safe_result(update_workspace_dna(workspace_id, dna))
-
-    if operation == "patch_workspace_dna":
-        from engine.workspaces import patch_workspace_dna
-        patch = args.get("patch")
-        if not isinstance(patch, dict):
-            raise ValueError("patch harus berupa objek JSON")
-        return _safe_result(patch_workspace_dna(workspace_id, patch))
+    if operation in {"update_workspace_dna", "patch_workspace_dna"}:
+        raise PermissionError(
+            "AI tidak boleh menulis atau mengubah DNA Workspace secara langsung. "
+            "AI dapat menyusun usulan; penyimpanan DNA harus dilakukan melalui aksi UI Workspace oleh pengguna."
+        )
 
     if operation == "list_workspace_references":
         from engine.workspace_library import list_workspace_references
