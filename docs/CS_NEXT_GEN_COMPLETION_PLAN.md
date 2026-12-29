@@ -1,0 +1,100 @@
+# CS-NEXT-GEN Completion Plan
+
+**Purpose:** Single execution tracker for the one-assignment, end-to-end completion of CS-NEXT-GEN.  
+**Source of product truth:** `docs/architecture/PRODUCT_CONSTITUTION.md`  
+**Agent operating contract:** `/AGENTS.md`  
+**Execution branch:** `main` only.  
+**Status:** Initial tracker created; implementation status must be verified against current code and test evidence.
+
+## Execution rules
+1. This is one continuous assignment, not seven separately approved projects. Audit and implement; do not stop after producing plans or reports.
+2. Work on `main` with one serialized writer. Do not create a branch per task/agent or run concurrent conflicting edits. Use small reversible commits; never force-push.
+3. Update this file at every meaningful checkpoint with commit SHA, completed work, test evidence, blockers and the exact next action.
+4. If interrupted, resume from the latest `main` commit and this file. Inspect actual code and revalidate the last checkpoint before continuing. Do not restart completed work.
+5. Prioritize dependencies and risk. Continue independent work when one item is blocked.
+6. A feature is complete only when integrated behavior and relevant tests/evidence pass. A screen, module, mock, compile or uploaded APK alone is insufficient.
+7. Never claim a test, provider, APK, device flow or feature passed unless it was actually run against the exact commit/runtime. Record PASS, FAIL, NOT VERIFIED or SKIPPED accurately.
+8. Do not ask the owner to repeat approved product decisions. Ask only for a genuinely missing product decision or required external authorization.
+
+## Priority definitions
+- **P0 — Critical foundation/blockers:** product architecture conflicts, data integrity, security, runtime viability, broken core paths.
+- **P1 — Core product:** Workspace/Conversation, standalone Studio, research/learning, production and professional editing capabilities integrated end-to-end.
+- **P2 — Completeness and leverage:** reusable knowledge, prompt library, account/performance feedback, advanced QC and workflow optimizations.
+- **P3 — Release readiness:** UX refinement, performance, APK packaging, installation/runtime/device acceptance and operational documentation.
+
+Priority does not impose a rigid phase gate. Execute in dependency order; parallelize only independent tasks that do not create conflicting writes.
+
+## Seven workstreams
+
+### WS1 — Repository audit and architecture correction
+**Priority:** P0  
+**Scope:** Inspect the full repository, implementation, tests, build workflows and docs. Identify real/partial/missing capabilities, duplicate/obsolete components, broken integrations, security/data risks and dependency conflicts. Reconcile all docs with the Product Constitution.  
+**Acceptance:** A code-backed gap inventory exists; no contradictory active product instruction remains; data migration risks are identified; implementation work proceeds without waiting for a report-only phase.  
+**Status:** NOT STARTED — verify current state.
+
+### WS2 — Workspace and Conversation
+**Priority:** P0/P1  
+**Scope:** Each Workspace owns DNA and a dedicated durable Conversation for research, reference learning, concept, script, scene planning, production, review and approval. Remove the duplicate user-facing Project layer. Adapt/migrate legacy Project-scoped persistence and APIs internally without data loss.  
+**Acceptance:** Workspace isolation, Conversation persistence/history/context, attachments/assets, restart recovery and user-facing navigation work end-to-end; no duplicate Project destination or selector remains; existing user data is preserved.  
+**Status:** NOT STARTED — verify current state.
+
+### WS3 — Backend runtime and agent orchestration
+**Priority:** P0/P1  
+**Scope:** Integrate the Android Chat/runtime path with bounded agent execution, allowlisted tools, durable jobs, progress, cancellation, retry, recovery, provider routing and approval gates. Preserve loopback authentication and render worker lifecycle.  
+**Acceptance:** Real end-to-end tool execution from Android; safe scope enforcement; interruption/restart recovery; no arbitrary shell/path access; no silent paid routing.  
+**Status:** NOT STARTED — verify current state.
+
+### WS4 — Standalone Studio and professional editing
+**Priority:** P1  
+**Scope:** Studio is independent from Workspace and has its own editing Chat. Support explicit Workspace-to-Studio transfer with provenance. Expose usable editing controls and connect them to real backend operations: image, multi-track video/timeline, audio, graphics, compositing, masks, keyframes, effects, color, subtitles, revisions and export. Capabilities are independently invocable, not a forced linear pipeline.  
+**Acceptance:** Studio can start independently, accept transferred assets/context, edit and preview real media, persist revisions, render and export; provenance remains intact. Do not mark imported legacy screens as complete without integration evidence.  
+**Status:** NOT STARTED — verify current state.
+
+### WS5 — Research, scraping, reference analysis and Content Learning
+**Priority:** P1  
+**Scope:** Broad lawful source discovery/collection; source provenance and rights; evidence ledger; fact verification; reference deconstruction; transferable learning of visual materials, story, audio, editing grammar, overlays/compositing, motion and platform conventions. Apply research throughout ideation and production.  
+**Acceptance:** Actual sources can be discovered/collected within access rules; evidence distinguishes fact/claim/opinion/inference; reference breakdown produces reusable techniques and an original adapted recipe rather than a superficial summary or copied expression.  
+**Status:** NOT STARTED — verify current state.
+
+### WS6 — Concept, production, media and asset lifecycle
+**Priority:** P1/P2  
+**Scope:** Brief interpretation, anti-cliché concepts, scripts, scene plans, sourced/uploaded/generated/stock/archive assets, media preparation, metadata, provenance, asset library, production orchestration and reusable prompt/knowledge resources.  
+**Acceptance:** A complete content task can move from brief/research through planning and production with durable assets and traceable source context; failures and retries are observable and recoverable.  
+**Status:** NOT STARTED — verify current state.
+
+### WS7 — QC, export, UX, performance and release
+**Priority:** P1/P2/P3  
+**Scope:** Validate actual media outputs, audio/video streams, captions, sync, dimensions, duration, codec and integrity; configurable rendering/export; Workspace account metadata and performance feedback; mobile UX; resource optimization; APK packaging, installation and device validation.  
+**Acceptance:** QC inspects actual files; export artifacts are verified; mobile flows are usable; build, runtime, installation and device acceptance are reported separately with evidence.  
+**Status:** NOT STARTED — verify current state.
+
+## Dependency guidance
+- WS1 establishes the actual baseline and architecture constraints; implementation must begin immediately after each finding is confirmed.
+- WS2 and WS3 form the durable product/runtime foundation and can progress in coordinated slices.
+- WS5 and WS6 feed Workspace production and can be developed alongside WS2/WS3 where interfaces are clear.
+- WS4 can be implemented alongside research/production only after its standalone boundary and transfer contract are respected.
+- WS7 validates each vertical slice continuously and performs broad final acceptance after integration.
+- Do not wait for all seven workstreams to finish before running tests or building a test APK.
+
+## Required checkpoint format
+At each checkpoint append/update:
+- Timestamp (UTC or explicit timezone):
+- Commit SHA:
+- Workstream/task:
+- Changed paths:
+- Evidence: exact commands/workflows/device and results:
+- Status: PASS / FAIL / NOT VERIFIED / SKIPPED:
+- Remaining risks/blockers:
+- Exact next action:
+
+## Final completion report
+The assignment is complete only when the acceptance criteria for all required workstreams are met or any unavoidable exception is explicitly evidenced and disclosed. Report:
+- Final commit SHA and changed areas.
+- P0/P1/P2/P3 status with evidence.
+- Test results and exact commit tested.
+- APK artifact location, SHA-256 and packaging checks if built.
+- Device installation/runtime acceptance separately from CI build.
+- Remaining NOT VERIFIED/SKIPPED items and why.
+
+## Checkpoint log
+- Initial plan committed. No implementation completion is implied by creating this document.
