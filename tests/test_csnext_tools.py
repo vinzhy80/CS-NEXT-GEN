@@ -111,8 +111,10 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                     "operation": "get_agent_context",
                     "current_instruction": "Use the selected project.",
                 }))
-                self.assertEqual(context["context"]["workspace"]["id"], first["id"])
-                self.assertEqual(context["context"]["project"]["id"], first_project["id"])
+                self.assertEqual(context["workspace_id"], first["id"])
+                self.assertEqual(context["project_id"], first_project["id"])
+                self.assertIn(first["id"], context["system_prompt"])
+                self.assertIn(first_project["id"], context["system_prompt"])
                 with self.assertRaisesRegex(PermissionError, "Workspace ID berbeda"):
                     execute_csnext_tool({
                         "operation": "get_workspace", "workspace_id": other["id"]
