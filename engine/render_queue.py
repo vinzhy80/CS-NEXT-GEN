@@ -463,9 +463,10 @@ def cancel_render_job(workspace_id: str, project_id: str, job_id: Any) -> dict[s
             _write_job(directory, path, record)
         elif status in {"running", "cancelling"}:
             active = _ACTIVE.get(normalized)
-            if active is None:
-                raise WorkspaceError("Render job sedang berjalan di proses lain")
-            event = active["cancel"]
+            if active is not None:
+                event = active["cancel"]
+            # If another process owns the render, the persistent worker's
+            # cancellation watcher observes the durable cancel_requested flag.
             record["status"] = "cancelling"
             record["cancel_requested"] = True
             record["updated_at"] = _now()
@@ -495,7 +496,8 @@ def retry_render_job(workspace_id: str, project_id: str, job_id: Any) -> dict[st
         record["updated_at"] = _now()
         _write_job(directory, path, record)
         summary = _summary(record)
-    _enqueue_job(workspace_id, project_id, normalized)
+    if os.environ.get("CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER") != "1":
+        _enqueue_job(workspace_id, project_id, normalized)
     return summary
 
 
