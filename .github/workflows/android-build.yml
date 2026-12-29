@@ -3,6 +3,10 @@ name: Android APK Build (ARM64)
 # APK builds are intentionally manual: finish source-level acceptance first,
 # then dispatch the ARM64 build once from the reviewed main commit.
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-build.yml"
   workflow_dispatch:
 
 # Keep only the newest APK build for the branch; stale commits are not releasable.
