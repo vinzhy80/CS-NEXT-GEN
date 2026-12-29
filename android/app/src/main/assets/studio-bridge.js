@@ -183,6 +183,7 @@ function killOrphanRenderProcess(job, procRoot = '/proc', killFn = process.kill)
   }
 }
 
+let csNextRenderWorkerProcess = null;
 const deletingWorkspaces = new Set();
 
 process.on('exit', () => {
@@ -3584,8 +3585,6 @@ function studioPythonEnv() {
     PYTHONPATH: CONTENT_STUDIO_DIR,
   });
 }
-
-let csNextRenderWorkerProcess = null;
 
 function ensureCsNextRenderWorker() {
   if (
