@@ -1071,7 +1071,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "content_type": {"type": "string"},
             "body": {"type": "string"},
             "summary": {"type": "string"},
-            "content_status": {"type": "string", "enum": ["idea", "draft", "in_review", "approved", "archived"]},
+            "content_status": {"type": "string", "enum": ["idea", "draft", "in_review", "archived"]},
             "platform": {"type": "string"},
             "account_id": {"type": "string"},
             "format": {"type": "string"},
