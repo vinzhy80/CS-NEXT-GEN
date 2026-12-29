@@ -362,6 +362,8 @@ function listSessions() {
         id: data.id,
         title: data.title || 'Sesi Baru',
         workspace: data.workspace || '',
+        csnext_workspace_id: data.csnext_workspace_id || '',
+        csnext_project_id: data.csnext_project_id || '',
         created_at: data.created_at || 0,
         updated_at: data.updated_at || 0,
         message_count: count,
@@ -3777,6 +3779,12 @@ async function handleHubChat(req, res, body, userMsg) {
     ? body.attachments.map((item) => String(item || '').trim()).filter(Boolean)
     : [];
   const requestedSession = String(body.session_id || body.sessionId || '').trim();
+  const requestedCsNextWorkspace = String(body.csnext_workspace_id || '').trim();
+  const requestedCsNextProject = String(body.csnext_project_id || '').trim();
+  const validScopedId = (value) => !value || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  if (!validScopedId(requestedCsNextWorkspace) || !validScopedId(requestedCsNextProject)) {
+    return sendJson(res, 400, { status: 'error', error: 'ID Workspace/Project CS-next tidak valid' });
+  }
 
   const reqWs = body.workspace ? path.basename(String(body.workspace).trim()) : '';
   let session = requestedSession ? loadSession(requestedSession) : null;
@@ -3784,6 +3792,21 @@ async function handleHubChat(req, res, body, userMsg) {
     session = ensureActiveSession(reqWs);
   } else if (reqWs && session.workspace !== reqWs) {
     session.workspace = reqWs;
+  }
+
+  const storedCsNextWorkspace = String(session.csnext_workspace_id || '').trim();
+  if (requestedCsNextWorkspace && storedCsNextWorkspace && requestedCsNextWorkspace !== storedCsNextWorkspace) {
+    return sendJson(res, 409, { status: 'error', code: 'CHAT_WORKSPACE_SCOPE_MISMATCH', error: 'Sesi ini milik Workspace CS-next lain. Buat sesi baru untuk berpindah Workspace.' });
+  }
+  if (requestedCsNextWorkspace) session.csnext_workspace_id = requestedCsNextWorkspace;
+  if (requestedCsNextWorkspace && Object.prototype.hasOwnProperty.call(body, 'csnext_project_id')) {
+    if (requestedCsNextProject && storedCsNextWorkspace && requestedCsNextWorkspace !== storedCsNextWorkspace) {
+      return sendJson(res, 409, { status: 'error', code: 'CHAT_WORKSPACE_SCOPE_MISMATCH', error: 'Project tidak cocok dengan Workspace sesi ini.' });
+    }
+    session.csnext_project_id = requestedCsNextProject;
+  }
+  if (!saveSession(session)) {
+    return sendJson(res, 503, { status: 'error', code: 'SESSION_PERSIST_FAILED', error: 'Konteks Workspace sesi gagal disimpan' });
   }
 
   const st = readState();
@@ -3849,9 +3872,13 @@ async function handleHubChat(req, res, body, userMsg) {
 
   // stdin DITUTUP (ignore): subprocess headless tidak boleh menunggu input TTY
   // sehingga tahap "Menyiapkan Agent Hub" tidak pernah hang.
+  const childEnv = { ...studioPythonEnv() };
+  if (session.csnext_workspace_id) childEnv.CSNEXT_ACTIVE_WORKSPACE_ID = session.csnext_workspace_id;
+  if (session.csnext_project_id) childEnv.CSNEXT_ACTIVE_PROJECT_ID = session.csnext_project_id;
+
   const proc = spawn(resolvePythonBin(), args, {
     cwd: CONTENT_STUDIO_DIR,
-    env: studioPythonEnv(),
+    env: childEnv,
     // fd 3 is a one-shot credential channel. The token is not exposed in argv,
     // the general process environment, or the agent's standard input.
     stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
