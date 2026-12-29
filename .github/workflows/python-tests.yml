@@ -22,8 +22,6 @@ jobs:
           python-version: "3.12"
       - name: Compile Python sources
         run: python -m compileall -q engine tests
-      - name: Compile all Python modules
-        run: python -m compileall -q engine tests
 
       - name: Validate Android bridge JavaScript syntax
         run: node --check android/app/src/main/assets/studio-bridge.js
