@@ -167,6 +167,15 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         project_id = _resolve_project_id(workspace_id, args)
         return _safe_result(get_project(workspace_id, project_id))
 
+    if operation == "get_agent_context":
+        from engine.agent_context import build_agent_context
+        project_id = _resolve_project_id(workspace_id, args)
+        return _safe_result(build_agent_context(
+            workspace_id,
+            project_id,
+            current_instruction=_required_text(args, "current_instruction"),
+        ))
+
     if operation == "update_project":
         from engine.projects import update_project
         project_id = _resolve_project_id(workspace_id, args)
