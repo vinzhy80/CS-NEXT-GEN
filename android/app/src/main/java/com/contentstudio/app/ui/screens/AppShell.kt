@@ -288,6 +288,8 @@ fun AppShell(
                             "Gunakan Project ID $projectId sebagai konteks kerja aktif."
                         }
                         ChatController.setCsNextWorkspaceContext(route.id)
+                        // A different Workspace must never inherit another Workspace's chat history.
+                        ChatController.requestNewSessionOnNextSend()
                         ChatController.setDraftPrompt(
                             "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $projectContext Jangan membuat Workspace atau Project baru kecuali diminta."
                         )
