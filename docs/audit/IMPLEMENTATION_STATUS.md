@@ -14,7 +14,8 @@
 - Current CS provider registry, provider settings, model catalogue, task router, LLM hub, CLI, media acquisition, asset workers and usage tracker.
 - CS-next Workspace/Project, reference, research/evidence, planning, content, asset library, edit timeline, render queue, QC, knowledge, account metadata and export domain modules.
 - Namespace collision between the legacy `engine/assets/` worker package and CS-next project asset registry resolved by moving the CS-next registry to `engine/asset_records.py`.
-- `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes bounded local Workspace/Project operations; no arbitrary shell or third-party publishing.
+- `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project/DNA, source discovery and capture, research ledger, planning, edit, QC, content and export operations; it also exposes bounded evidence-backed Project context. No arbitrary shell or third-party publishing.
+- Android Workspace list now surfaces CS-next Workspace records; details show Workspace DNA and Projects, allow Project creation, and pass the selected Workspace ID into Chat.
 - Paid Gemini/OpenRouter models are exposed for manual selection when verified model/pricing catalogue data is available. Auto Router remains restricted to explicitly verified free models.
 - Root `AGENTS.md` and product constitution now describe the destination architecture and operating rules.
 
@@ -32,9 +33,9 @@
 - Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
 - Real provider connectivity and paid billing behavior.
 - Media acquisition, FFmpeg render, timeline preview, QC, export and restart recovery on device.
-- Workspace UI has not yet been migrated from the legacy CS schema to display CS-next UUID Workspaces and Projects directly. The domain tools can manage those records through Chat.
+- Workspace list and details now surface CS-next UUID Workspaces and Projects alongside legacy Workspace records. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
 - Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
-- The standalone `AgentOrchestrator` is present but is not yet the Android Chat's execution loop; current Chat uses `llm_hub.py` and `studio_cli.py`.
+- The standalone `AgentOrchestrator` is present but is not yet the Android Chat's execution loop; current Chat uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
 
 ## Acceptance rule
 
