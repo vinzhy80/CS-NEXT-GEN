@@ -122,7 +122,32 @@ fun CsNextWorkspaceDetailsScreen(
             Text("Memuat Workspace...", fontSize = 12.sp, color = colors.textSecondary, modifier = Modifier.padding(18.dp))
         }
         if (!error.isNullOrBlank()) {
-            Text(error.orEmpty(), fontSize = 12.sp, color = colors.dangerText, modifier = Modifier.padding(horizontal = 18.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(error.orEmpty(), fontSize = 12.sp, color = colors.dangerText)
+                TextButton(
+                    enabled = !loading,
+                    onClick = {
+                        scope.launch {
+                            loading = true
+                            error = null
+                            try {
+                                workspace = StudioRepository.getCsNextWorkspace(workspaceId)
+                                StudioRepository.refreshCsNextProjects(workspaceId)
+                                if (workspace == null) error = "Workspace tidak ditemukan."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Workspace tidak dapat dimuat."
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                ) {
+                    Text(if (loading) "Memuat..." else "Coba lagi")
+                }
+            }
         }
 
         workspace?.let { record ->
