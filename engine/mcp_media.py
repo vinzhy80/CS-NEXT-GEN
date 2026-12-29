@@ -6,7 +6,7 @@ import hashlib
 import json
 from typing import Any
 
-from engine.assets import open_asset_stream
+from engine.asset_records import open_asset_stream
 from engine.references import get_reference
 from engine.workspaces import WorkspaceError
 
