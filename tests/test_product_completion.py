@@ -13,7 +13,7 @@ from engine.artifacts import create_artifact, transition_artifact
 from engine.asset_records import get_asset, import_asset, open_asset_stream
 from engine.bridge import CAPABILITIES, dispatch
 from engine.captions import export_edit_srt, generate_captions, list_edit_captions
-from engine.cs_mcp_server import TOOLS, handle_message
+from engine.csnext_mcp_server import TOOLS, handle_message
 from engine.editing import (
     create_edit_project, get_edit_project, list_edit_projects, update_edit_project,
 )
