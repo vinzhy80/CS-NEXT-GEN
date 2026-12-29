@@ -20,8 +20,10 @@
 - `csnext_workspace` is registered as an allowlisted tool in the Chat LLM hub. It exposes Workspace/Project, source discovery/capture, text reference breakdown and persistence, research ledger, planning, render queue, QC, content and manual export operations; it also exposes bounded evidence-backed Project context. DNA writes are blocked from model tools and proposed changes must be saved in the Workspace UI. No arbitrary shell or third-party publishing.
 - Auto Router now hard-requires verified function-calling capability for tool-dependent direct/no-auth/local model routes; CLI adapters retain their own execution contract.
 - The scoped MCP server has a distinct context profile with multimodal reference-inspection tools; internal Chat is instructed only about tools it actually exposes. MCP DNA changes are proposal-only.
-- Android Workspace navigation now surfaces CS-next Workspace records only; legacy Workspace records remain stored but are not mixed into the CS-next Workspace list or Home research selector. Details show/edit DNA, list Projects, allow Project creation, and bind the selected Workspace ID to an isolated Chat session.
-- Android JVM unit tests and instrumented device-acceptance tests from the source app are present. The ARM64 build script runs JVM unit tests before assembling the APK.
+- Android Workspace navigation now surfaces CS-next Workspace records only; legacy Workspace records remain stored but are not mixed into the CS-next Workspace list or Home research selector. Details show/edit DNA, list Projects, allow Project creation, and bind the selected Workspace and Project IDs to Chat sessions.
+- Chat sessions persist Workspace and Project scope in bridge session records. History is filtered by the active Workspace; legacy Workspace sessions are excluded from CS-next Chat; switching Workspace clears active messages, drafts, pending attachments and errors. Reopening a saved session restores its Project scope, and the bridge rejects attempts to rebind it to another Workspace or Project.
+- Home attachments are copied into the app-private bridge store before the Chat request. The Chat top bar opens the active CS-next Workspace rather than exposing the disabled legacy Project selector/Board shortcut.
+- Android JVM unit tests and instrumented device-acceptance tests from the source app are present. The ARM64 build script runs JVM unit tests before assembling the APK; it does not run instrumented tests on a physical device.
 - Paid Gemini/OpenRouter models are exposed for manual selection when verified model/pricing catalogue data is available. Auto Router remains restricted to explicitly verified free models.
 - Root `AGENTS.md` and product constitution now describe the destination architecture and operating rules.
 
@@ -34,7 +36,8 @@
 
 ## Not yet verified
 
-- Android Gradle build and APK ZIP/bootstrap/core validation for the current destination commit. Python CI now installs FFmpeg/FFprobe and runs real render integration tests where available; the latest test run for commit `2414b72285b85a30908292ee8d3e3a86ff6ba510` is pending at the time of this status update.
+- Python CI for commit `d0c0a2c05696d6bfd30ba596d2a5579e4c1d2fcc`: **597 tests passed, 1 skipped** (live multimodal provider verification requires external provider credentials). FFmpeg/FFprobe are installed in CI, so real render integration tests ran.
+- Android ARM64 debug APK build for the same commit succeeded. `:app:testDebugUnitTest` and `:app:assembleDebug` passed; APK signature, ZIP integrity, Termux bootstrap, studio-core and runtime assets were validated. Artifact run `52556915009`, artifact `18159633983`, SHA-256 `c5aea431998e99bed826ef5f08964da6fffe2f526e9f2722d63f7849052db77d`.
 - The runtime currently uses a pinned Termux bootstrap, not an actual Debian root filesystem. If the product requirement is a Debian rootfs rather than a generic private Linux userspace, this remains an architectural acceptance gap.
 - Installation, runtime bootstrap, bridge health, and app launch on a physical ARM64 Android device.
 - Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
