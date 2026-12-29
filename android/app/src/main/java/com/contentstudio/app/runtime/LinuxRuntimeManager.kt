@@ -875,7 +875,7 @@ object LinuxRuntimeManager {
                 _setupStage.value = 3
                 appendLog("[3/4] Instalasi CLI/OAuth dilewati. Provider API/no-auth siap dikonfigurasi setelah aplikasi terbuka.")
 
-                                patchShebangs(File(prefix, "bin"), prefix)
+                patchShebangs(File(prefix, "bin"), prefix)
 
                 // TAHAP 4: Jalankan studio-bridge.js pada loopback lokal.
                 _setupStage.value = 4
