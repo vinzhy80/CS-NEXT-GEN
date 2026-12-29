@@ -384,6 +384,8 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     if operation == "update_content":
         from engine.content import update_content
         status = args.get("content_status")
+        if status not in (None, "idea", "draft", "in_review", "approved", "archived"):
+            raise ValueError("Status content tidak diizinkan; publikasi eksternal tetap manual.")
         if status == "approved" and args.get("approval_confirmed") is not True:
             raise ValueError("Perubahan status ke approved memerlukan konfirmasi persetujuan eksplisit pengguna.")
         return _safe_result(update_content(
@@ -397,6 +399,15 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             tags=args.get("tags"),
             media_asset_ids=args.get("media_asset_ids"),
             platform_variants=args.get("platform_variants"),
+        ))
+
+    if operation == "create_manual_publication_package":
+        from engine.publication_package import prepare_manual_publication
+        return _safe_result(prepare_manual_publication(
+            workspace_id, project_id, _required_text(args, "content_id"),
+            platform=_required_text(args, "platform"),
+            account_id=str(args.get("account_id") or "") or None,
+            format=str(args.get("format") or ""),
         ))
 
     if operation == "list_exports":
