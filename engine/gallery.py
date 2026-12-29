@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from engine.assets import list_assets
+from engine.asset_records import list_assets
 from engine.content import list_contents
 from engine.jobs import list_jobs
 from engine.projects import list_projects
