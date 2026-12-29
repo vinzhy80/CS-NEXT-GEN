@@ -4536,7 +4536,120 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // ── Workspace Endpoints ───────────────────────────────────────────────────
+  // ── CS-next Workspace / Project API ───────────────────────────────────────
+  async function runCsNextApi(payload) {
+    return runStudioPythonWithStdin(
+      ['engine/csnext_api.py'],
+      JSON.stringify(payload || {}),
+      30000
+    );
+  }
+
+  if (req.method === 'GET' && pathname === '/csnext/workspaces') {
+    try {
+      const result = await runCsNextApi({ operation: 'list_workspaces' });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Workspaces' });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/csnext/workspaces') {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'create_workspace',
+        name: body.name,
+        description: body.description || '',
+        dna: body.dna || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuat CS-next Workspace' });
+    }
+  }
+
+  const csNextWorkspaceMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)$/);
+  if (req.method === 'GET' && csNextWorkspaceMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'get_workspace',
+        workspace_id: decodeURIComponent(csNextWorkspaceMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 404, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Workspace' });
+    }
+  }
+
+  const csNextDnaMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/dna$/);
+  if ((req.method === 'PUT' || req.method === 'PATCH') && csNextDnaMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: req.method === 'PUT' ? 'update_workspace_dna' : 'patch_workspace_dna',
+        workspace_id: decodeURIComponent(csNextDnaMatch[1]),
+        [req.method === 'PUT' ? 'dna' : 'patch']: req.method === 'PUT' ? body.dna || body : body.patch || body,
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal memperbarui DNA Workspace' });
+    }
+  }
+
+  const csNextProjectsMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/projects$/);
+  if (req.method === 'GET' && csNextProjectsMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'list_projects',
+        workspace_id: decodeURIComponent(csNextProjectsMatch[1]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Projects' });
+    }
+  }
+
+  if (req.method === 'POST' && csNextProjectsMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'create_project',
+        workspace_id: decodeURIComponent(csNextProjectsMatch[1]),
+        title: body.title,
+        brief: body.brief || '',
+        creative_overrides: body.creative_overrides || {},
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuat CS-next Project' });
+    }
+  }
+
+  const csNextProjectMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/projects\/([^/]+)$/);
+  if (req.method === 'GET' && csNextProjectMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'get_project',
+        workspace_id: decodeURIComponent(csNextProjectMatch[1]),
+        project_id: decodeURIComponent(csNextProjectMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 404, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membaca CS-next Project' });
+    }
+  }
+
+  // ── Legacy CS Workspace Endpoints ─────────────────────────────────────────
   if (req.method === 'GET' && pathname === '/workspaces') {
     const index = getWorkspaceIndexResult();
     if (!index.ok) {
