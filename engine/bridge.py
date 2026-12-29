@@ -1,7 +1,7 @@
 """Authenticated loopback HTTP bridge for the Android CS-next client.
 
 The bridge exposes existing local domain operations; it does not pretend to
-provide AI generation, media rendering, or remote publishing.
+provide Workspace/Project operations, AI context, media rendering and manual publication handoff; it does not publish to remote platforms.
 """
 from __future__ import annotations
 
@@ -265,10 +265,11 @@ CAPABILITIES = {
     },
     "not_implemented": {
         "csnext_agent_execution": True,
+        "remote_publishing": True,
         "multimodal_semantic_ai_inspection": True,
         "social_platform_protected_media_access": True,
         "pdf_page_visual_extraction": True,
-        "remote_publishing": True,
+        "remote_publishing": False,
         "research_publisher_reputation_assessment": True,
         "research_absolute_truth_verification": True,
     },
@@ -985,16 +986,22 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             enabled=data.get("enabled"), muted=data.get("muted"), locked=data.get("locked"),
         )
     if action == "publication.add":
+        publication_status = str(data.get("status", "draft")).lower()
+        if publication_status in {"scheduled", "published"} and data.get("approval_confirmed") is not True:
+            raise PermissionError("Status scheduled/published memerlukan persetujuan eksplisit pengguna")
         return add_publication(
             w, p, item, platform=data.get("platform"), account_id=data.get("account_id"), account_label=data.get("account_label", ""),
-            status=data.get("status", "draft"), scheduled_at=data.get("scheduled_at", ""),
+            status=publication_status, scheduled_at=data.get("scheduled_at", ""),
             published_at=data.get("published_at", ""), post_url=data.get("post_url", ""),
             external_post_id=data.get("external_post_id", ""), notes=data.get("notes", ""),
         )
     if action == "publication.update":
+        publication_status = data.get("status")
+        if str(publication_status or "").lower() in {"scheduled", "published"} and data.get("approval_confirmed") is not True:
+            raise PermissionError("Status scheduled/published memerlukan persetujuan eksplisit pengguna")
         return update_publication(
             w, p, item, data.get("publication_id"), platform=data.get("platform"), account_id=data.get("account_id"),
-            account_label=data.get("account_label"), status=data.get("status"),
+            account_label=data.get("account_label"), status=publication_status,
             scheduled_at=data.get("scheduled_at"), published_at=data.get("published_at"),
             post_url=data.get("post_url"), external_post_id=data.get("external_post_id"),
             notes=data.get("notes"), detach_account=data.get("detach_account", False),
