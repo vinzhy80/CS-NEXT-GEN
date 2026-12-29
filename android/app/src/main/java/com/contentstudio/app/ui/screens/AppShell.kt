@@ -271,7 +271,6 @@ fun AppShell(
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
-                    onOpenWorkspace = { name -> openWorkspace(name) },
                     onOpenCsNextWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
                 )
 
