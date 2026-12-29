@@ -19,6 +19,7 @@ sealed interface StudioRoute {
     object WorkspaceList : StudioRoute
     data class Workspace(val name: String) : StudioRoute
     data class CsNextWorkspace(val id: String) : StudioRoute
+    data class CsNextWorkspace(val id: String) : StudioRoute
     object Gallery : StudioRoute
     object Settings : StudioRoute
     object Chat : StudioRoute
