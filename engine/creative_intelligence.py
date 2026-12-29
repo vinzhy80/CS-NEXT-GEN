@@ -837,7 +837,7 @@ def build_scene_media_manifest(
     it never attaches an asset or clears its rights status.
     """
     from engine.artifacts import get_artifact
-    from engine.assets import list_assets
+    from engine.asset_records import list_assets
 
     artifact = get_artifact(workspace_id, project_id, concept_id)
     if artifact.get("artifact_type") != "concept":
