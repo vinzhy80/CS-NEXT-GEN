@@ -653,7 +653,7 @@ private fun ProviderCard(
                 Text(
                     text = "$paidCount model berbayar/manual tersedia. Auto Router tetap memprioritaskan model gratis; model berbayar hanya berjalan saat dipilih secara eksplisit.",
                     fontSize = 9.sp,
-                    color = PickerWarn,
+                    color = PickerMuted,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
