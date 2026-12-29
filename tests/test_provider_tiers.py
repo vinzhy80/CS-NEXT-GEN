@@ -63,13 +63,14 @@ class ProviderTierTests(unittest.TestCase):
 
         with patch.object(pc, "_openrouter_price_evidence_is_fresh", return_value=True):
             models = pc.provider_models("openrouter", cfg)
+            paid_selection = pc.get_model("openrouter", "provider/paid-model", cfg)
 
         by_id = {item["id"]: item for item in models}
         self.assertTrue(by_id["provider/free-model:free"]["free"])
         self.assertTrue(by_id["provider/free-model:free"]["auto_free"])
         self.assertFalse(by_id["provider/paid-model"]["free"])
         self.assertFalse(by_id["provider/paid-model"]["auto_free"])
-        self.assertIsNotNone(pc.get_model("openrouter", "provider/paid-model", cfg))
+        self.assertIsNotNone(paid_selection)
 
     def test_auto_router_never_selects_paid_model_by_default(self):
         provider = {
