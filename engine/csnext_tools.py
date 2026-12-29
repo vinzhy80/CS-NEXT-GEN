@@ -89,10 +89,18 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
 
     if operation == "create_workspace":
         from engine.workspaces import create_workspace
+        description = args.get("description", "")
+        dna = args.get("dna", {})
+        if not isinstance(description, str):
+            raise ValueError("description harus berupa teks")
+        if dna is None:
+            dna = {}
+        if not isinstance(dna, dict):
+            raise ValueError("dna harus berupa objek JSON")
         result = create_workspace(
             _required_text(args, "name"),
-            str(args.get("description") or ""),
-            args.get("dna") if isinstance(args.get("dna"), dict) else None,
+            description,
+            dna,
         )
         return _safe_result(result)
 
@@ -177,11 +185,17 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
 
     if operation == "create_project":
         from engine.projects import create_project
+        brief = args.get("brief", "")
+        if not isinstance(brief, str):
+            raise ValueError("brief harus berupa teks")
+        creative_overrides = args.get("creative_overrides")
+        if creative_overrides is not None and not isinstance(creative_overrides, dict):
+            raise ValueError("creative_overrides harus berupa objek JSON")
         return _safe_result(create_project(
             workspace_id,
             _required_text(args, "title"),
-            str(args.get("brief") or ""),
-            args.get("creative_overrides") if isinstance(args.get("creative_overrides"), dict) else None,
+            brief,
+            creative_overrides,
         ))
 
     if operation == "get_project":
