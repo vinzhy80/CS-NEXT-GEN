@@ -532,20 +532,7 @@ def execute_local_tool(name: str, args: Dict[str, Any], session: Dict[str, Any])
             return f"[ERR] Gagal menulis file: {e}"
 
     elif name == "delete_path":
-        rel_p = args.get("path", "")
-        target_p = _confined_tool_path(rel_p, root_d)
-        if not target_p or target_p == os.path.realpath(root_d):
-            return f"[ERR] Path di luar area kerja yang diizinkan: {rel_p}"
-        if not os.path.exists(target_p):
-            return f"[WARN] Path tidak ditemukan: {rel_p}
-        try:
-            if os.path.isdir(target_p):
-                shutil.rmtree(target_p)
-            else:
-                os.remove(target_p)
-            return f"[OK] Berhasil menghapus: {rel_p}"
-        except Exception as e:
-            return f"[ERR] Gagal menghapus: {e}"
+        return "[BLOCKED] Penghapusan file/folder oleh agent memerlukan persetujuan eksplisit pengguna."
 
     elif name == "create_workspace":
         raw_name = args.get("name", "")
