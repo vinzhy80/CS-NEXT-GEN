@@ -118,7 +118,8 @@ fun SettingsAiKeysScreen(
     fun testAndSaveProvider(providerId: String) {
         val inputKey = keyInputs[providerId]?.trim().orEmpty()
         val existingMasked = snapshot?.keysMasked?.get(providerId).orEmpty()
-        if (inputKey.isBlank() && existingMasked.isBlank()) {
+        val publicNoAuthProviders = setOf("kilo", "horde")
+        if (providerId !in publicNoAuthProviders && inputKey.isBlank() && existingMasked.isBlank()) {
             testStatus[providerId] = "Masukkan API key terlebih dahulu"
             return
         }
@@ -303,6 +304,30 @@ fun SettingsAiKeysScreen(
                 statusText = testStatus["openrouter"],
                 isTesting = testingProvider["openrouter"] == true,
                 onTestAndSave = { testAndSaveProvider("openrouter") },
+            )
+
+            ProviderCardItem(
+                title = "Kilo Gateway · Publik",
+                hint = "Tidak memerlukan API key",
+                maskedKey = "",
+                currentInput = "",
+                onInputChange = {},
+                statusText = testStatus["kilo"],
+                isTesting = testingProvider["kilo"] == true,
+                onTestAndSave = { testAndSaveProvider("kilo") },
+                keyOptional = true,
+            )
+
+            ProviderCardItem(
+                title = "AI Horde · Publik",
+                hint = "Tidak memerlukan API key · antrean komunitas",
+                maskedKey = "",
+                currentInput = "",
+                onInputChange = {},
+                statusText = testStatus["horde"],
+                isTesting = testingProvider["horde"] == true,
+                onTestAndSave = { testAndSaveProvider("horde") },
+                keyOptional = true,
             )
 
             SettingsCard {
@@ -644,6 +669,7 @@ private fun ProviderCardItem(
     statusText: String?,
     isTesting: Boolean,
     onTestAndSave: () -> Unit,
+    keyOptional: Boolean = false,
 ) {
     var showPassword by remember { mutableStateOf(false) }
 
@@ -676,7 +702,13 @@ private fun ProviderCardItem(
             }
         }
 
-        Box(
+        if (keyOptional) {
+            Text(
+                text = hint,
+                fontSize = 11.sp,
+                color = StudioDesignSystem.TextMuted,
+            )
+        } else Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(StudioDesignSystem.ShapeInput)
