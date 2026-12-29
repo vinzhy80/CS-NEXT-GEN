@@ -11,19 +11,15 @@ CS-NEXT-GEN is the destination application for the current CS foundation and sel
 - The agent runtime is owned by this repository. Model inference is injected through a provider adapter; the orchestrator bundles no model, API key, paid service, or external agent framework.
 - Consequential actions require explicit user approval. Provider routing must not silently fall back to paid models.
 
-## Free model runtime
+## Free model backend
 
-`engine/free_model_router.py` provides hosted, free-tier inference without running an LLM on the Android device:
+The primary backend is **OpenRouter Free Models Router** (`openrouter/free`). It automatically selects a currently available free model and filters for request capabilities such as tool calling and image understanding. Set `OPENROUTER_API_KEY`; no model name needs to be maintained. Optional pinned models must end in `:free`.
 
-1. Groq — defaults to `openai/gpt-oss-120b`; free-plan quotas apply.
-2. Google Gemini API — defaults to `gemini-3.8-flash`; project/account eligibility and free-tier quotas are controlled by Google.
-3. OpenRouter — enabled only when `CS_OPENROUTER_MODEL` ends in `:free`.
+An optional Google Gemini fallback is available with `GEMINI_API_KEY` plus the explicit `CS_GEMINI_FREE_TIER_CONFIRMED=true` setting. This flag must only be enabled for a verified Google AI Studio Free-tier project. Gemini model IDs are allowlisted. No Groq paid endpoint or paid fallback is enabled.
 
-Set one or more credentials in the process environment: `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`. Optional model overrides are validated against the free allowlists. No key is stored in agent run files. Transient failures may fall through only to another configured free route; there is no paid fallback.
+The integration uses a small OpenAI-compatible HTTP adapter rather than bundling a local model or a separate gateway server. LiteLLM is documented as a future expansion option, not a runtime dependency. See [Free model backend and framework decision](docs/architecture/FREE_MODELS.md).
 
-Create the application agent with `engine.runtime.create_agent(data_dir, tools)`. The application still needs to supply its domain tool handlers and a secure settings/credential-injection surface. Free tiers require provider accounts and API keys; free does not mean anonymous or unlimited.
-
-See [Free model integration](docs/architecture/FREE_MODELS.md) and [Agent runtime](docs/architecture/AGENT_RUNTIME.md).
+Create the application agent with `engine.runtime.create_agent(data_dir, tools)`. The application still needs to supply its Workspace/Project domain tool handlers and a secure settings/credential-injection surface. Free tiers require provider accounts and keys; they are quota-limited, not unlimited.
 
 ## Current implementation
 
