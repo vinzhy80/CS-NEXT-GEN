@@ -1,82 +1,53 @@
-# Free-first hybrid model backend
+# Provider routing and billing policy
 
 ## Decision
 
-CS-NEXT-GEN uses a **free-first, paid-capable** routing policy. Free inference is
-the default startup path to minimize operating cost. Paid inference is supported
-for higher quality, throughput, context capacity, availability, or production
-reliability as the product grows.
+CS-NEXT-GEN is **free-first and paid-capable**, not free-only.
 
-The router is provider-neutral and uses OpenAI-compatible chat completions.
-The current adapter supports OpenRouter and Google's Gemini Developer API.
-Other providers can be added without changing the orchestrator contract.
+The production Android Chat uses the CS-owned provider hub:
+- `engine/provider_registry.json` — provider metadata and model capability policy.
+- `engine/provider_config.py` — credentials, model catalogue, provider status and local settings.
+- `engine/task_router.py` — task classification and Auto Router candidate selection.
+- `engine/llm_hub.py` — provider request/stream handling, tool-call validation and fallback execution.
+- `engine/usage_tracker.py` — observed usage/quota signals.
 
-## Routing policy
+The separate `engine/free_model_router.py` remains an adapter for the standalone `AgentOrchestrator`; it is not the Android Chat's primary provider hub.
 
-1. Try configured free routes first.
-2. OpenRouter defaults to `openrouter/free`; an optional pinned free model must
-   end in `:free`.
-3. Gemini free routes are only enabled after explicit Free-tier confirmation.
-4. Paid routes are appended after all configured free routes, never before them.
-5. A paid route requires all of: `CS_ALLOW_PAID_MODELS=true`, a positive
-   `CS_PAID_SPEND_LIMIT_USD`, provider credentials, and an explicit paid model
-   ID. No automatic paid model discovery or paid fallback is enabled.
-6. Only transient network, timeout, HTTP 408, 429 and 5xx failures advance to
-   the next route. Authentication, billing, policy and malformed-request
-   errors stop immediately.
-7. Responses report the selected provider, model and tier for usage accounting.
+## Routing behavior
 
-A configured application budget is an opt-in guard, not a substitute for
-provider-side billing controls. Before enabling paid routes, set an equal or
-lower spending cap on the provider API key/workspace. This adapter cannot
-guarantee a monetary cap by itself because token prices and output usage vary.
+1. **Auto Router is free-first.** It selects models with explicit free metadata and the capabilities required for the task. A free-looking model ID or an API key alone is not proof of free billing.
+2. Gemini model-level Free Tier support does not prove the Google AI Studio project is on the Free Tier. Such models remain manually selectable with a billing warning but are not automatically selected until project eligibility can be verified.
+3. OpenRouter free variants are included only when the official model catalogue supplies fresh zero input and output price evidence. The `openrouter/free` router remains a free-only dynamic route.
+4. **Paid models are supported for explicit manual selection.** Verified paid OpenRouter models, Gemini models outside the maintained Free Tier allowlist, and Groq/Cerebras/custom models can be selected where their provider catalogue and capabilities allow.
+5. Auto Router does not silently choose a paid model. If no suitable free route exists, it reports that no free route is available instead of incurring a charge.
+6. The provider picker labels models as **Gratis** or **Berbayar**. The Auto route remains free-only; selecting a paid model is an explicit user action.
+7. No third-party publication or account mutation is performed by the provider router.
 
-## Environment configuration
+## Cost controls
 
-### Free-first startup
+- Configure a spending limit on the provider API key or account before selecting paid models.
+- The local usage ledger and quota headers are advisory. They cannot guarantee a hard monetary ceiling when providers change pricing, round usage, or bill asynchronously.
+- Never describe a paid provider as free because it has a trial, promotional quota, or free model tier.
+- If a provider's billing tier or price evidence is unknown, keep it out of automatic free routing and expose the uncertainty in the UI.
+- No paid fallback is enabled silently. A future paid-auto fallback must have a separate explicit setting, a positive budget, provider-side spend cap, visible confirmation and usage accounting before it can be enabled.
 
-- `OPENROUTER_API_KEY` — recommended primary key; defaults to
-  `openrouter/free`.
-- `CS_OPENROUTER_MODEL` — optional pinned free model; must be `openrouter/free`
-  or end in `:free`.
-- `GEMINI_API_KEY` — optional Google AI Studio key.
-- `CS_GEMINI_FREE_TIER_CONFIRMED=true` — explicit confirmation that the
-  Gemini key belongs to an eligible Free-tier project.
-- `CS_GEMINI_MODEL` — optional free model from the code allowlist.
+## Provider categories
 
-### Optional paid capacity
+The registry supports:
+- Direct API providers (for example Gemini, Groq, Cerebras, OpenRouter and custom endpoints).
+- Public/no-auth best-effort inference services, subject to queue and rate limits.
+- Optional local OpenAI-compatible endpoints. These are not required and must not trigger an on-device LLM download.
+- CLI/OAuth-style providers only where the relevant binary and authentication flow are genuinely installed and verified.
 
-- `CS_ALLOW_PAID_MODELS=true` — explicit paid-inference opt-in.
-- `CS_PAID_SPEND_LIMIT_USD=5` — positive intended spend ceiling; configure the
-  provider-side API key/workspace cap to the same or a lower amount.
-- `CS_OPENROUTER_PAID_MODEL=provider/model-id` — optional paid OpenRouter model.
-- `CS_GEMINI_PAID_MODEL=model-id` — optional paid Gemini model.
-- `CS_MAX_OUTPUT_TOKENS=2048` — per-request output ceiling (clamped to 8192).
+The provider registry is the source of truth. Do not hardcode a provider list in UI code or assume every provider requires an API key.
 
-Without both the opt-in and positive budget, paid routes are not created even
-when paid model IDs are present. The application must expose these settings
-clearly and never enable paid inference silently.
+## Data and privacy
 
-## Framework decision
+- API keys are saved in the app-private runtime configuration using atomic writes and restrictive file permissions (`0600`). This is app-sandbox protection, not Android Keystore encryption; do not claim otherwise.
+- Keys are not stored in agent run JSON, exported content, or public logs.
+- Review each provider's prompt-retention and training policy before sending confidential Workspace data.
+- Provider connection status must come from a real probe, not a locally inferred success state.
 
-LiteLLM remains a viable future gateway if CS-NEXT-GEN needs many providers,
-centralized routing, spend tracking or an independently deployed proxy. It is
-not an inference provider and does not make paid model calls free. The current
-direct adapter is smaller for the embedded Debian/Android target and preserves
-a provider-neutral orchestrator interface.
+## Framework choice
 
-OpenRouter is useful for its unified catalog and provider routing. Its free
-router only selects free endpoints; paid model IDs and paid fallbacks are
-separately billable. OpenRouter's current public free plan is quota-limited.
-For paid usage, provider-side API-key/workspace budgets should be configured.
-
-## Data and security
-
-- API keys are read from environment variables and are not written to run JSON.
-- Do not expose provider keys in logs, UI state, crash reports or exported
-  workspace data.
-- Gemini Free-tier prompts and responses may be used by Google to improve
-  products; do not send confidential workspace data unless that policy is
-  acceptable.
-- No local model is downloaded or run on the Android device.
-- Never treat a failed free request as consent to spend money.
+LiteLLM is a possible future gateway if central routing, additional providers, budgets and observability justify a separate service. LiteLLM is not a model host and does not make inference free. The current direct provider hub avoids an additional proxy/service in the embedded Android runtime while keeping provider routing behind a replaceable interface.
