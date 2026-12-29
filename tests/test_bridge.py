@@ -414,6 +414,8 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(payload["data"]["implemented"]["authenticated_export_download"])
         self.assertIn("publication.prepare", payload["data"]["domain_operations"])
         self.assertTrue(payload["data"]["implemented"]["manual_publication_handoff"])
+        self.assertFalse(payload["data"]["implemented"]["remote_publishing"])
+        self.assertTrue(payload["data"]["not_implemented"]["remote_publishing"])
         self.assertIn("planning.revisions.list", payload["data"]["domain_operations"])
         self.assertIn("planning.revision.restore", payload["data"]["domain_operations"])
         self.assertIn("artifact.create", payload["data"]["domain_operations"])
@@ -906,6 +908,17 @@ class BridgeTests(unittest.TestCase):
             "workspace_id": wid, "project_id": pid, "id": content["id"],
             "platform": "YouTube", "account_label": "Akun utama", "status": "draft",
         })
+
+        with self.assertRaises(PermissionError):
+            dispatch("publication.add", {
+                "workspace_id": wid, "project_id": pid, "id": content["id"],
+                "platform": "YouTube", "status": "published",
+            })
+        approved_publication = dispatch("publication.add", {
+            "workspace_id": wid, "project_id": pid, "id": content["id"],
+            "platform": "YouTube", "status": "published", "approval_confirmed": True,
+        })
+        self.assertEqual(approved_publication["status"], "published")
 
         context = post("agent.context", {
             "workspace_id": wid, "project_id": pid,
