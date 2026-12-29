@@ -187,6 +187,7 @@ fun ChatScreen(
     val hubProvider by ChatController.hubProvider.collectAsState()
     val hubModel by ChatController.hubModel.collectAsState()
     val hubQuotaStatus by ChatController.hubQuotaStatus.collectAsState()
+    var attachmentError by remember { mutableStateOf<String?>(null) }
 
     var showHistorySheet by remember { mutableStateOf(false) }
     var showToolsSheet by remember { mutableStateOf(false) }
