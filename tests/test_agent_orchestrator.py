@@ -53,6 +53,23 @@ class AgentOrchestratorTests(unittest.TestCase):
         denied = agent.approve(run.run_id, False)
         self.assertEqual(denied.status, "denied")
 
+    def test_approval_executes_only_after_explicit_consent(self):
+        calls = []
+        def model(messages, tools):
+            if not any(item.get("role") == "tool" for item in messages):
+                return {"type": "tool_call", "name": "publish", "arguments": {"target": "social"}}
+            return {"type": "final", "content": "complete"}
+        agent = AgentOrchestrator(self.store, model, [
+            ToolSpec("publish", lambda args: calls.append(args) or {"published": True},
+                     requires_approval=True)
+        ])
+        pending = agent.start("workspace-a", "Publish")
+        self.assertEqual(pending.status, "awaiting_approval")
+        self.assertEqual(calls, [])
+        completed = agent.approve(pending.run_id, True)
+        self.assertEqual(completed.status, "completed")
+        self.assertEqual(calls, [{"target": "social"}])
+
     def test_cancel_is_terminal(self):
         now = time.time()
         run = AgentRun("8e1f9d6a-25c4-4b5f-8b0e-47f3f2a8c6a1", "workspace-a", None,
