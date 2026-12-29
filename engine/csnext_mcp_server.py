@@ -187,6 +187,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.list_edit_captions": {"workspace_id", "project_id", "edit_id"},
         "cs.export_captions_srt": {"workspace_id", "project_id", "edit_id"},
         "cs.propose_workspace_dna_patch": {"workspace_id", "project_id", "patch"},
+        "cs.propose_workspace_dna_patch": {"workspace_id", "project_id", "patch"},
     }
     if name not in allowed:
         raise MCPError("Unknown tool")
