@@ -701,6 +701,8 @@ def execute_local_tool(name: str, args: Dict[str, Any], session: Dict[str, Any])
             return "[BLOCKED] Penghapusan Project memerlukan persetujuan eksplisit pengguna melalui UI."
         if command == "memory" and action == "remove":
             return "[BLOCKED] Penghapusan memory memerlukan persetujuan eksplisit pengguna."
+        if command == "channel" and action == "link":
+            return "[BLOCKED] Perubahan koneksi akun/channel eksternal memerlukan persetujuan eksplisit pengguna."
         if command == "topic-history" and action in {"record", "set-status"}:
             if any(normalized[index:index + 2] == ["--status", value]
                    for index in range(len(normalized) - 1)
