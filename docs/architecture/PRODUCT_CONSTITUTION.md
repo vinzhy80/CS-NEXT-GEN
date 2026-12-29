@@ -1,69 +1,95 @@
 # CS-NEXT-GEN Product Constitution
 
-**Status:** Active product direction for this repository.  
-**Destination:** `vinzhy80/CS-NEXT-GEN`, branch `main`.
+**Status:** Authoritative product direction.  
+**Repository:** `vinzhy80/CS-NEXT-GEN`  
+**Execution branch:** `main`
 
-## Product mission
-CS-NEXT-GEN is a general-purpose content-production platform for researching, planning, creating, editing, organizing, checking and exporting many kinds of content. It must not be tied to one documentary niche, format or publishing platform.
+## 1. Mission
+CS-NEXT-GEN is a general-purpose content creation and production platform. It researches, learns from references, develops original concepts, prepares assets, coordinates production, edits, validates and exports many content types and formats. It is not limited to a documentary niche, a single platform or one production style.
 
-## Primary product and runtime
-- Primary deliverable: installable Android APK.
-- UI: native-feeling Kotlin/Jetpack Compose.
-- Runtime: private embedded Debian-compatible ARM64 Linux userspace in app-controlled storage.
+## 2. Product structure
+
+### Workspace — content production
+A Workspace is a durable content-production environment with its own:
+- DNA: identity, audience, voice, direction, visual language, editorial principles, goals and content standards.
+- Dedicated Conversation: the working space where the user and AI collaborate on content.
+- References, research, evidence, reusable knowledge, media/assets, generated outputs and connected account context.
+
+The Workspace Conversation supports research, reference discovery and analysis, Content Learning, idea/concept development, scripting, scene planning, asset preparation, production orchestration, review and approval. Research remains available throughout the workflow. DNA guides output but does not prohibit experimentation, research, technical operations or explicit user overrides.
+
+### Conversation — durable work context
+Conversation is the user-facing unit of work within a Workspace. It retains relevant instructions, decisions, context, artifacts and progress. Do not create a separate user-facing Project layer that duplicates or conflicts with Workspace/Conversation. Existing Project data/code is legacy implementation material: migrate or adapt it behind the scenes where useful, preserve user data and provenance, and remove redundant product concepts from the user experience.
+
+### Studio — standalone editing/post-production
+Studio is independent of Workspace; it is not nested inside Workspace and is not a second content-production pipeline. Studio has its own dedicated editing Chat for instructions and collaboration.
+
+A user may explicitly transfer selected or approved Workspace content into Studio for additional editing. Transfer must preserve source Workspace and Conversation identity, provenance, media, metadata and relevant context. Studio must also support work that begins directly in Studio without requiring a Workspace production sequence.
+
+Studio is a flexible professional editing environment. Image editing, video editing, audio editing and graphics are independent capabilities that can be used separately or combined. A shared composition/timeline coordinates layers and tracks when needed. Do not force a fixed sequence such as image edit → video edit → render. Rendering and export are finalization operations, not mandatory creative stages before editing.
+
+## 3. Responsibilities: backend and frontend
+- Backend performs actual discovery, research, scraping, media acquisition/preparation, image processing, editing operations, compositing, rendering, persistence and job orchestration.
+- Frontend provides direction, orchestration, configuration, controls, timeline/layers, preview, progress, review, approval and output management.
+- Chat is a natural-language instruction/control surface. It is not itself the research engine, editor or production backend.
+- Do not hide professional editing controls behind chat-only interactions. Expose appropriate visual editing controls and previews.
+- Long-running work must be durable, observable, cancellable and recoverable after process/app restart.
+
+## 4. Capability scope
+
+### Research, scraping and learning
+- Broad source discovery across websites, niche communities, forums, public social content, archives, independent publishers and differing viewpoints.
+- Collection methods may include search, crawling, scraping, browser automation, APIs and multimodal analysis, within applicable law, privacy, site terms, rate limits and access controls.
+- Do not bypass authentication, paywalls, CAPTCHA, DRM or technical restrictions. Public accessibility does not automatically grant reuse rights.
+- Preserve source URL, timestamp, collection method, provenance, confidence and known rights/licensing information.
+- Distinguish verified facts, source claims, opinions, inferences, rumors and unknowns; cross-check important claims and relevant opposing evidence.
+- Content Learning deconstructs how content is constructed, not merely what it says. Analyze material selection and treatment; narrative/hook/retention/pacing; narration, music, ambience and SFX; framing, transitions, color, typography, subtitles; overlays, masks, compositing, tracking, motion, timing, visual hierarchy, platform conventions and audience intent.
+- Extract transferable techniques and explain their rationale. Create original work; do not copy a source's protected expression, identity or exact creative output.
+
+### Concept and production
+- Understand brief, content type, duration, audience, platform, desired effect and constraints.
+- Develop differentiated, non-cliché concepts informed by research and Workspace DNA.
+- Produce scripts, scene plans, asset lists and production instructions.
+- Support sourced, uploaded, original, generated, stock, archival and mixed media, with provenance and rights tracking.
+- Support reusable prompt libraries, reference knowledge and feedback from account/content performance.
+
+### Editing and finishing
+- Image Editing: crop, resize, rotate, perspective, background/object isolation, layers, masks, blend/opacity, composition, enhancement, typography, callouts, inpainting/outpainting where available, non-destructive revisions and transparent export.
+- Video Editing: multi-track timeline, trim/split/order, overlays, compositing, masks, PIP, split-screen, transitions, keyframes, effects, speed control/ramping, color correction/grading, subtitles, titles and motion graphics.
+- Audio: multitrack editing, sync, voice-over, music, SFX, ambience, mixing, levels and timing.
+- Graphics: text, shapes, visual callouts, overlays and motion.
+- QC must inspect actual media outputs and streams: validity, duration, dimensions, frame rate, codec, audio, captions, sync, integrity and correct source association.
+- Export must expose appropriate format, resolution, frame rate, bitrate and codec choices where supported.
+
+## 5. End-to-end workflow
+A typical production may involve brief → research → reference learning → concept/script → scene and asset planning → production → review/QC → export. This is a flexible collaboration model, not a rigid sequence. Research and Workspace DNA remain available throughout. Studio editing can start independently or receive explicitly transferred Workspace outputs.
+
+## 6. Platform and runtime
+- Primary deliverable: installable Android APK with native-feeling Kotlin/Jetpack Compose UI.
+- Target a private embedded ARM64 Debian-compatible Linux userspace/runtime managed by the app.
+- Core local workflows must not require Vercel, Replit, a laptop, ADB, USB debugging, root or a separately installed Termux app.
+- No mandatory on-device LLM. Hosted inference is preferred to avoid phone CPU/RAM/battery burden.
+- Design for a practical memory budget around 4 GB available RAM and constrained mobile storage/thermal conditions.
 - Runtime services bind to loopback only and require authenticated local requests.
-- No required Vercel/cloud runtime, laptop, ADB, USB debugging, root access or separately installed Termux app.
-- No mandatory on-device LLM. Internet is needed for hosted AI, online research and remote media sources.
-- Target practical operation around 4 GB available RAM; avoid heavyweight always-on local inference.
+- If implementation uses a non-Debian bootstrap/rootfs, record it as an unresolved acceptance gap rather than calling it Debian.
 
-## Workspace and Project
-A Workspace is a durable content environment. It owns:
-- DNA: identity, audience, voice, direction, visual language, editorial principles and content standards.
-- Projects, references, research, knowledge, media library, generated assets, outputs and connected publishing accounts.
-- Multiple connected accounts without an arbitrary account-count limit.
+## 7. AI provider and cost policy
+- Free-first for startup cost control, but not free-only. Support optional paid providers when the owner explicitly enables/selects them.
+- Support verified hosted free tiers, BYOK, CLI/OAuth and legitimate no-key routes where available.
+- No silent paid fallback. Clearly label paid and unknown-billing routes; use provider-side spending controls for paid usage.
+- A framework or gateway is not an inference provider and does not make inference free.
+- Provider settings, capability claims, quotas and connection states must reflect real verified behavior.
+- Do not require a local LLM on the phone.
 
-A Project scopes one content task and its artifacts. Workspace DNA guides creative output but does not disable tools, research, engineering or user overrides.
+## 8. UX principles
+- Mobile-first, calm, compact, professional, legible, Indonesian-first and native-feeling.
+- No orange accent/dominant color unless explicitly selected by the owner.
+- Avoid generic AI dashboards, giant cards, oversized rounded containers, decorative emoji, loud gradients, heavy shadows, subscription panels and meaningless statistics.
+- Provide one clear primary action per context and truthful loading, empty, error, blocked and success states.
+- Workspace and Studio must be immediately distinguishable by purpose, while remaining coherent parts of one product.
 
-## Interaction model
-- Chat is the primary control surface and default work entry.
-- Workspace is the durable home for DNA, references, knowledge, media and account context.
-- Projects scope tasks and their artifacts.
-- Research, reference analysis, concept development, scene planning, production, editing, QC and export are backend capabilities invoked through Chat.
-- Editor is the focused visual surface for timeline/media work.
-- Gallery is the focused visual surface for assets and finished outputs.
-- Avoid a generic dashboard or a navigation model that turns every backend capability into a separate top-level destination.
-
-## End-to-end content workflow
-1. Brief and idea: understand goal, content type, duration, audience, platform and output; suggest stronger or less clichéd angles.
-2. Research: gather sources, verify factual claims and retain provenance throughout production.
-3. Reference analysis: extract reusable techniques such as narrative structure, hooks, pacing, framing, typography, editing rhythm and audio treatment; create original work rather than copying protected expression.
-4. Concept and script: develop an original concept and narrative informed by evidence and Workspace DNA.
-5. Scene and asset planning: identify what to generate, source, upload or reuse; retain provenance and rights metadata.
-6. Production and editing: support acquisition/generation and non-destructive editing, including trim, ordering, transitions, effects, captions and speed changes where appropriate.
-7. QC: inspect actual output files, streams, duration, dimensions, captions, audio and project association; do not infer success from a worker returning.
-8. Persistence: save projects, references, assets, intermediates and outputs in the correct Workspace and make them recoverable after restart.
-9. Review and export: user previews and revises. Manual export/posting packages are baseline; final publication remains user-approved. Direct platform APIs are optional.
-
-The first complete vertical slice matters more than many disconnected screens. The software must support different content families; examples are not product restrictions.
-
-## AI and provider policy
-- Free-first is the startup default to reduce operating costs.
-- Paid models and providers are supported for better quality, speed, capacity and reliability as the product grows.
-- No paid fallback or paid model use without explicit opt-in, clear cost disclosure and provider-side spend controls.
-- Provider adapters must be replaceable. A framework or gateway is not itself an inference provider.
-- Provider settings must be real; never fake connectivity or quotas.
-- No mandatory local LLM on the phone.
-
-## User experience
-- Mobile-first, calm, compact, legible, native-feeling and Indonesian-first.
-- No orange accent or dominant color unless explicitly chosen by the owner.
-- Avoid excessive rounded containers, loud gradients, heavy shadows, meaningless icon colors, subscription panels and decorative statistics.
-- Keep clear navigation and one obvious primary action per context.
-- Distinguish loading, empty, error, blocked and success states.
-
-## Delivery and evidence
-- Build continuously through small complete vertical slices; no global phase freeze.
-- Focused checks during implementation; broader acceptance at the end of the implementation cycle.
-- An APK build does not prove runtime or user-flow acceptance.
+## 9. Delivery and acceptance principles
+- Deliver integrated end-to-end capability, not disconnected screens or backend modules.
+- Prioritize complete vertical slices and dependency-aware implementation.
+- A successful APK build is not proof of runtime, editing, research or device acceptance.
 - Report PASS, FAIL, NOT VERIFIED and SKIPPED only with evidence for the exact commit, runtime and device.
-- A blocked runner/provider/device check does not stop independent implementation.
-- Never present mock, placeholder, source file or unexecuted test as completed capability.
+- Preserve existing user data during schema and architecture migration.
