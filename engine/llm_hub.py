@@ -1006,12 +1006,12 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
             "agar DNA Workspace, brief Project, referensi, riset, knowledge dan aset menjadi konteks kerja. "
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
-            "AI tidak dapat mengubah status content menjadi approved; approval harus berasal dari aksi UI pengguna."
+            "AI tidak dapat mengubah status content menjadi approved; approval harus berasal dari aksi UI pengguna. "
+            "AI juga tidak boleh menulis DNA Workspace; perubahan DNA hanya disimpan melalui UI Workspace."
         ),
         "parameters": {"type": "object", "properties": {
             "operation": {"type": "string", "enum": [
                 "list_workspaces", "create_workspace", "get_workspace",
-                "update_workspace_dna", "patch_workspace_dna",
                 "discover_sources", "discover_media", "capture_reference",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
