@@ -49,7 +49,7 @@ fun CsNextWorkspaceDetailsScreen(
     workspaceId: String,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    onOpenChat: () -> Unit,
+    onOpenChat: (String?) -> Unit,
 ) {
     val colors = StudioPalette.current
     val projectMap by StudioRepository.csNextProjects.collectAsState()
@@ -114,7 +114,7 @@ fun CsNextWorkspaceDetailsScreen(
                 )
                 Text("CS-next Workspace", fontSize = 10.sp, color = colors.textSecondary)
             }
-            TextButton(onClick = onOpenChat) { Text("Buka Chat") }
+            TextButton(onClick = { onOpenChat(null) }) { Text("Buka Chat") }
         }
 
         if (loading) {
@@ -179,7 +179,7 @@ fun CsNextWorkspaceDetailsScreen(
                 }
             }
             items(projects, key = { it.id }) { project ->
-                CsNextProjectCard(project)
+                CsNextProjectCard(project) { onOpenChat(project.id) }
             }
         }
     }
@@ -312,12 +312,14 @@ fun CsNextWorkspaceDetailsScreen(
 }
 
 @Composable
-private fun CsNextProjectCard(project: CsNextProjectSummary) {
+private fun CsNextProjectCard(project: CsNextProjectSummary, onClick: () -> Unit) {
     val colors = StudioPalette.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
             .clip(RoundedCornerShape(10.dp)).background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(10.dp)).padding(12.dp),
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(project.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
