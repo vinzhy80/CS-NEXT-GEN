@@ -171,7 +171,7 @@ fun ChatScreen(
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
     val visibleSessions = remember(sessions, activeCsNextWorkspaceId) {
         sessions.filter { item ->
-            if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank()
+            if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank() && item.workspace.isBlank()
             else item.csNextWorkspaceId == activeCsNextWorkspaceId
         }
     }
