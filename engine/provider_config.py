@@ -957,79 +957,112 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
     if provider == "gemini":
         if not verified:
             return []
-        # The models endpoint's generateContent method alone is not capability
-        # evidence. Recompute image/tool support from maintained official
-        # per-model allowlists; never trust stale cached capability booleans.
+        # Keep all verified text-generation model IDs visible for explicit
+        # selection. Free Tier eligibility is separate from model availability:
+        # only the maintained allowlist is marked model-free, and none of these
+        # are auto-routed until the Google project tier is independently proven.
         result = []
         for item in verified:
             if not isinstance(item, dict):
                 continue
             model_id = str(item.get("id") or "")
-            if model_id not in GEMINI_FREE_CHAT_MODELS:
+            if not model_id:
                 continue
-            capabilities = _gemini_capabilities(model_id)
-            result.append(dict(
-                item,
-                free=True,
-                # Model-level Free Tier pricing does not prove this Google
-                # project is on the Free usage tier. Keep manual selection
-                # available, but never let Auto Router send a potentially
-                # billable request until project-tier eligibility is verified.
-                auto_free=False,
-                billing_tier_status="unknown",
-                billing_note=(
-                    "Status Free Tier project Gemini belum terverifikasi. Walau model ini "
-                    "mendukung Free Tier, request manual dapat dikenakan biaya jika project "
-                    "terhubung ke billing berbayar. Periksa tier di AI Studio terlebih dahulu. "
-                    "Auto Router tidak akan memilih model ini."
-                ),
-                capabilities=capabilities,
-                multimodal=capabilities["multimodal"],
-            ))
+            if model_id in GEMINI_FREE_CHAT_MODELS:
+                capabilities = _gemini_capabilities(model_id)
+                result.append(dict(
+                    item,
+                    free=True,
+                    auto_free=False,
+                    billing_tier_status="unknown",
+                    billing_note=(
+                        "Model mendukung Free Tier, tetapi tier billing project belum "
+                        "terverifikasi. Auto Router tidak memilih Gemini ini. Periksa "
+                        "status project di Google AI Studio sebelum penggunaan manual."
+                    ),
+                    capabilities=capabilities,
+                    multimodal=capabilities["multimodal"],
+                ))
+            else:
+                # Other verified Gemini models remain available for manual
+                # paid/eligible-project use. Unknown capabilities are not
+                # guessed; tool and vision claims stay disabled until verified.
+                result.append(dict(
+                    item,
+                    free=False,
+                    auto_free=False,
+                    billing_tier_status="paid_or_unknown",
+                    billing_note=(
+                        "Model ini bukan bagian dari allowlist Free Tier CS-NEXT-GEN. "
+                        "Anggap berbayar sampai harga dan billing project diverifikasi."
+                    ),
+                    capabilities=_caps(),
+                    multimodal=False,
+                ))
         return result
     if provider == "openrouter":
-        # OpenRouter exposes modality and supported_parameters in its model
-        # catalogue. Recompute capabilities from that evidence; never trust
-        # capability booleans from older cached model records.
-        free_models = []
+        # Keep explicitly priced paid models visible for manual selection, while
+        # Auto Router can only use verified zero-priced :free variants.
+        catalog_models = []
         for item in verified:
-            if not isinstance(item, dict) or not str(item.get("id") or "").lower().endswith(":free"):
+            if not isinstance(item, dict):
                 continue
-            # A :free suffix or stale boolean is not price evidence. Only
-            # retain a cached model when the official catalogue's prompt AND
-            # completion prices were explicitly observed as zero.
+            model_id = str(item.get("id") or "").strip()
+            if not model_id:
+                continue
             price_evidence = item.get("pricing_evidence")
             if (
                 not isinstance(price_evidence, dict)
                 or price_evidence.get("source") != "openrouter_models_api"
-                or not _price_is_zero(price_evidence.get("prompt"))
-                or not _price_is_zero(price_evidence.get("completion"))
                 or not _openrouter_price_evidence_is_fresh(price_evidence)
             ):
                 continue
+            prompt_price = price_evidence.get("prompt")
+            completion_price = price_evidence.get("completion")
+            zero_price = _price_is_zero(prompt_price) and _price_is_zero(completion_price)
+            free_variant = model_id.lower().endswith(":free") and zero_price
             evidence = item.get("capability_evidence")
             evidence = evidence if isinstance(evidence, dict) and evidence.get("source") == "openrouter_models_api" else {}
             modality = str(evidence.get("modality") or "")
             supported = set(evidence.get("supported_parameters") or [])
-            model = dict(item, free=True)
-            model["multimodal"] = "image" in modality
-            model["capabilities"] = _caps(
+            capabilities = _caps(
                 multimodal="image" in modality,
                 tools="tools" in supported,
                 reasoning="reasoning" in supported,
                 speed="fast",
             )
-            free_models.append(model)
-        if not any(m.get("id") == "openrouter/free" for m in free_models):
-            # The official Free Models Router dynamically selects only free
-            # variants and filters for image understanding and tool calling.
-            # Do not infer reasoning support; it is not guaranteed by the router.
-            free_models.append(_model(
+            if free_variant:
+                model = dict(item, free=True, auto_free=True, billing_tier_status="free_verified")
+            elif not zero_price:
+                model = dict(
+                    item,
+                    free=False,
+                    auto_free=False,
+                    billing_tier_status="paid",
+                    billing_note=(
+                        "Model berbayar. Dipakai hanya setelah dipilih secara eksplisit; "
+                        "periksa harga input/output terkini di OpenRouter."
+                    ),
+                )
+            else:
+                # A $0 catalogue price without the :free variant is not enough
+                # to prove free access or bypass OpenRouter account credit rules.
+                continue
+            model["multimodal"] = capabilities["multimodal"]
+            model["capabilities"] = capabilities
+            model["pricing_label"] = (
+                f"Input {prompt_price} / token • Output {completion_price} / token"
+            )
+            catalog_models.append(model)
+        if not any(m.get("id") == "openrouter/free" for m in catalog_models):
+            catalog_models.append(_model(
                 "openrouter/free", "OpenRouter Free Router",
                 _caps(multimodal=True, tools=True, reasoning=False),
                 None, free=True
             ))
-        return free_models
+            catalog_models[-1]["auto_free"] = True
+            catalog_models[-1]["billing_tier_status"] = "free_router"
+        return catalog_models
 
     if not verified:
         return []
