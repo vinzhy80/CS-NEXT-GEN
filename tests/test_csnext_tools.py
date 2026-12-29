@@ -147,6 +147,62 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             }))
             self.assertEqual(approved["status"], "approved")
 
+    def test_research_discovery_is_exposed_through_allowlisted_tool(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Research Studio"
+            }))
+            with patch(
+                "engine.research_discovery.search_public_sources",
+                return_value={"results": [{"title": "Primary source", "url": "https://example.org"}]},
+            ) as search:
+                result = json.loads(execute_csnext_tool({
+                    "operation": "discover_sources",
+                    "workspace_id": workspace["id"],
+                    "query": "research topic",
+                    "search_provider": "wikipedia",
+                    "limit": 5,
+                }))
+            self.assertEqual(result["results"][0]["title"], "Primary source")
+            search.assert_called_once()
+
+    def test_source_capture_creates_reference_with_provenance(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Capture Studio"
+            }))
+            project = json.loads(execute_csnext_tool({
+                "operation": "create_project",
+                "workspace_id": workspace["id"],
+                "title": "Source review",
+            }))
+            capture = {
+                "capture_state": "captured",
+                "captured_at": "2026-12-29T00:00:00Z",
+                "content_type": "text/html",
+                "final_url": "https://example.org/article",
+                "text_sha256": "abc123",
+                "text": "Captured primary source text.",
+                "http_status": 200,
+                "body_bytes": 128,
+                "verification_state": "captured",
+            }
+            with patch("engine.source_capture.capture_source", return_value=capture):
+                result = json.loads(execute_csnext_tool({
+                    "operation": "capture_reference",
+                    "workspace_id": workspace["id"],
+                    "project_id": project["id"],
+                    "source_url": "https://example.org/article",
+                    "title": "Primary source",
+                }))
+            self.assertEqual(result["capture"]["sha256"], "abc123")
+            self.assertEqual(result["capture"]["text_excerpt"], "Captured primary source text.")
+            self.assertEqual(result["reference"]["analysis"]["capture_status"], "captured")
+
     def test_unknown_operations_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "tidak dikenal"):
             execute_csnext_tool({"operation": "arbitrary_shell"})
