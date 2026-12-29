@@ -133,7 +133,7 @@ class WorkerTests(unittest.TestCase):
         self.create(title="A")
         self.create(title="B")
         count = run_loop(
-            self.ws, self.p, executor=lambda item: {}, max_jobs=2, poll_interval=0.1,
+            self.ws, self.p, executor=lambda item: {}, max_jobs=2, poll_interval=0.25,
             heartbeat_interval=60,
         )
         self.assertEqual(count, 2)
@@ -142,7 +142,7 @@ class WorkerTests(unittest.TestCase):
     def test_run_loop_stops_on_stop_event(self):
         stop = threading.Event()
         stop.set()
-        count = run_loop(self.ws, self.p, executor=lambda item: {}, poll_interval=0.1, stop_event=stop)
+        count = run_loop(self.ws, self.p, executor=lambda item: {}, poll_interval=0.25, stop_event=stop)
         self.assertEqual(count, 0)
 
     def test_run_loop_rejects_invalid_options(self):
