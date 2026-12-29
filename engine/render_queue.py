@@ -12,6 +12,7 @@ import os
 import queue
 import tempfile
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,8 @@ from engine.render import (
     RENDER_OPERATIONS, RenderCancelled, _render_root, render_cancel_scope,
     render_edit_project, render_media, verify_render, verify_timeline_render,
 )
-from engine.workspaces import WorkspaceError, _now
+from engine.projects import list_projects
+from engine.workspaces import WorkspaceError, _now, list_workspaces
 
 JOB_KIND = "csnext_render_job"
 ACTIVE_STATUSES = frozenset({"queued", "running", "cancelling"})
@@ -223,6 +225,26 @@ def _run_job(workspace_id: str, project_id: str, job_id: str) -> None:
         record["cancel_requested"] = False
         _ACTIVE[job_id] = {"cancel": event, "workspace_id": workspace_id, "project_id": project_id}
         _write_job(directory, path, record)
+
+    cancel_watch_stop = threading.Event()
+
+    def _watch_external_cancel() -> None:
+        while not cancel_watch_stop.wait(0.25):
+            try:
+                current = _read_job(path)
+            except WorkspaceError:
+                return
+            if current.get("cancel_requested") is True or current.get("status") == "cancelling":
+                event.set()
+                return
+
+    cancel_watch_thread = threading.Thread(
+        target=_watch_external_cancel,
+        name=f"csnext-render-cancel-{job_id[:8]}",
+        daemon=True,
+    )
+    cancel_watch_thread.start()
+
     outcome: dict[str, Any] = {}
     error = ""
     cancelled = False
@@ -260,6 +282,8 @@ def _run_job(workspace_id: str, project_id: str, job_id: str) -> None:
         error = str(exc) or "Render gagal"
     except Exception as exc:  # Defensive: keep the queue alive and truthful.
         error = f"{exc.__class__.__name__}: {exc}"
+    cancel_watch_stop.set()
+    cancel_watch_thread.join(timeout=0.5)
     finished_at = _now()
     with _QUEUE_LOCK:
         try:
@@ -361,7 +385,8 @@ def submit_render_job(workspace_id: str, project_id: str, kind: Any, data: dict[
     }
     with _QUEUE_LOCK:
         _write_job(directory, directory / f"{job_id}.json", record)
-    _enqueue_job(workspace_id, project_id, job_id)
+    if os.environ.get("CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER") != "1":
+        _enqueue_job(workspace_id, project_id, job_id)
     return _summary(record)
 
 
@@ -479,3 +504,54 @@ def wait_for_render_job(
         time.sleep(0.02)
         record = get_render_job(workspace_id, project_id, job_id)
     return record
+
+def discover_queued_jobs() -> int:
+    """Discover durable queued jobs created by short-lived API processes."""
+    discovered = 0
+    try:
+        workspaces = list_workspaces()
+    except WorkspaceError:
+        return 0
+    for workspace in workspaces:
+        workspace_id = str(workspace.get("id") or "")
+        if not workspace_id:
+            continue
+        try:
+            projects = list_projects(workspace_id)
+        except WorkspaceError:
+            continue
+        for project in projects:
+            project_id = str(project.get("id") or "")
+            if not project_id:
+                continue
+            directory = _queue_dir(workspace_id, project_id)
+            if not directory.exists():
+                continue
+            for path in directory.glob("*.json"):
+                if path.is_symlink() or not path.is_file():
+                    continue
+                try:
+                    record = _read_job(path)
+                except WorkspaceError:
+                    continue
+                if record.get("status") == "queued":
+                    job_id = str(record.get("id") or "")
+                    try:
+                        _job_id(job_id)
+                    except WorkspaceError:
+                        continue
+                    _enqueue_job(workspace_id, project_id, job_id)
+                    discovered += 1
+    return discovered
+
+
+def run_persistent_worker(
+    *, poll_interval: float = 1.0, stop_event: threading.Event | None = None,
+) -> None:
+    """Keep the durable render queue alive across short-lived API requests."""
+    if poll_interval < 0.25 or poll_interval > 60:
+        raise ValueError("poll_interval harus 0.25 sampai 60 detik")
+    stopper = stop_event or threading.Event()
+    while not stopper.is_set():
+        discover_queued_jobs()
+        stopper.wait(poll_interval)
