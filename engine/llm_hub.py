@@ -1006,7 +1006,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
             "agar DNA Workspace, brief Project, referensi, riset, knowledge dan aset menjadi konteks kerja. "
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
-            "Status content=approved hanya boleh diubah setelah persetujuan eksplisit pengguna."
+            "AI tidak dapat mengubah status content menjadi approved; approval harus berasal dari aksi UI pengguna."
         ),
         "parameters": {"type": "object", "properties": {
             "operation": {"type": "string", "enum": [
@@ -1075,7 +1075,6 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "platform": {"type": "string"},
             "account_id": {"type": "string"},
             "format": {"type": "string"},
-            "approval_confirmed": {"type": "boolean"},
             "language": {"type": "string"},
             "media_asset_ids": {"type": "array", "items": {"type": "string"}},
             "platform_variants": {"type": "array", "items": {"type": "object"}}
