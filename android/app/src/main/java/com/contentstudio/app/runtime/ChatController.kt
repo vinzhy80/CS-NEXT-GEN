@@ -499,6 +499,19 @@ object ChatController {
     /** Pindah tab/sesi: state sesi tujuan langsung ditampilkan tanpa menimpa proses lain. */
     fun loadSession(id: String) {
         if (id.isBlank()) return
+        val summary = _sessions.value.firstOrNull { it.id == id }
+        if (summary != null) {
+            // Restore the exact Project scope when a saved session is reopened.
+            LinuxRuntimeManager.setActiveCsNextWorkspaceId(
+                summary.csNextWorkspaceId.takeIf { it.isNotBlank() },
+                summary.csNextProjectId,
+            )
+            if (_activeSessionId.value != id) {
+                _pendingAttachments.value = emptyList()
+                _draftText.value = ""
+                _draftPrompt.value = ""
+            }
+        }
         val requestGeneration = synchronized(sendLock) { sessionLoadGeneration.beginRequest() }
         synchronized(sendLock) {
             if (!sessionLoadGeneration.isCurrent(requestGeneration)) return
