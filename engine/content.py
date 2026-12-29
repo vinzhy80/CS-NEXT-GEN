@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from engine.projects import _project_dir, get_project
 from engine.workspaces import _workspace_dir
 from engine.file_lock import serialized_update
-from engine.assets import get_asset
+from engine.asset_records import get_asset
 from engine.workspace_assets import get_workspace_asset, is_asset_linked
 from engine.artifacts import get_artifact, get_artifact_version
 from engine.workspaces import WorkspaceError, _now
