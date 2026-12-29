@@ -14,7 +14,7 @@ The product supports many content types, genres, platforms and formats. No examp
 
 ## Android and embedded runtime
 
-The primary deliverable is a native Kotlin/Jetpack Compose APK with a private ARM64 Debian-compatible Linux userspace. The embedded Node bridge, Python engine and persistent render worker run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app.
+The primary deliverable is a native Kotlin/Jetpack Compose APK with an app-private ARM64 Linux userspace. The current implementation is built from the pinned Termux bootstrap and Termux packages; it is not a Debian root filesystem. The embedded Node bridge, Python engine and persistent render worker run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app. A true Debian rootfs remains a separate requirement if Debian itself is mandatory.
 
 The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Project screens, provider settings, Gallery, and production screens are under `android/`. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
 
