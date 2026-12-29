@@ -75,7 +75,14 @@ def _resolve_workspace_id(args: dict[str, Any], active_workspace: str = "") -> s
         get_workspace(explicit)
         return explicit
 
-    name = str(args.get("workspace_name") or active_workspace or "").strip()
+    active = str(active_workspace or "").strip()
+    if active:
+        try:
+            get_workspace(active)
+            return active
+        except WorkspaceError:
+            pass
+    name = str(args.get("workspace_name") or active or "").strip()
     if name:
         matches = [
             row for row in list_workspaces()
@@ -128,6 +135,16 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     """Execute one explicit domain operation and return a bounded JSON result."""
     if not isinstance(args, dict):
         raise ValueError("Argumen domain tool harus berupa objek JSON")
+    # The Android bridge supplies the selected CS-next scope out-of-band so a
+    # model cannot accidentally fall back to a legacy Workspace or another ID.
+    scoped_args = dict(args)
+    active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
+    active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    if active_workspace_id:
+        scoped_args.setdefault("workspace_id", active_workspace_id)
+    if active_project_id:
+        scoped_args.setdefault("project_id", active_project_id)
+    args = scoped_args
     operation = _required_text(args, "operation")
     if operation not in KNOWN_OPERATIONS:
         raise ValueError(f"Operasi CS-next tidak dikenal: {operation}")
