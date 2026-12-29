@@ -296,6 +296,17 @@ fun SettingsAiKeysScreen(
             )
 
             ProviderCardItem(
+                title = "Cerebras Cloud · Trial",
+                hint = "csk-...",
+                maskedKey = snapshot?.keysMasked?.get("cerebras").orEmpty(),
+                currentInput = keyInputs["cerebras"].orEmpty(),
+                onInputChange = { keyInputs["cerebras"] = it },
+                statusText = testStatus["cerebras"],
+                isTesting = testingProvider["cerebras"] == true,
+                onTestAndSave = { testAndSaveProvider("cerebras") },
+            )
+
+            ProviderCardItem(
                 title = "OpenRouter",
                 hint = "sk-or-v1-...",
                 maskedKey = snapshot?.keysMasked?.get("openrouter").orEmpty(),
