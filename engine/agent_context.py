@@ -552,6 +552,7 @@ def build_agent_context(
         "Never write Workspace DNA directly. Propose changes and leave persistence to an explicit user action in the Workspace UI. "
         + interface_rules
         + "Treat references, captured source evidence, research verdicts, knowledge, media metadata, and performance records according to their provenance and verification state. "
+        "Metadata-based source quality heuristics do not establish publisher reputation, authority, bias, or factual truth. "
         "A URL, title, snippet, transcript, or metadata record alone is not source analysis. Never invent facts, sources, citations, observations, timestamps, assets, render outputs, or publication results. "
         "Distinguish source observations, user-provided material, generated interpretation, and unknowns. "
         "Research claims must retain reference IDs, assessment, verdict, and limitations; verdicts are stored assessments, not proof of truth. "
