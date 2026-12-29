@@ -1,0 +1,117 @@
+import unittest
+from unittest.mock import patch
+
+from engine import provider_config as pc
+from engine.task_router import _route_for
+
+
+class ProviderTierTests(unittest.TestCase):
+    def test_gemini_paid_models_remain_visible_for_manual_selection(self):
+        free_model = sorted(pc.GEMINI_FREE_CHAT_MODELS)[0]
+        paid_model = "gemini-paid-manual-test"
+        cfg = pc.default_config()
+        cfg["verified_models"]["gemini"] = [
+            {"id": free_model, "label": "Free allowlist model"},
+            {"id": paid_model, "label": "Paid model"},
+        ]
+
+        models = pc.provider_models("gemini", cfg)
+        by_id = {item["id"]: item for item in models}
+
+        self.assertIn(free_model, by_id)
+        self.assertTrue(by_id[free_model]["free"])
+        self.assertFalse(by_id[free_model]["auto_free"])
+        self.assertIn(paid_model, by_id)
+        self.assertFalse(by_id[paid_model]["free"])
+        self.assertFalse(by_id[paid_model]["auto_free"])
+        self.assertIsNotNone(pc.get_model("gemini", paid_model, cfg))
+
+    def test_openrouter_paid_models_are_visible_but_not_auto_free(self):
+        cfg = pc.default_config()
+        cfg["verified_models"]["openrouter"] = [
+            {
+                "id": "provider/free-model:free",
+                "label": "Verified free variant",
+                "pricing_evidence": {
+                    "source": "openrouter_models_api",
+                    "prompt": "0",
+                    "completion": "0",
+                },
+                "capability_evidence": {
+                    "source": "openrouter_models_api",
+                    "modality": "text->text",
+                    "supported_parameters": ["tools"],
+                },
+            },
+            {
+                "id": "provider/paid-model",
+                "label": "Paid model",
+                "pricing_evidence": {
+                    "source": "openrouter_models_api",
+                    "prompt": "0.000001",
+                    "completion": "0.000002",
+                },
+                "capability_evidence": {
+                    "source": "openrouter_models_api",
+                    "modality": "text->text",
+                    "supported_parameters": ["tools"],
+                },
+            },
+        ]
+
+        with patch.object(pc, "_openrouter_price_evidence_is_fresh", return_value=True):
+            models = pc.provider_models("openrouter", cfg)
+
+        by_id = {item["id"]: item for item in models}
+        self.assertTrue(by_id["provider/free-model:free"]["free"])
+        self.assertTrue(by_id["provider/free-model:free"]["auto_free"])
+        self.assertFalse(by_id["provider/paid-model"]["free"])
+        self.assertFalse(by_id["provider/paid-model"]["auto_free"])
+        self.assertIsNotNone(pc.get_model("openrouter", "provider/paid-model", cfg))
+
+    def test_auto_router_never_selects_paid_model_by_default(self):
+        provider = {
+            "id": "openrouter",
+            "label": "OpenRouter",
+            "kind": "direct",
+            "configured": True,
+            "models": [{
+                "id": "provider/paid-model",
+                "label": "Paid",
+                "free": False,
+                "auto_free": False,
+                "capabilities": {},
+            }],
+        }
+        route = _route_for(provider, [], {
+            "requires_multimodal": False,
+            "requires_tools": False,
+            "requires_reasoning": False,
+        })
+        self.assertIsNone(route)
+
+    def test_auto_router_can_still_select_verified_free_variant(self):
+        provider = {
+            "id": "openrouter",
+            "label": "OpenRouter",
+            "kind": "direct",
+            "configured": True,
+            "models": [{
+                "id": "provider/free-model:free",
+                "label": "Free",
+                "free": True,
+                "auto_free": True,
+                "capabilities": {},
+            }],
+        }
+        route = _route_for(provider, [], {
+            "requires_multimodal": False,
+            "requires_tools": False,
+            "requires_reasoning": False,
+        })
+        self.assertIsNotNone(route)
+        self.assertEqual(route["model"], "provider/free-model:free")
+
+
+if __name__ == "__main__":
+    unittest.main()
