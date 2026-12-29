@@ -648,10 +648,10 @@ private fun ProviderCard(
         }
 
         if (expanded && ready) {
-            val paidCount = provider.models.count { !it.free }
+            val paidCount = provider.models.count { !it.autoFree }
             if (paidCount > 0) {
                 Text(
-                    text = "$paidCount model berbayar/manual tersedia. Auto Router tetap memprioritaskan model gratis; model berbayar hanya berjalan saat dipilih secara eksplisit.",
+                    text = "$paidCount model manual tersedia (berbayar atau tier belum terverifikasi). Auto Router tetap memakai model gratis terverifikasi.",
                     fontSize = 9.sp,
                     color = PickerMuted,
                     maxLines = 3,
@@ -680,17 +680,39 @@ private fun ProviderCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = model.label.ifBlank { model.id },
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            color = if (selected) PickerText else PickerMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = model.label.ifBlank { model.id },
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                color = if (selected) PickerText else PickerMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!model.autoFree) {
+                                Text(
+                                    text = model.billingNote.ifBlank {
+                                        "Model manual; periksa tarif dan billing provider sebelum digunakan."
+                                    },
+                                    fontSize = 8.sp,
+                                    color = PickerMuted,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            MiniTag(if (model.free) "Gratis" else "Berbayar")
+                            MiniTag(
+                                when {
+                                    model.autoFree -> "Gratis"
+                                    model.free -> "Tier cek"
+                                    model.billingTierStatus == "unknown" -> "Manual"
+                                    else -> "Berbayar"
+                                }
+                            )
                             if (model.multimodal) MiniTag("Vision")
                             if (model.tools) MiniTag("Tools")
                             if (model.reasoning) MiniTag("Reason")
