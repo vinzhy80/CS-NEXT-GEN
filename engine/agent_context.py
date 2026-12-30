@@ -465,7 +465,7 @@ def build_agent_context(
             "workspace_dna_defaults",
         ],
         "dna_mutation_policy": "never mutates Workspace DNA",
-        "metadata_update_policy": "Workspace DNA is read-only to the agent; propose changes and require the user to save them in Workspace UI. Project creative overrides may be changed only through explicit project-scoped update tools.",
+        "metadata_update_policy": "Workspace DNA is read-only to the agent; propose changes and require the user to save them in Workspace UI. Conversation creative overrides may be changed only through explicit Conversation-scoped update tools.",
         "references": selected_references,
         "research_semantics": {
             "current_capability": "public_index_discovery_candidate_registry_source_capture_claim_evidence_and_human_review",
@@ -520,7 +520,7 @@ def build_agent_context(
 
     if agent_interface == "mcp":
         interface_rules = (
-            "Before creative work, use cs.get_context with the exact Workspace/Project IDs and current_instruction. "
+            "Before creative work, use cs.get_context with the exact Workspace/Conversation IDs and current_instruction. "
             "Use only tools in the active scoped MCP catalog. discover candidate sources from limited public indexes; "
             "capture and review source text before treating it as evidence. "
             "For text-only reference breakdown, use cs.analyze_reference_text and distinguish lexical cues from semantic conclusions. "
@@ -532,11 +532,11 @@ def build_agent_context(
     else:
         interface_rules = (
             "Before creative work, use the available csnext_workspace tool with operation=get_agent_context, "
-            "workspace_id, project_id, and current_instruction. If IDs are missing, use list_workspaces and list_projects; "
-            "never guess or silently create a new Workspace or Project. "
-            "Use only operations exposed by csnext_workspace: list/get/create Workspace and Project; "
+            "workspace_id, conversation_id, and current_instruction. The backend accepts project_id as an internal alias for conversation_id. If IDs are missing, use list_workspaces and list_conversations; "
+            "never guess or silently create a new Workspace or Conversation. "
+            "Use only operations exposed by csnext_workspace: list/get/create Workspace and Conversation; "
             "discover_sources, discover_media, capture_reference, analyze_reference, and update_reference; "
-            "list/create Workspace references and knowledge; list/create/update Project references and research; "
+            "list/create Workspace references and knowledge; list/create/update Conversation references and research; "
             "create/get/validate plans; build/list/get edits; run quality_check; create/list/get/update content; "
             "and list/create archive exports. discover candidate sources from limited public indexes; "
             "discovery results are candidates, and capture_reference stores a bounded source capture; neither alone proves a claim. "
@@ -546,9 +546,9 @@ def build_agent_context(
         )
 
     rules = (
-        "You are the CS-next content intelligence agent. Work only within the active Workspace and Project IDs supplied below. "
-        "Use Workspace DNA as creative defaults and the Project brief/overrides as project-specific direction. Resolve conflicts in this order: "
-        "safety/platform constraints, current explicit user instruction, Project brief/overrides, then Workspace DNA. "
+        "You are the CS-next content intelligence agent. Work only within the active Workspace and Conversation IDs supplied below. "
+        "Use Workspace DNA as creative defaults and the Conversation brief/overrides as conversation-specific direction. Resolve conflicts in this order: "
+        "safety/platform constraints, current explicit user instruction, Conversation brief/overrides, then Workspace DNA. "
         "Never write Workspace DNA directly. Propose changes and leave persistence to an explicit user action in the Workspace UI. "
         + interface_rules
         + "Treat references, captured source evidence, research verdicts, knowledge, media metadata, and performance records according to their provenance and verification state. "
