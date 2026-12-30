@@ -263,18 +263,17 @@ class AgentServiceTests(unittest.TestCase):
         response = {
             "result": {"content": [
                 {"type": "text", "text": "Inspection manifest"},
-                {"type": "image", "data": "SENSITIVE_BASE64_IMAGE", "mimeType": "image/png"},
-                {"type": "audio", "data": "SENSITIVE_BASE64_AUDIO", "mimeType": "audio/mpeg"},
+                {"type": "image", "data": "aGVsbG8=", "mimeType": "image/png"},
+                {"type": "audio", "data": "d2F2", "mimeType": "audio/mpeg"},
             ]}
         }
         with patch("engine.mcp_client.load_mcp_config", return_value={
             "servers": {"demo": {"url": "https://mcp.example.test"}}
         }), patch("engine.mcp_client._send_jsonrpc", return_value=response):
             result = call_tool("demo", "inspect")
-        self.assertIn("Inspection manifest", result)
-        self.assertIn("blok multimodal", result)
-        self.assertNotIn("SENSITIVE_BASE64_IMAGE", result)
-        self.assertNotIn("SENSITIVE_BASE64_AUDIO", result)
+        self.assertEqual(result["text"], "Inspection manifest")
+        self.assertEqual([item["type"] for item in result["__cs_mcp_content__"]], ["image", "audio"])
+        self.assertEqual(result["__cs_mcp_content__"][0]["data"], "aGVsbG8=")
 
     def test_mcp_tool_catalog_exposes_multimodal_inspection_but_blocks_shell_and_mutation(self):
         from engine.agent_service import _configured_mcp_tool_schemas
