@@ -64,7 +64,8 @@ internal object EngineProjectImporter {
                         .put("source_project_id", source.sourceProjectId)
                         .put("source_workspace_id", source.sourceWorkspaceId)
                         .put("exported_at", source.exportedAt)
-                        .put("archive_path", "csnext-imports/$workspaceId/source.csproject")
+                        .put("archive_storage", "android_app_private_files")
+                        .put("android_private_archive_relative_path", "csnext-imports/$workspaceId/source.csproject")
                         .put("archive_sha256", expectedHash),
                 )
                 StudioRepository.updateCsNextConversation(
