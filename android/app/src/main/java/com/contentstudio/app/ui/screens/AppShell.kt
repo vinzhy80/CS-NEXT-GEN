@@ -264,13 +264,14 @@ fun AppShell(
                 .fillMaxWidth()
         ) {
             when (route) {
-                // Beranda is the single Chat workspace: transcript, active session,
-                // session history, attachments, model selection and composer stay together.
+                // Beranda stays a real home surface; its composer opens a durable Workspace Conversation.
                 is StudioRoute.Home -> HomeScreen(
-                    onOpenChat = { push(StudioRoute.Chat) },
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
-                    onOpenConversation = { workspaceId, conversationId ->
+                    onOpenConversation = { workspaceId, conversationId, initialPrompt ->
                         ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
+                        if (initialPrompt.isNotBlank()) {
+                            ChatController.setDraftPrompt(initialPrompt)
+                        }
                         push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
                     },
                     onOpenSettings = { push(StudioRoute.Settings) },
