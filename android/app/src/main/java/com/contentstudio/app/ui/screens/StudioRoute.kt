@@ -20,7 +20,6 @@ enum class StudioTab(val title: String, val icon: ImageVector) {
 sealed interface StudioRoute {
     object Home : StudioRoute
     object WorkspaceList : StudioRoute
-    data class Workspace(val name: String) : StudioRoute
     data class CsNextWorkspace(val id: String) : StudioRoute
     data class WorkspaceConversation(
         val workspaceId: String,
@@ -30,8 +29,6 @@ sealed interface StudioRoute {
     data class WorkspaceStudio(val sessionId: String) : StudioRoute
     object Gallery : StudioRoute
     object Settings : StudioRoute
-    data class Board(val name: String) : StudioRoute
-    data class Voice(val name: String?) : StudioRoute
     object AiKeys : StudioRoute
     object RuntimeSettings : StudioRoute
     object Extensions : StudioRoute
