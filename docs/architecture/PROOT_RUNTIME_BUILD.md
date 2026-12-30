@@ -1,0 +1,52 @@
+# Android PRoot runtime build and acceptance
+
+Status: **build pipeline added; binary and device execution not yet accepted**.
+
+## Pinned build inputs
+
+The Android ARM64 PRoot build is isolated from the CS app runtime and uses the Termux package build system only as a reproducible Android/Bionic toolchain.
+
+- Termux package build-system commit: `a5f0d8f4f72ce2941cb6888acafc8cf74f954542`.
+- PRoot: `5.1.107.106`, source archive SHA-256: `e2c0731f03a8b8812217dd51a08e3cb88586ce96d461d1fd2789050509403cda`.
+- talloc: `2.6.0`, source archive SHA-256: `26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d`.
+- libandroid-shmem: `0.7`, source archive SHA-256: `1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e867`.
+
+The build removes Termux's separately installed loader path and embeds the PRoot loader in the executable. The output is expected to use Android's `/system/bin/linker64`; only the PRoot binary and its two non-platform shared libraries are packaged. No Termux app, Termux prefix or Termux runtime is required at execution time.
+
+## Reproducible workflow
+
+Workflow: `.github/workflows/proot-android-runtime.yml`.
+
+The workflow:
+1. Checks out the exact pinned Termux package-builder revision.
+2. Builds its Android package-builder container from the pinned Dockerfile.
+3. Builds `libandroid-shmem`, `libtalloc` and `proot` for AArch64.
+4. Extracts the Android executable and shared libraries from the packages.
+5. Checks ELF architecture, Android dynamic linker, non-platform dependencies and the absence of the Termux-only external loader path.
+6. Produces SHA-256 checksums, a manifest and the matching source-compliance bundle, then uploads `cs-proot-android-arm64`.
+
+The packaging script is `android/scripts/package-proot-runtime.sh`. It fails closed if any expected package, library, ELF property or pinned source checksum is missing.
+
+## Source and licence obligations
+
+The output includes checksum-pinned PRoot, talloc and libandroid-shmem source archives, the package recipes and the relevant Termux package-builder scripts.
+
+- PRoot package metadata: GPL-2.0.
+- talloc: GPL-3.0.
+- libandroid-shmem: BSD 3-Clause.
+
+The source bundle improves reproducibility and source availability. It does not replace a separate distribution/licensing review before shipping the binary in a production APK. Preserve notices and provide corresponding source and build scripts with any redistributed binary.
+
+## Acceptance gates — still required
+
+A successful package build is not proof that PRoot works on Android devices. Before switching the app runtime:
+
+- Verify the PRoot binary actually starts on the target Android API level and device ABI.
+- Import the Debian Trixie ARM64 rootfs into an app-private staging directory; reject traversal, symlink escapes, truncated archives and checksum mismatch.
+- Launch a Debian shell through PRoot and verify Python, pip, Git, FFmpeg and FFprobe from inside the guest.
+- Verify DNS, TLS, `/dev`, `/proc`, `/sys`, app-private storage and explicitly granted media binds without exposing unrestricted host paths.
+- Verify the authenticated local Bridge, provider calls, cancellation, process cleanup, app restart and runtime recovery.
+- Keep the existing Termux-based runtime intact as rollback until the new runtime passes device acceptance. Do not migrate or delete user data during the initial installation.
+- Only then make Debian+PRoot the active runtime and consider APK packaging.
+
+**Current product state:** the Debian rootfs has an exact-commit CI build artifact. The Android PRoot workflow has been added but its current run must pass. PRoot installation, secure extraction, runtime command adapter, migration/rollback and physical-device acceptance remain incomplete. No APK build is authorized by this document.
