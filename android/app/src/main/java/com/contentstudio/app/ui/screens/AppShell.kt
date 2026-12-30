@@ -130,7 +130,7 @@ fun AppShell(
         when (tab) {
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.WORKSPACE -> goRoot(StudioRoute.WorkspaceList)
-            StudioTab.STUDIO -> goRoot(StudioRoute.Studio)
+            StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
         }
     }
 
@@ -189,7 +189,6 @@ fun AppShell(
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
-        is StudioRoute.Studio,
         is StudioRoute.Gallery -> true
 
         else -> false
@@ -395,8 +394,7 @@ fun AppShell(
                     is StudioRoute.Workspace,
                     is StudioRoute.WorkspaceList,
                     is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
-                    is StudioRoute.Studio,
-                    is StudioRoute.Gallery -> StudioTab.STUDIO
+                    is StudioRoute.Gallery -> StudioTab.GALLERY
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },
