@@ -136,9 +136,6 @@ private fun StudioSessionDetail(
     val context = LocalContext.current
     var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var studioMessages by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var studioPrompt by remember(session.id) { mutableStateOf("") }
-    var sendingStudioMessage by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var importingMedia by remember { mutableStateOf(false) }
@@ -182,7 +179,7 @@ private fun StudioSessionDetail(
     var textClipStartAtMs by remember { mutableStateOf(0L) }
     var textClipInput by remember { mutableStateOf("") }
     var textClipDurationInput by remember { mutableStateOf("5") }
-    val studioBusy = importingMedia || compositionActionBusy || sendingStudioMessage || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
+    val studioBusy = importingMedia || compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
     fun openAssetPreview(asset: JSONObject, showDialog: Boolean = true) {
         val assetId = asset.optString("id")
@@ -225,7 +222,6 @@ private fun StudioSessionDetail(
             try {
                 assets = StudioRepository.listStudioAssets(session.id)
                 compositions = StudioRepository.listStudioCompositions(session.id)
-                studioMessages = StudioRepository.listStudioMessages(session.id)
             } catch (e: Exception) {
                 error = e.message ?: "Detail Studio tidak dapat dimuat."
             }
@@ -288,7 +284,7 @@ private fun StudioSessionDetail(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("editor" to "Editor", "ai" to "AI", "media" to "Media").forEach { (key, label) ->
+                listOf("editor" to "Editor", "media" to "Media").forEach { (key, label) ->
                     val selectedPane = activePane == key
                     Column(
                         modifier = Modifier.weight(1f)
@@ -300,7 +296,7 @@ private fun StudioSessionDetail(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            when (key) { "editor" -> "EDIT"; "media" -> "ASSET"; else -> "AI" },
+                            if (key == "editor") "EDIT" else "ASSET",
                             fontSize = 9.sp, letterSpacing = 1.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selectedPane) colors.onAction else colors.textMuted,
@@ -312,6 +308,7 @@ private fun StudioSessionDetail(
                         )
                     }
                 }
+                TextButton(onClick = onBack) { Text("Conversation") }
             }
             if (activePane == "media") {
                 Row(
@@ -344,100 +341,6 @@ private fun StudioSessionDetail(
                     TextButton(onClick = { openAssetPreview(asset) }) { Text("Lihat") }
                 }
             }
-            }
-            if (activePane == "ai") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("AI STUDIO", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                        Text("Asisten bekerja pada aset dan komposisi Conversation ini.", fontSize = 10.sp, color = colors.textMuted)
-                    }
-                    TextButton(enabled = !sendingStudioMessage, onClick = {
-                        scope.launch {
-                            try { studioMessages = StudioRepository.listStudioMessages(session.id) }
-                            catch (e: Exception) { error = e.message ?: "Percakapan AI gagal dimuat." }
-                        }
-                    }) { Text("Muat ulang") }
-                }
-                if (studioMessages.isEmpty()) {
-                    Text(
-                        "Belum ada percakapan. Minta AI meninjau komposisi, mengatur timeline, atau membantu proses editing.",
-                        fontSize = 11.sp, color = colors.textSecondary,
-                    )
-                } else {
-                    studioMessages.takeLast(40).forEach { message ->
-                        val role = message.optString("role")
-                        val isUser = role == "user"
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(if (isUser) colors.pill else colors.surface)
-                                .border(1.dp, colors.border, RoundedCornerShape(9.dp))
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                if (isUser) "ANDA" else if (role == "assistant") "AI STUDIO" else role.uppercase(),
-                                fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp, color = colors.textMuted,
-                            )
-                            Text(
-                                message.optString("content").ifBlank { "…" },
-                                fontSize = 11.sp, lineHeight = 16.sp, color = colors.textPrimary,
-                            )
-                            val toolSteps = message.optJSONObject("metadata")?.optJSONArray("tool_steps")
-                            if (!isUser && toolSteps != null && toolSteps.length() > 0) {
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    for (stepIndex in 0 until toolSteps.length()) {
-                                        Text(
-                                            "✓ ${toolSteps.optString(stepIndex)}",
-                                            fontSize = 9.sp, lineHeight = 13.sp, color = colors.textSecondary,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = studioPrompt,
-                    onValueChange = { studioPrompt = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Instruksi untuk AI Studio") },
-                    placeholder = { Text("Contoh: rapikan pacing dan buat transisi antar-klip lebih halus…") },
-                    minLines = 2,
-                    maxLines = 5,
-                    enabled = !sendingStudioMessage,
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(
-                        enabled = studioPrompt.isNotBlank() && !sendingStudioMessage,
-                        onClick = {
-                            val prompt = studioPrompt.trim()
-                            if (prompt.isNotBlank()) scope.launch {
-                                sendingStudioMessage = true
-                                error = null
-                                status = null
-                                try {
-                                    studioPrompt = ""
-                                    StudioRepository.sendStudioChatTurn(session.id, prompt)
-                                    assets = StudioRepository.listStudioAssets(session.id)
-                                    compositions = StudioRepository.listStudioCompositions(session.id)
-                                    studioMessages = StudioRepository.listStudioMessages(session.id)
-                                    status = "AI Studio selesai memproses instruksi."
-                                } catch (e: Exception) {
-                                    studioPrompt = prompt
-                                    error = e.message ?: "AI Studio gagal memproses instruksi."
-                                } finally {
-                                    sendingStudioMessage = false
-                                }
-                            }
-                        },
-                    ) { Text(if (sendingStudioMessage) "Memproses…" else "Kirim instruksi") }
-                }
             }
             if (activePane == "editor") {
             val activeSettings = compositions.firstOrNull { it.optString("id") == activeCompositionId }
