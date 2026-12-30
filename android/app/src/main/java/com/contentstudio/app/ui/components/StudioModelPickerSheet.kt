@@ -158,7 +158,7 @@ fun StudioModelPickerSheet(
     }
 
     fun persist(provider: String, model: String, effort: String, autoFallback: Boolean) {
-        ChatController.setHubSelection(provider, model, effort)
+        ChatController.persistHubSelection(provider, model, effort, autoFallback)
         val snap = snapshot
         if (snap != null) {
             val selectedQuota = if (provider == "auto") {
@@ -169,15 +169,6 @@ fun StudioModelPickerSheet(
                 snap.quota[provider]
             }
             ChatController.setHubQuotaStatus(selectedQuota?.status ?: "ok")
-        }
-        scope.launch(Dispatchers.IO) {
-            val payload = JSONObject().apply {
-                put("active_provider", provider)
-                put("active_model", model)
-                put("reasoning_effort", effort)
-                put("auto_fallback", autoFallback)
-            }
-            LinuxRuntimeManager.saveHubSettings(payload)
         }
     }
 

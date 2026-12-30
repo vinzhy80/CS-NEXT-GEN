@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 object ChatController {
@@ -50,6 +53,10 @@ object ChatController {
     private var forceNewSessionOnNextSend = false
     private var isInitialized = false
     private val initialHubSnapshotGate = InitialHubSnapshotGate()
+    // Serialize provider preference writes and discard stale queued selections.
+    private val hubSettingsWriteMutex = Mutex()
+    private val hubSettingsRevisionLock = Any()
+    private var hubSettingsWriteRevision = 0L
 
     /**
      * Sanitasi defensif terakhir sebelum teks agent disimpan/ditampilkan:
@@ -279,6 +286,59 @@ object ChatController {
         initialHubSnapshotGate.recordSelection()
         applyHubSnapshotValues(provider, model, effort)
         _hubEffort.value = effort.ifBlank { "medium" }.lowercase()
+    }
+
+    /**
+     * Persist the latest provider/model choice in order. Rapid manual ↔ Auto
+     * changes must never let an older, slower HTTP write overwrite the newest
+     * selection on the runtime.
+     */
+    fun persistHubSelection(
+        provider: String,
+        model: String,
+        effort: String,
+        autoFallback: Boolean,
+    ) {
+        setHubSelection(provider, model, effort)
+        val revision = synchronized(hubSettingsRevisionLock) {
+            hubSettingsWriteRevision += 1L
+            hubSettingsWriteRevision
+        }
+        scope.launch {
+            hubSettingsWriteMutex.withLock {
+                if (synchronized(hubSettingsRevisionLock) { revision != hubSettingsWriteRevision }) {
+                    return@withLock
+                }
+                val payload = JSONObject().apply {
+                    put("active_provider", provider)
+                    put("active_model", model)
+                    put("reasoning_effort", effort)
+                    put("auto_fallback", autoFallback)
+                }
+                val result = LinuxRuntimeManager.saveHubSettings(payload)
+                if (result.optString("status") != "ok") {
+                    val snapshot = LinuxRuntimeManager.getHubSettings()
+                    val stillLatest = synchronized(hubSettingsRevisionLock) {
+                        revision == hubSettingsWriteRevision
+                    }
+                    if (stillLatest && snapshot != null) {
+                        applyHubSnapshotValues(
+                            snapshot.activeProvider,
+                            snapshot.activeModel,
+                            snapshot.effort,
+                        )
+                        val quota = if (snapshot.activeProvider == "auto") {
+                            snapshot.quota.values.firstOrNull { it.status == "exhausted" }
+                                ?: snapshot.quota.values.firstOrNull { it.status == "warning" }
+                                ?: snapshot.quota.values.firstOrNull()
+                        } else {
+                            snapshot.quota[snapshot.activeProvider]
+                        }
+                        setHubQuotaStatus(quota?.status ?: "ok")
+                    }
+                }
+            }
+        }
     }
 
     fun setHubEffort(effort: String) {

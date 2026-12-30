@@ -45,7 +45,6 @@ import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioForegroundService
 import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.ui.screens.gallery.GalleryScreen
-import com.contentstudio.app.ui.screens.home.HomeScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
 import com.contentstudio.app.ui.screens.studio.StudioScreen
@@ -66,7 +65,7 @@ fun AppShell(
     onIncomingPackageHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Chat) }
+    val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Home) }
     var stickyWorkspace by remember { mutableStateOf<String?>(null) }
     var exitArmedAt by remember { mutableLongStateOf(0L) }
 
@@ -127,7 +126,6 @@ fun AppShell(
 
     fun selectTab(tab: StudioTab) {
         when (tab) {
-            StudioTab.CHAT -> goRoot(StudioRoute.Chat)
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.STUDIO -> goRoot(StudioRoute.Studio)
             StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
@@ -176,7 +174,7 @@ fun AppShell(
                 if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.Studio)
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Chat)
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Home)
 
             is StudioRoute.Chat -> {
                 if (stack.size > 1) {
@@ -267,13 +265,12 @@ fun AppShell(
                 .fillMaxWidth()
         ) {
             when (route) {
-                is StudioRoute.Home -> HomeScreen(
+                // Beranda is the single Chat workspace: transcript, active session,
+                // session history, attachments, model selection and composer stay together.
+                is StudioRoute.Home -> ChatScreen(
+                    onOpenWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
+                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
                     onOpenSettings = { push(StudioRoute.Settings) },
-                    onSendPrompt = { text ->
-                        ChatController.requestNewSessionOnNextSend()
-                        ChatController.setDraftPrompt(text)
-                        push(StudioRoute.Chat)
-                    },
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
@@ -307,7 +304,7 @@ fun AppShell(
                     },
                     onOpenBoard = { push(StudioRoute.Board(route.name)) },
                     onOpenVoice = { push(StudioRoute.Voice(route.name)) },
-                    onOpenChat = { push(StudioRoute.Chat) },
+                    onOpenChat = { goRoot(StudioRoute.Home) },
                 )
 
                 is StudioRoute.Studio -> StudioScreen(
@@ -362,7 +359,7 @@ fun AppShell(
                         if (route.name.isNotBlank()) {
                             stickyWorkspace = route.name
                             LinuxRuntimeManager.setActiveWorkspace(route.name)
-                            push(StudioRoute.Chat)
+                            push(StudioRoute.Home)
                         }
                     },
                 )
@@ -389,7 +386,7 @@ fun AppShell(
         if (showBottomBar) {
             StudioBottomBar(
                 activeTab = when (route) {
-                    is StudioRoute.Chat -> StudioTab.CHAT
+                    is StudioRoute.Chat, is StudioRoute.Home -> StudioTab.HOME
                     is StudioRoute.Gallery -> StudioTab.GALLERY
                     is StudioRoute.Workspace, is StudioRoute.WorkspaceList, is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
                     is StudioRoute.Studio -> StudioTab.STUDIO
