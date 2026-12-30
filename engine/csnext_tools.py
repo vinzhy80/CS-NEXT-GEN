@@ -293,6 +293,12 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         result["conversation"] = ensure_default_conversation(result["id"])
         return _safe_result(result)
 
+    if operation == "bind_studio_session_to_conversation":
+        from engine.studio import bind_studio_session_to_conversation
+        workspace_id = _resolve_workspace_id(args, active_workspace)
+        conversation_id = _required_text(args, "conversation_id")
+        return _safe_result(bind_studio_session_to_conversation(workspace_id, conversation_id))
+
     if operation == "list_studio_sessions":
         from engine.studio import list_studio_sessions
         return _safe_result({"sessions": list_studio_sessions()})
