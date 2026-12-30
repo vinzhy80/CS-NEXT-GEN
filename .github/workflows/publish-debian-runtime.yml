@@ -6,7 +6,7 @@ on:
       rootfs_run_id:
         description: Successful Debian rootfs workflow run ID
         required: true
-        default: "52827448589"
+        default: "52830318259"
         type: string
       release_tag:
         description: Immutable runtime release tag
