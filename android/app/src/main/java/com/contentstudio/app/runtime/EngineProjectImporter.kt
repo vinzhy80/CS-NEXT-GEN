@@ -33,7 +33,7 @@ internal object EngineProjectImporter {
 
                 val createdWorkspace = StudioRepository.createCsNextWorkspace(
                     name = uniqueWorkspaceName(source.projectName),
-                    description = "Diimpor dari Content Studio Web · ${source.projectName}",
+                    description = "Diimpor dari Content Studio Web · ${source.projectName.take(400)}",
                     dna = EngineProjectPackageMapper.toWorkspaceDna(source),
                 ) ?: error("Bridge tidak mengembalikan Workspace hasil impor")
                 val workspaceId = createdWorkspace.optString("id").trim()
