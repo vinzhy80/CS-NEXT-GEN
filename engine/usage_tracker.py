@@ -516,7 +516,7 @@ def _quota_status_from_entry(provider: str, model: str, entry: Dict[str, Any]) -
     pid = (provider or "").lower()
     model_scoped = pid in MODEL_SCOPED_QUOTA_PROVIDERS and bool(model)
     model_entry = (entry.get("models") or {}).get(model, {}) if model_scoped else {}
-    usage = model_entry if isinstance(model_entry, dict) else entry
+    usage = model_entry if model_scoped and isinstance(model_entry, dict) else entry
     limits = _limits_for(pid, entry, model)
     period = limits.get("period") or "dynamic"
 
