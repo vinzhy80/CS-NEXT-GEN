@@ -169,10 +169,17 @@ fun ChatScreen(
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
-    val visibleSessions = remember(sessions, activeCsNextWorkspaceId) {
+    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    val visibleSessions = remember(sessions, activeCsNextWorkspaceId, activeCsNextConversationId) {
         sessions.filter { item ->
-            if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank() && item.workspace.isBlank()
-            else item.csNextWorkspaceId == activeCsNextWorkspaceId
+            if (activeCsNextWorkspaceId.isBlank()) {
+                item.csNextWorkspaceId.isBlank() &&
+                    item.csNextProjectId.isBlank() &&
+                    item.workspace.isBlank()
+            } else {
+                item.csNextWorkspaceId == activeCsNextWorkspaceId &&
+                    item.csNextProjectId == activeCsNextConversationId
+            }
         }
     }
     // This Chat surface is CS-next only. Legacy Workspace state remains stored
