@@ -62,6 +62,7 @@ fun StudioScreen(
     initialSessionId: String? = null,
     onOpenWorkspace: () -> Unit = {},
     onBackFromSession: (() -> Unit)? = null,
+    integratedConversation: Boolean = false,
 ) {
     val colors = StudioPalette.current
     val sessions by StudioRepository.studioSessions.collectAsState()
@@ -97,6 +98,7 @@ fun StudioScreen(
             session = active,
             modifier = modifier,
             onBack = { onBackFromSession?.invoke() ?: run { selected = null } },
+            integratedConversation = integratedConversation,
         )
         return
     }
@@ -319,6 +321,7 @@ private fun StudioSessionDetail(
     session: StudioSessionSummary,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
+    integratedConversation: Boolean = false,
 ) {
     val colors = StudioPalette.current
     val scope = rememberCoroutineScope()
@@ -426,7 +429,7 @@ private fun StudioSessionDetail(
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "Kembali", tint = colors.textPrimary)
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("CREATIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = colors.textMuted)
+                    Text(if (integratedConversation) "WORKSPACE · STUDIO" else "CREATIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = colors.textMuted)
                     Text(session.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(onClick = { refresh() }) { Text("Refresh") }
@@ -458,7 +461,7 @@ private fun StudioSessionDetail(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("editor" to "Workspace", "media" to "Media", "chat" to "Assistant").forEach { (key, label) ->
+                (if (integratedConversation) listOf("editor" to "Editor", "media" to "Media") else listOf("editor" to "Workspace", "media" to "Media", "chat" to "Assistant")).forEach { (key, label) ->
                     val selectedPane = activePane == key
                     Column(
                         modifier = Modifier.weight(1f)
