@@ -330,12 +330,6 @@ private fun StudioSessionDetail(
                 if (status != null) {
                     Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
                 }
-            if (error != null) {
-                Text(error.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
-            }
-            if (status != null) {
-                Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
-            }
             if (activePane == "media") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
