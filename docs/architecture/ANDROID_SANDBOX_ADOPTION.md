@@ -36,9 +36,17 @@ Reference source commit: `b524369f11a7f215c864af778e7ebbad8d71a4cd` (Mika main, 
 ## Evidence and limitations
 
 - Mika's latest CI passed, and its CI compiles the Android instrumentation/device-test source. Its workflow explicitly does **not** execute those device tests; the APK workflow is a build, not a device-test result. Treat Mika as a strong implementation reference, not proof of execution on the Poco F3.
-- CS's previous Termux-based PRoot ARM64 artifact built successfully (workflow run `52819051861`), but it is not integrated into the app and is no longer the selected target.
-- CS's Debian ARM64 rootfs artifact built successfully (workflow run `52816085575`), but it is not yet installed or executed by the app.
+- CS's previous Termux-based PRoot ARM64 artifact built successfully (workflow run `52832215185`), but it is not integrated into the app and is no longer the selected target.
+- CS's latest Node-enabled Debian ARM64 rootfs artifact built successfully (workflow run `52833706559`), including authenticated Node Bridge and Python Agent Hub smoke checks, but it is not yet published as a durable release or installed by fresh setup.
 - No CS device runtime acceptance has passed yet. Do not mark the runtime integrated or build the final APK until the CS runtime, bridge, provider, and product gates pass.
+
+## CS implementation checkpoint (2026-12-31)
+
+- CS rebuilt Mika's pinned native components from source in [run #52863070388](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863070388): PRoot 5.4.0, loader and `mikarun`; AArch64, 16 KB LOAD alignment, platform-only dependencies and full source/artifact checksum verification passed. Artifact ID `18287228323`; source/licence inventory is in [MIKA_SANDBOX_LICENSE_REVIEW.md](../audit/MIKA_SANDBOX_LICENSE_REVIEW.md).
+- CS now has `MikaSandboxLauncher`, a Debian Bridge adapter, a guarded setup branch that skips Termux when Debian+Mika is already installed, and a process-manager selector that retains the existing authenticated Node Bridge during transition.
+- Android source/JVM validation [#52863293661](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863293661) is queued after correcting two invalid Kotlin backslash character literals. No Kotlin PASS is claimed yet.
+- The fresh-install Debian download/release path is not wired because the Debian package redistribution review remains open. The Node-to-JSONL bridge migration and Rust/Tokio agent worker remain future implementation steps.
+- No Android device self-test, app-level PRoot execution, seccomp/network-isolation acceptance or final APK build has passed.
 
 ## Required acceptance gates
 
