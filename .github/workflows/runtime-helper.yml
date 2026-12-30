@@ -22,11 +22,11 @@ jobs:
           rustup toolchain install 1.82.0 --profile minimal
           rustup default 1.82.0
           rustup target add aarch64-linux-android
-      - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-      - name: Install pinned NDK
+      - name: Install pinned Android NDK
         run: |
-          sdkmanager --install "ndk;27.2.12479018"
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Run host unit and security tests
         working-directory: android/runtime-helper
