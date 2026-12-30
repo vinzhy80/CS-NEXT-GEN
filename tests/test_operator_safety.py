@@ -7,6 +7,27 @@ from engine.operator import execute_local_tool
 
 
 class OperatorSafetyTests(unittest.TestCase):
+    def test_legacy_operator_exposes_only_read_only_mcp_tools(self):
+        from engine.operator import _load_read_only_mcp_tools
+        discovered = [
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
+                "name": "mcp__docs__search", "description": "Search docs",
+                "parameters": {"type": "object", "properties": {}},
+            }},
+            {"type": "function", "annotations": {"readOnlyHint": False}, "function": {
+                "name": "mcp__docs__delete", "description": "Delete a record",
+                "parameters": {"type": "object", "properties": {}},
+            }},
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
+                "name": "mcp__system__shell", "description": "Run shell command",
+                "parameters": {"type": "object", "properties": {}},
+            }},
+        ]
+        with patch("engine.operator.get_all_mcp_tools", return_value=discovered):
+            tools, names = _load_read_only_mcp_tools()
+        self.assertEqual(names, {"mcp__docs__search"})
+        self.assertEqual([item["function"]["name"] for item in tools], ["mcp__docs__search"])
+
     def test_agent_cannot_delete_workspace_files(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CONTENTSTUDIO_ROOT": root}
