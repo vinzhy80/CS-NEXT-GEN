@@ -117,6 +117,7 @@ data class CsNextConversationSummary(
     val status: String,
     val kind: String,
     val migratedFrom: String,
+    val updatedAt: String = "",
 )
 
 data class StudioSessionSummary(
@@ -336,6 +337,7 @@ object StudioRepository {
                         status = row.optString("status", "draft"),
                         kind = row.optString("kind", "workspace"),
                         migratedFrom = row.optString("migrated_from", ""),
+                        updatedAt = row.optString("updated_at", row.optString("created_at")),
                     )
                 }
             }
