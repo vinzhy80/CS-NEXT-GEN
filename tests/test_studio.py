@@ -420,6 +420,23 @@ class StudioBridgeTests(StudioBase):
             "studio_id": studio_id, "source_path": str(source),
             "title": "Tool Asset", "asset_type": "image",
         })
+        clip = json.loads(execute_csnext_tool({
+            "operation": "studio_composition_action", "studio_id": studio_id,
+            "composition_id": composition["id"], "studio_action": "clip.add",
+            "track_id": added["data"]["tracks"][0]["id"], "clip_type": "image",
+            "asset_id": asset["id"], "duration_ms": 2000,
+            "transition_in": {"type": "fade", "duration_ms": 250},
+        }))
+        clip_id = clip["data"]["tracks"][0]["clips"][0]["id"]
+        updated_clip = json.loads(execute_csnext_tool({
+            "operation": "studio_composition_action", "studio_id": studio_id,
+            "composition_id": composition["id"], "studio_action": "clip.update",
+            "track_id": added["data"]["tracks"][0]["id"], "clip_id": clip_id,
+            "transition_out": {"type": "wipeleft", "duration_ms": 300},
+        }))
+        saved_clip = updated_clip["data"]["tracks"][0]["clips"][0]
+        self.assertEqual(saved_clip["transition_in"]["type"], "fade")
+        self.assertEqual(saved_clip["transition_out"]["type"], "wipeleft")
         from engine.csnext_api import _internal_studio_asset_path
         info = _internal_studio_asset_path({"studio_id": studio_id, "asset_id": asset["id"]})
         self.assertTrue(info["path"].endswith(".png"))
