@@ -87,6 +87,21 @@ internal class DebianRootfsInstaller(context: Context) {
     }
 
     /**
+     * Recover the rename gap left if installation stopped after moving the
+     * previous rootfs aside but before activating the new one.
+     */
+    suspend fun recoverInterruptedActivation(): Boolean = withContext(Dispatchers.IO) {
+        val runtimeHome = File(appContext.noBackupFilesDir, "debian-runtime")
+        val destination = File(runtimeHome, "rootfs")
+        val backup = File(runtimeHome, ".rootfs.previous")
+        if (!runtimeHome.isDirectory || destination.exists() || !backup.exists()) {
+            return@withContext false
+        }
+        rollback()
+        true
+    }
+
+    /**
      * Remove the retained previous runtime only after the caller has completed
      * guest, Bridge, media and persistence health checks successfully.
      */
