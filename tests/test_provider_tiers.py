@@ -28,6 +28,31 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIn("berbayar", by_id[paid_model]["billing_note"].lower())
         self.assertIsNotNone(pc.get_model("gemini", paid_model, cfg))
 
+    def test_groq_free_allowlist_survives_empty_model_discovery(self):
+        cfg = pc.default_config()
+        cfg["keys"]["groq"] = "test-key"
+        cfg["verified_models"]["groq"] = []
+
+        models = {item["id"]: item for item in pc.provider_models("groq", cfg)}
+        self.assertTrue(pc.GROQ_FREE_CHAT_MODELS.issubset(set(models)))
+        for model_id in pc.GROQ_TOOL_MODELS:
+            self.assertTrue(models[model_id]["auto_free"])
+            self.assertTrue(models[model_id]["capabilities"]["tools"])
+
+        provider = next(row for row in pc.list_providers(cfg) if row["id"] == "groq")
+        route = select_best_route(
+            {
+                "task_type": "pipeline_execution",
+                "requires_multimodal": False,
+                "requires_tools": True,
+                "requires_reasoning": False,
+            },
+            {"providers": [provider], "fallback_order": ["groq"]},
+        )
+        self.assertEqual(route["provider"], "groq")
+        self.assertIn(route["model"], pc.GROQ_TOOL_MODELS)
+        self.assertTrue(route["fallback_chain"])
+
     def test_groq_free_plan_models_are_auto_routable_with_verified_tools(self):
         cfg = pc.default_config()
         cfg["keys"]["groq"] = "test-key"
