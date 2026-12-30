@@ -164,7 +164,13 @@ fun CsNextWorkspaceDetailsScreen(
                 )
                 Text("Workspace", fontSize = 10.sp, color = colors.textSecondary)
             }
-            TextButton(onClick = { onOpenChat(null) }) { Text("Buka Chat") }
+            TextButton(
+                onClick = {
+                    val defaultConversation = conversations.firstOrNull { it.kind == "default" }
+                        ?: conversations.firstOrNull()
+                    onOpenChat(defaultConversation?.id)
+                },
+            ) { Text("Lanjutkan") }
         }
 
         if (loading) {
@@ -197,20 +203,36 @@ fun CsNextWorkspaceDetailsScreen(
                 color = colors.textSecondary,
                 modifier = Modifier.padding(horizontal = 18.dp),
             )
+            val dna = record.optJSONObject("dna") ?: JSONObject()
+            val dnaSummary = listOf(
+                "Identitas" to dna.optString("identity"),
+                "Arah" to dna.optString("direction"),
+                "Audiens" to dna.optString("audience"),
+                "Karakter" to dna.optString("character"),
+                "Standar" to dna.optString("content_standards"),
+            ).filter { it.second.isNotBlank() }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)
                     .clip(RoundedCornerShape(10.dp)).background(colors.surface)
                     .border(1.dp, colors.border, RoundedCornerShape(10.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Text("DNA WORKSPACE", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
                 Text(
-                    text = record.optJSONObject("dna")?.toString(2) ?: "DNA belum disetel.",
-                    fontSize = 11.sp,
-                    color = colors.textPrimary,
-                    maxLines = 8,
-                    overflow = TextOverflow.Ellipsis,
+                    "Menjaga identitas dan standar kerja tanpa mengunci eksperimen kreatif.",
+                    fontSize = 10.sp,
+                    color = colors.textSecondary,
                 )
+                if (dnaSummary.isEmpty()) {
+                    Text("DNA belum diatur. Identitas dan arah dapat ditambahkan kapan saja.", fontSize = 11.sp, color = colors.textSecondary)
+                } else {
+                    dnaSummary.forEach { (label, value) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                            Text(value, fontSize = 11.sp, color = colors.textPrimary)
+                        }
+                    }
+                }
                 TextButton(onClick = { showEditDna = true }) {
                     Text("Atur DNA Workspace")
                 }

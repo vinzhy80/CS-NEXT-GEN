@@ -291,21 +291,34 @@ object ChatController {
         applyHubSnapshotValues(provider, model, effort)
     }
 
-    /** Set an isolated CS-next Workspace context; legacy workspace state is not reused. */
-    fun setCsNextWorkspaceContext(workspaceId: String?, projectId: String? = null) {
-        LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspaceId, projectId)
-        // A Workspace switch is a hard conversation boundary. Keep old sessions
-        // and their background jobs intact, but never leave their messages active.
+    /** Select one durable Conversation context without creating a throwaway chat session. */
+    fun setCsNextWorkspaceContext(workspaceId: String?, conversationId: String? = null) {
+        val nextWorkspaceId = workspaceId?.trim().orEmpty()
+        val nextConversationId = if (nextWorkspaceId.isBlank()) "" else conversationId?.trim().orEmpty()
+        val sameContext =
+            LinuxRuntimeManager.activeCsNextWorkspaceId.value == nextWorkspaceId &&
+                LinuxRuntimeManager.activeCsNextProjectId.value == nextConversationId
+        if (sameContext) {
+            refreshSessions()
+            return
+        }
+
+        LinuxRuntimeManager.setActiveCsNextWorkspaceId(nextWorkspaceId, nextConversationId)
+        // Preserve background jobs and durable history, but detach the previous
+        // Conversation's active projection before loading the selected scope.
         synchronized(sendLock) {
             sessionLoadGeneration.invalidatePendingRequests()
+            forceNewSessionOnNextSend = false
             _activeSessionId.value = ""
         }
+        _sessions.value = emptyList()
         _pendingAttachments.value = emptyList()
         _draftText.value = ""
         _draftPrompt.value = ""
         _errorMessage.value = null
         _lastError.value = null
         publishToActiveFlow("")
+        refreshSessions()
     }
 
     fun setChatMode(mode: String) {

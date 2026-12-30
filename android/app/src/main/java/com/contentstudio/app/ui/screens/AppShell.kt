@@ -285,17 +285,9 @@ fun AppShell(
                         }
                     },
                     onOpenChat = { conversationId ->
-                        val conversationContext = if (conversationId.isNullOrBlank()) {
-                            "Gunakan Conversation utama Workspace ini sebagai konteks kerja aktif."
-                        } else {
-                            "Gunakan Conversation ID $conversationId sebagai konteks kerja aktif."
-                        }
                         ChatController.setCsNextWorkspaceContext(route.id, conversationId)
-                        // A different Workspace must never inherit another Workspace's chat history.
-                        ChatController.requestNewSessionOnNextSend()
-                        ChatController.setDraftPrompt(
-                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $conversationContext Jangan membuat Workspace atau Conversation baru kecuali diminta."
-                        )
+                        // Workspace/Conversation scope is carried by the authenticated bridge,
+                        // not injected as a fake user message. Existing history is resumed.
                         push(StudioRoute.Chat)
                     },
                 )
