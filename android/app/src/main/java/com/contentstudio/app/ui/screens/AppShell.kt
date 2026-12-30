@@ -330,7 +330,6 @@ fun AppShell(
 
                 is StudioRoute.WorkspaceStudio -> StudioScreen(
                     initialSessionId = route.sessionId,
-                    integratedConversation = true,
                     onBackFromSession = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
