@@ -10,6 +10,7 @@ menggunakan Python standard library murni (urllib/http.client):
 
 import sys
 import os
+import re
 
 # Mencegah direktori engine/ membayangi modul library standar Python
 _script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +26,19 @@ import urllib.parse
 import urllib.error
 from typing import Dict, Any, List, Optional, Tuple
 from engine.runtime import get_root_dir
+
+_MCP_TOOL_NAME_MAP: Dict[str, Tuple[str, str]] = {}
+
+
+def _safe_tool_component(value: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9_-]", lambda match: f"_x{ord(match.group(0)):02x}_", str(value))
+    if not clean or not clean[0].isalpha():
+        clean = "s_" + clean
+    return clean[:64]
+
+
+def _scoped_tool_name(server_name: str, tool_name: str) -> str:
+    return f"mcp__{_safe_tool_component(server_name)}__{_safe_tool_component(tool_name)}"[:64]
 
 def get_mcp_config_path() -> str:
     """Membaca path file mcp.json (memprioritaskan /sdcard/ContentStudio/mcp.json jika writable)."""
@@ -182,7 +196,8 @@ def get_server_tools(server_name: str, server_info: Dict[str, Any], include_anno
             if not raw_name:
                 continue
 
-            scoped_name = f"mcp__{server_name}__{raw_name}"
+            scoped_name = _scoped_tool_name(server_name, raw_name)
+            _MCP_TOOL_NAME_MAP[scoped_name] = (server_name, raw_name)
             desc = t.get("description") or f"MCP tool '{raw_name}' from server '{server_name}'"
             input_schema = t.get("inputSchema") or {"type": "object", "properties": {}}
 
@@ -211,6 +226,7 @@ def get_all_mcp_tools(include_annotations: bool = False) -> List[Dict[str, Any]]
     """Mengumpulkan seluruh tools dari seluruh server MCP yang aktif (enabled=True)."""
     cfg = load_mcp_config()
     servers = cfg.get("servers", {})
+    _MCP_TOOL_NAME_MAP.clear()
     all_tools = []
 
     for name, s_info in servers.items():
@@ -226,7 +242,10 @@ def is_mcp_tool(name: str) -> bool:
     return name.startswith("mcp__")
 
 def parse_mcp_tool_name(scoped_name: str) -> Tuple[str, str]:
-    """Memecah 'mcp__server__tool' menjadi ('server', 'tool')."""
+    """Resolve a provider-safe scoped name back to its exact MCP server/tool pair."""
+    mapped = _MCP_TOOL_NAME_MAP.get(scoped_name)
+    if mapped:
+        return mapped
     parts = scoped_name.split("__", 2)
     if len(parts) >= 3 and parts[0] == "mcp":
         return parts[1], parts[2]
