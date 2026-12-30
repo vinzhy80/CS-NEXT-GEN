@@ -34,19 +34,20 @@
 - Provider keys remain in the private runtime provider config with atomic writes and restrictive `0600` permissions. This is not Android Keystore encryption.
 - Paid model selection is manual. Provider-side spending limits must be configured by the owner; the app-side usage ledger is advisory.
 
-## Not yet verified
+## Current implementation evidence (2026-12-30)
 
-- Python CI for commit `d0c0a2c05696d6bfd30ba596d2a5579e4c1d2fcc`: **597 tests passed, 1 skipped** (live multimodal provider verification requires external provider credentials). FFmpeg/FFprobe are installed in CI, so real render integration tests ran.
-- Android ARM64 debug APK build for the same commit succeeded. `:app:testDebugUnitTest` and `:app:assembleDebug` passed; APK signature, ZIP integrity, Termux bootstrap, studio-core and runtime assets were validated. Artifact run `52556915009`, artifact `18159633983`, SHA-256 `c5aea431998e99bed826ef5f08964da6fffe2f526e9f2722d63f7849052db77d`.
-- The runtime currently uses a pinned Termux bootstrap, not an actual Debian root filesystem. If the product requirement is a Debian rootfs rather than a generic private Linux userspace, this remains an architectural acceptance gap.
-- Installation, runtime bootstrap, bridge health, and app launch on a physical ARM64 Android device.
-- Chat end-to-end calls to the new `csnext_workspace` tool against a live configured provider.
-- Real provider connectivity and paid billing behavior.
-- Media acquisition, FFmpeg render, timeline preview, QC, export and restart recovery on device.
-- Workspace list and Home no longer surface legacy Workspace records. Legacy data is preserved in its separate runtime area. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
-- Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
-- Android Conversation requests are hosted by `llm_hub.py`/`studio_cli.py`; CS-next tool tasks invoke the durable `AgentOrchestrator` through `agent_service.start_agent_run`, while ordinary chat remains direct-streaming and unsupported provider/attachment paths use bounded fallback. The imported CS-next worker is a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
-- **Architecture PARTIAL:** Studio is reachable only from a selected Workspace Conversation. The new authenticated Android route binds an editing session to the existing Conversation backing project; it does not copy assets or create a separate Workspace. Integrated editor mode hides its separate assistant pane. Full timeline/editor interaction, render/QC lifecycle, migration of legacy standalone records and physical-device acceptance remain unverified.
+- User-facing model: Workspace owns durable Conversations; Project identifiers remain internal compatibility aliases. The active Home/Workspace Conversation route keeps its originating bottom-navigation tab selected and visible. There is no standalone Chat destination.
+- Navigation order is Beranda → Workspace → Studio → Galeri. Studio is a contextual tab and Conversation-level action; it cannot create a separate workspace or editing session.
+- Studio's authenticated bind route is idempotent and stores its editing-session metadata against the existing Workspace/Conversation. The editor reads/writes the same asset and composition store; duplicate Studio Chat and standalone session picker UI have been removed.
+- Studio media import is connected end-to-end: Android document picker → authenticated local upload route → private import staging → Conversation-bound Studio asset import. Image, video and audio are supported (25 MB upload limit). Asset download resolution uses the actual Workspace media root for Conversation-bound sessions.
+- Auto Router's no-free-tool-route error now identifies the real requirement: a configured provider/API key with a verified free tier and tool calling. Paid models are not selected automatically. The Chat error mapping now surfaces actionable setup guidance.
+- Agent execution: CS-next tool tasks in Android Chat invoke the durable AgentOrchestrator through agent_service; ordinary chat remains direct streaming and unsupported provider/attachment cases use the bounded fallback.
+- APK builds are manual-only. A separate Android source-validation workflow compiles Kotlin and runs JVM unit tests without assembling an APK. Python validation no longer cancels in-progress runs on every new commit.
+- Python validation run 52756794176 on commit fc2af98a39b2d8fdc0013f6c3bf1aac9d8414214: **668 tests passed, 1 skipped**. Python compile and Node bridge JavaScript syntax checks passed.
+- Android source validation run 52757020309 on commit b59f35ebca8a0803912f567d2f3029a944be66e1: **Kotlin compilation and JVM unit tests passed**. No APK was assembled. A follow-up run for commit fb7c2cedbb3dc3651749f17a58dcde65798f92b9 is pending.
+- **Still NOT VERIFIED:** physical-device install/runtime; actual live-provider tool calls and billing; real on-device media acquisition/render/QC/export/restart recovery; ARM64 APK packaging after this work.
+- **Remaining architecture blocker:** current private runtime is still a pinned Termux bootstrap, not the required Debian ARM64 root filesystem under PRoot. Do not claim Debian acceptance.
+- **Remaining product gaps:** full professional timeline/compositing/effects/masks/keyframes controls and richer preview experience are incomplete; Research/Content Learning remain backend capabilities with no standalone page by design; live device validation is still required.
 
 ## 2026-12-29 historical implementation checkpoint (Conversation, legacy standalone Studio, durable agent runs)
 
