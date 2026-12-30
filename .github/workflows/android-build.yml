@@ -61,46 +61,14 @@ jobs:
           cp target/aarch64-linux-android/release/cs-runtime ../app/src/main/assets/runtime/cs-runtime-android-arm64
           chmod 700 ../app/src/main/assets/runtime/cs-runtime-android-arm64
 
-      - name: Checkout pinned PRoot Android package builder
-        uses: actions/checkout@v4
-        with:
-          repository: termux/termux-packages
-          ref: a5f0d8f4f72ce2941cb6888acafc8cf74f954542
-          path: .build/termux-packages
-          fetch-depth: 1
-
-      - name: Build pinned PRoot and Android runtime libraries
-        working-directory: .build/termux-packages
+      - name: Build selected Mika PRoot 5.4 Android sandbox components
         run: |
-          docker build --tag ghcr.io/termux/package-builder:latest scripts/
-          grep -Fqx 'export PROOT_UNBUNDLE_LOADER=$TERMUX_PREFIX/libexec/proot' packages/proot/build.sh
-          sed -i '/^export PROOT_UNBUNDLE_LOADER=/d' packages/proot/build.sh
-          if grep -q 'PROOT_UNBUNDLE_LOADER' packages/proot/build.sh; then
-            echo "Unexpected external PRoot loader configuration remains" >&2
-            exit 1
-          fi
-          ./scripts/run-docker.sh ./build-package.sh -I -C -a aarch64 libandroid-shmem libtalloc proot
-
-      - name: Install PRoot RUNPATH patcher
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y patchelf
-
-      - name: Package and stage PRoot with its source-compliance bundle
-        run: |
-          bash android/scripts/package-proot-runtime.sh .build/termux-packages dist/proot-android-arm64
-          ASSETS=android/app/src/main/assets/runtime/proot
-          mkdir -p "$ASSETS/bin" "$ASSETS/lib" "$ASSETS/source"
-          install -m 0755 dist/proot-android-arm64/bin/proot "$ASSETS/bin/proot"
-          for library in dist/proot-android-arm64/lib/*; do
-            [ -e "$library" ] || [ -L "$library" ] || continue
-            cp -L "$library" "$ASSETS/lib/$(basename "$library")"
-          done
-          cp dist/proot-android-arm64/manifest.json "$ASSETS/manifest.json"
-          cp dist/proot-android-arm64/SHA256SUMS "$ASSETS/SHA256SUMS"
-          cp -a dist/proot-android-arm64/source/. "$ASSETS/source/"
-          cp dist/proot-android-arm64/proot-android-source-compliance.tar.gz "$ASSETS/proot-android-source-compliance.tar.gz"
-          find "$ASSETS" -maxdepth 2 -type f -printf '%P %s bytes\\n' | sort
+          sdkmanager "ndk;28.2.13676358"
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/runtime-native/tools/sandbox/build-native.sh
+          mkdir -p dist/runtime-compliance
+          cp android/build/sandbox-native/out/mika-sandbox-source-compliance.tar.gz dist/runtime-compliance/
+          cp android/build/sandbox-native/out/mika-sandbox-source-compliance.tar.gz.sha256 dist/runtime-compliance/
+          (cd android/app/src/main/jniLibs/arm64-v8a && sha256sum libproot.so libproot_loader.so libmikarun.so > SHA256SUMS)
 
       - name: Build and validate ARM64 APK
         run: bash android/scripts/build-apk-local.sh
@@ -112,5 +80,7 @@ jobs:
           path: |
             dist/ContentStudio-arm64-debug.apk
             dist/ContentStudio-arm64-debug.apk.sha256
+            dist/runtime-compliance/mika-sandbox-source-compliance.tar.gz
+            dist/runtime-compliance/mika-sandbox-source-compliance.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
