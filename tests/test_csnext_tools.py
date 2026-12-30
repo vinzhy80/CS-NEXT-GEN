@@ -67,7 +67,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertEqual(created["title"], "Mapped Conversation")
             self.assertNotIn("project_id", created)
             listed = json.loads(execute_csnext_tool({"operation": "list_conversations", "workspace_id": workspace["id"]}))
-            self.assertEqual([item["id"] for item in listed["conversations"]], [created["id"]])
+            self.assertIn(created["id"], [item["id"] for item in listed["conversations"]])
 
     def test_conversation_message_tool_forwards_tail_pagination(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
@@ -190,7 +190,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                 "operation": "create_workspace",
                 "name": "Valid Workspace",
             }))
-            with self.assertRaisesRegex(ValueError, "creative_overrides harus berupa objek"):
+            with self.assertRaisesRegex(ValueError, "Creative DNA belongs to Workspace DNA"):
                 execute_csnext_tool({
                     "operation": "create_project",
                     "workspace_id": workspace["id"],

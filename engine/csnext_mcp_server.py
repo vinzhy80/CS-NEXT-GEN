@@ -37,7 +37,7 @@ from engine.research import (
 from engine.conversations import get_conversation
 from engine.editing import (
     archive_edit_project, compare_edit_revisions, create_edit_project, get_edit_project,
-    list_edit_sequences, list_edit_revisions, plan_adaptive_edit, restore_edit_revision,
+    list_edit_projects, list_edit_revisions, plan_adaptive_edit, restore_edit_revision,
     update_edit_project,
     split_edit_clip, trim_edit_clip, move_edit_clip, remove_edit_clip,
     add_edit_clip, add_edit_track, update_edit_track, update_edit_clip,

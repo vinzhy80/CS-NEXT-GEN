@@ -42,6 +42,7 @@ class AgentContextTests(unittest.TestCase):
             creative_overrides={"voice": "lebih santai", "format": "vertical"},
         )
         self.conversation_id = conversation["id"]
+        self.project_id = self.conversation_id
         self.reference = create_reference(
             self.workspace_id, self.project_id, "Sumber primer",
             source_url="https://example.org/report", source_type="article",

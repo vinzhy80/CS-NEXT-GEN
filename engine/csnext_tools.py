@@ -536,7 +536,9 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
                 "Propose Workspace DNA changes and require explicit user approval."
             )
         brief = args.get("brief")
-        if brief is not None and not isinstance(brief, str):
+        if brief is None:
+            brief = ""
+        if not isinstance(brief, str):
             raise ValueError("brief harus berupa teks")
         return _safe_result(create_conversation(
             workspace_id, _required_text(args, "title"), brief,
