@@ -148,6 +148,10 @@ fun AppShell(
                             val session = StudioRepository.bindStudioToConversation(workspaceId, conversationId)
                             val sessionId = session?.optString("id").orEmpty()
                             if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                            val currentConversation = stack.lastOrNull() as? StudioRoute.WorkspaceConversation
+                            if (currentConversation?.workspaceId != workspaceId || currentConversation.conversationId != conversationId) {
+                                push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
+                            }
                             push(StudioRoute.WorkspaceStudio(sessionId))
                         } catch (error: Exception) {
                             Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
@@ -319,6 +323,7 @@ fun AppShell(
                                     val session = StudioRepository.bindStudioToConversation(route.id, conversationId)
                                     val sessionId = session?.optString("id").orEmpty()
                                     if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                                    push(StudioRoute.WorkspaceConversation(route.id, conversationId))
                                     push(StudioRoute.WorkspaceStudio(sessionId))
                                 } catch (error: Exception) {
                                     Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
