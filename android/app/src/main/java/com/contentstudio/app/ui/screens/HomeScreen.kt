@@ -61,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 @Composable
 fun HomeScreen(
@@ -198,6 +199,25 @@ fun HomeScreen(
         }
     }
 
+    var activeMessages by remember(activeWorkspaceId, activeConversationId) {
+        mutableStateOf<List<JSONObject>>(emptyList())
+    }
+    LaunchedEffect(activeWorkspaceId, activeConversationId) {
+        if (activeWorkspaceId.isBlank() || activeConversationId.isBlank()) {
+            activeMessages = emptyList()
+        } else {
+            try {
+                activeMessages = StudioRepository.listCsNextConversationMessages(
+                    activeWorkspaceId, activeConversationId, limit = 12,
+                )
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                activeMessages = emptyList()
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -297,6 +317,76 @@ fun HomeScreen(
                         .padding(start = 6.dp)
                         .size(15.dp),
                 )
+            }
+
+            if (activeConversation != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(13.dp))
+                        .clickable {
+                            onOpenConversation(activeWorkspaceId, activeConversation.id, "")
+                        }
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "CONVERSATION AKTIF",
+                            color = colors.textMuted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.9.sp,
+                        )
+                        Text("Lanjutkan →", color = colors.textSecondary, fontSize = 10.sp)
+                    }
+                    Text(
+                        activeConversation.title,
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val visibleMessages = activeMessages.filter {
+                        it.optString("role") == "user" || it.optString("role") == "assistant"
+                    }.takeLast(3)
+                    if (visibleMessages.isEmpty()) {
+                        Text(
+                            "Belum ada pesan. Mulai dari kolom instruksi di bawah.",
+                            color = colors.textMuted,
+                            fontSize = 11.sp,
+                        )
+                    } else {
+                        visibleMessages.forEach { message ->
+                            val isUser = message.optString("role") == "user"
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    if (isUser) "ANDA" else "ASISTEN",
+                                    color = colors.textMuted,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp,
+                                )
+                                Text(
+                                    message.optString("content"),
+                                    color = colors.textSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             if (runningSessionIds.isNotEmpty()) {
