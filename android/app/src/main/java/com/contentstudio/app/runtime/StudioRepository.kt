@@ -346,6 +346,20 @@ object StudioRepository {
             parsed
         }
 
+    suspend fun listCsNextConversationMessages(
+        workspaceId: String,
+        conversationId: String,
+        limit: Int = 12,
+    ): List<JSONObject> = withContext(Dispatchers.IO) {
+        require(limit in 1..100) { "Batas pesan Conversation tidak valid." }
+        val response = StudioApiClient.getBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/messages?limit=$limit"
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        val rows = response.optJSONObject("result")?.optJSONArray("messages") ?: JSONArray()
+        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }
+
     suspend fun createCsNextConversation(
         workspaceId: String,
         title: String,
