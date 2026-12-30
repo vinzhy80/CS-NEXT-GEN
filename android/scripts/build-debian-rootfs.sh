@@ -249,7 +249,7 @@ echo "SHA-256: $sha256"
  || true)
 for license_path in "${ytdlp_license_paths[@]}"; do
   license_name="$(basename "$license_path")"
-  tar -xOzf "$YTDLP_SOURCE" "$license_path" > "$ROOTFS/usr/share/doc/yt-dlp/$license_name"
+  tar -xOzf "$YTDLP_SOURCE" "$license_path" | sudo tee "$ROOTFS/usr/share/doc/yt-dlp/$license_name" >/dev/null
 done
 if [[ ! -s "$ROOTFS/usr/share/doc/yt-dlp/LICENSE" ]]; then
   echo "Pinned yt-dlp source archive did not contain its LICENSE notice." >&2
