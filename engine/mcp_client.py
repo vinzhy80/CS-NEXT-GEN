@@ -8,6 +8,8 @@ menggunakan Python standard library murni (urllib/http.client):
 - Eksekusi aman: tools/call dengan timeout 8 detik anti-crash
 """
 
+import base64
+import binascii
 import sys
 import os
 import re
@@ -306,7 +308,7 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
                     continue
                 item_type = item.get("type")
                 if item_type == "text":
-                    text_items.append(str(item.get("text", ""))[:100_000])
+                    text_items.append(str(item.get("text", ""))[:MAX_MCP_TOOL_OUTPUT_CHARS + 1])
                     continue
                 if item_type in {"image", "audio"}:
                     data = item.get("data")
@@ -319,6 +321,14 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
                     max_encoded = 500_000 if item_type == "image" else 5_600_000
                     if not isinstance(data, str) or not data or len(data) > max_encoded or mime not in allowed_mimes:
                         text_items.append(f"[MCP {item_type} payload omitted: invalid MIME, empty data, or size limit exceeded.]")
+                        continue
+                    try:
+                        decoded = base64.b64decode(data, validate=True)
+                    except (binascii.Error, ValueError):
+                        text_items.append(f"[MCP {item_type} payload omitted: invalid base64 data.]")
+                        continue
+                    if not decoded:
+                        text_items.append(f"[MCP {item_type} payload omitted: empty decoded payload.]")
                         continue
                     media_bytes += len(data)
                     if media_bytes > 6_500_000:
