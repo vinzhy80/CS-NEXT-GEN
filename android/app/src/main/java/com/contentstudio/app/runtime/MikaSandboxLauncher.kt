@@ -183,17 +183,18 @@ internal class MikaSandboxLauncher(context: Context) {
         }
         var temporary: File? = null
         try {
-            temporary = Files.createTempFile(parent.toPath(), "resolv-", ".tmp").toFile()
-            FileOutputStream(temporary).use { output ->
+            val tempFile = Files.createTempFile(parent.toPath(), "resolv-", ".tmp").toFile()
+            temporary = tempFile
+            FileOutputStream(tempFile).use { output ->
                 output.write(buildResolvConf(servers).toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
             android.system.Os.chmod(
-                temporary.absolutePath,
+                tempFile.absolutePath,
                 android.system.OsConstants.S_IRUSR or android.system.OsConstants.S_IWUSR or
                     android.system.OsConstants.S_IRGRP or android.system.OsConstants.S_IROTH,
             )
-            android.system.Os.rename(temporary.absolutePath, dnsFile.absolutePath)
+            android.system.Os.rename(tempFile.absolutePath, dnsFile.absolutePath)
         } catch (_: Exception) {
             temporary?.delete()
         }
