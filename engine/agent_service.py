@@ -90,6 +90,8 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
             "description": str(function.get("description") or name)[:2_000],
             "parameters": parameters,
         }
+        if len(result) >= 24:
+            break
     return result
 
 
