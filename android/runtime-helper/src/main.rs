@@ -163,7 +163,9 @@ mod tests {
         header.set_size(3);
         header.set_mode(0o644);
         header.set_cksum();
-        builder.append_data(&mut header, "../escape.txt", &b"bad"[..]).unwrap();
+        header.as_mut_bytes()[..13].copy_from_slice(b"../escape.txt");
+        header.set_cksum();
+        builder.append(&header, &b"bad"[..]).unwrap();
         let encoder = builder.into_inner().unwrap();
         encoder.finish().unwrap();
 
