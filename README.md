@@ -49,8 +49,9 @@ The build script downloads the pinned ARM64 Termux bootstrap, packages the curre
 A debug APK is suitable for personal installation. Official release signing/keystore is not a completion requirement for this private-use target.
 
 GitHub Actions:
-- `Python validation` runs the unit suite.
-- `Android APK Build (ARM64)` runs for changes to Android/engine source and can also be manually dispatched; it builds and validates the ARM64 debug APK.
+- `Python validation` runs on pushes and pull requests.
+- `Android source validation` compiles Kotlin and runs JVM unit tests without assembling an APK.
+- `Android APK Build (ARM64)` is manual-only and should be dispatched once source-level acceptance is complete.
 
 ## Engine modules
 
