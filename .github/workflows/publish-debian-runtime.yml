@@ -1,0 +1,82 @@
+name: Publish Debian ARM64 runtime release
+
+on:
+  workflow_dispatch:
+    inputs:
+      rootfs_run_id:
+        description: Successful Debian rootfs workflow run ID
+        required: true
+        default: "52816085575"
+        type: string
+      release_tag:
+        description: Immutable runtime release tag
+        required: true
+        default: "cs-debian-trixie-arm64-v1"
+        type: string
+      redistribution_reviewed:
+        description: Confirm Debian package redistribution/licence review is complete
+        required: true
+        default: "no"
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require release and redistribution review
+        env:
+          REVIEWED: ${{ inputs.redistribution_reviewed }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ROOTFS_RUN_ID: ${{ inputs.rootfs_run_id }}
+        run: |
+          test "$REVIEWED" = "yes" || {
+            echo "Refusing public release: Debian redistribution/licence review is not confirmed." >&2
+            exit 2
+          }
+          [[ "$RELEASE_TAG" =~ ^cs-debian-trixie-arm64-v[0-9]+$ ]]
+          [[ "$ROOTFS_RUN_ID" =~ ^[0-9]+$ ]]
+      - name: Download exact rootfs build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: cs-debian-trixie-arm64-rootfs
+          path: dist/debian-rootfs
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.rootfs_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify artifact checksum and manifest
+        run: |
+          cd dist/debian-rootfs
+          sha256sum --check debian-trixie-arm64.tar.gz.sha256
+          test "$(jq -r .distribution debian-trixie-arm64.tar.gz.manifest.json)" = "Debian"
+          test "$(jq -r .suite debian-trixie-arm64.tar.gz.manifest.json)" = "trixie"
+          test "$(jq -r .architecture debian-trixie-arm64.tar.gz.manifest.json)" = "arm64"
+          test "$(jq -r .sha256 debian-trixie-arm64.tar.gz.manifest.json)" = "$(awk '{print $1}' debian-trixie-arm64.tar.gz.sha256)"
+          test -s debian-trixie-arm64.packages.txt
+      - name: Create or update the runtime release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          files=(
+            dist/debian-rootfs/debian-trixie-arm64.tar.gz
+            dist/debian-rootfs/debian-trixie-arm64.tar.gz.sha256
+            dist/debian-rootfs/debian-trixie-arm64.tar.gz.manifest.json
+            dist/debian-rootfs/debian-trixie-arm64.packages.txt
+          )
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${files[@]}" \
+              --target main \
+              --title "Debian Trixie ARM64 runtime" \
+              --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and package inventory are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
+          fi
