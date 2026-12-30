@@ -160,3 +160,31 @@ This is a component-level adoption, not an app/framework replacement. Do not imp
 Important qualification: Mika's CI compiles its Android device-test sources but does not execute them; therefore its CI pass is not proof of successful runtime execution on CS's target device. CS must run its own sandbox tests before integration is accepted.
 
 The prior Termux PRoot build is a successful fallback artifact only; it is no longer the selected target. Concat remains a separate editing-engine candidate and must pass its license, dependency, codec/patent, Android ARM64, performance, and adapter audit before any source is copied.
+
+
+## Rust agent framework re-evaluation — 2026-12-31
+
+The earlier Rig selection is retained, but its role is narrowed to avoid importing a second orchestrator into CS.
+
+### Compared options
+
+| Option | What it provides | Fit for CS |
+| --- | --- | --- |
+| [Rig](https://github.com/0xPlaygrounds/rig) / `rig-core` | Typed provider/model/tool contracts; the full Rig facade adds an agent loop, streaming, tool execution and integrations. Its provider catalogue includes OpenRouter; OpenAI-compatible configuration is the candidate route for NVIDIA NIM. | **Preferred provider abstraction only.** Use the smallest `rig-core` feature set and keep durable runs, permissions, approvals, budgets, retries, cancellation and recovery owned by CS. Do not import Rig's agent loop unless a measured gap justifies it. |
+| [async-openai](https://github.com/64bit/async-openai) | Typed async client for OpenAI-compatible APIs, not a full agent framework. | Small alternative if Rig's dependency/MSRV footprint is too large. It would require CS to own all provider normalization and model capability handling. |
+| [agent-runtime](https://github.com/tsharp/agent-runtime) | Rust agent/workflow runtime with tools, event streaming and MCP; the inspected README describes OpenAI and llama.cpp/LM Studio clients. | Not selected: provider coverage shown in the inspected source is too narrow for OpenRouter + NVIDIA NIM + the current CS provider catalogue. Reassess only after a verified adapter and Android ARM64 build. |
+| [Anda](https://github.com/ldclabs/anda) | Composable agents, routing, contexts, cancellation, tool bundles and MCP integrations. | Not selected for the first implementation: broad runtime/extension surface risks duplicating CS orchestration and increasing binary/dependency footprint before Android measurements. |
+| [AutoAgents](https://github.com/liquidos-ai/AutoAgents) | Multi-provider agent framework; inspected documentation lists OpenRouter and tool/multimodal support. | Still not selected: it overlaps CS-owned agent lifecycle and adds a wider framework surface. Provider support alone is not sufficient reason to replace the CS run model. |
+
+### Decision
+
+- Implement the canonical agent worker in **Rust**, but keep its scope deliberately small: provider transport/normalization, streaming events, typed tool-call envelopes, bounded execution and a narrow authenticated bridge contract.
+- Retain CS-owned durable orchestration semantics. A model or framework must never own authorization, approval, billing consent, tool allowlists, filesystem scope or recovery state.
+- Start with a minimal `rig-core` provider adapter for OpenRouter and a generic OpenAI-compatible endpoint for NVIDIA NIM. Do not assume NVIDIA is free or that every NIM model supports tools/multimodal input; capability and billing evidence must be probed per model.
+- Keep Python content/research/media modules during the transition. Move performance-sensitive orchestration and bounded I/O into Rust only where measured; do not rewrite the entire content engine merely to make the language uniform.
+- Pin exact crate versions and Cargo.lock. Before adoption, measure dependency tree, Android ARM64 compile/link, binary size, startup/RSS, streaming correctness, tool-call round trips, cancellation and crash recovery. No framework is accepted on README claims alone.
+- The helper's current Rust 1.82 toolchain is pinned for the Debian installer binary; the future agent worker may use a separately pinned toolchain only after its MSRV and Android target compatibility are verified.
+
+### Source inspection evidence and limits
+
+This comparison is a source/documentation review, not a CS integration or runtime benchmark. References: [Rig installation and feature model](https://rig.rs/docs/installation/), [Rig provider/agent overview](https://rig.rs/docs/), [agent-runtime README](https://github.com/tsharp/agent-runtime), [Anda README](https://github.com/ldclabs/anda), and [AutoAgents README](https://github.com/liquidos-ai/AutoAgents). No code from these projects has been copied by this re-evaluation.
