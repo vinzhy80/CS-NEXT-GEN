@@ -118,6 +118,14 @@ class StudioSessionTests(StudioBase):
             "conversation_id": conversation["id"],
         })
         self.assertEqual(bound["id"], session["id"])
+        from engine.csnext_tools import execute_csnext_tool
+
+        api_bound = json.loads(execute_csnext_tool({
+            "operation": "bind_studio_session_to_conversation",
+            "workspace_id": workspace["id"],
+            "conversation_id": conversation["id"],
+        }))
+        self.assertEqual(api_bound["id"], session["id"])
 
     def test_editing_chat_persists_and_validates(self):
         session = studio.create_studio_session("Studio Chat")
