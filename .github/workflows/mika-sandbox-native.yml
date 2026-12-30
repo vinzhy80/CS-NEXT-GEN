@@ -57,7 +57,7 @@ jobs:
                   exit 1
                   ;;
               esac
-            done < <(readelf -d "$binary" 2>/dev/null | sed -n 's/.*Shared library: \\[\\([^]]*\\)\\].*/\\1/p')
+            done < <(readelf -d "$binary" 2>/dev/null | sed -n 's/.*Shared library: \[\([^]]*\)\].*/\1/p')
           done
           test -s dist/mika-sandbox-arm64/mika-sandbox-source-compliance.tar.gz
           sha256sum --check dist/mika-sandbox-arm64/mika-sandbox-source-compliance.tar.gz.sha256
