@@ -55,3 +55,5 @@ Current state: BLOCKED.
 - The app downloader now pins the corrected rootfs artifact's exact byte count and SHA-256 in the signed app source. The release URL is not live until the gated release workflow is run; setup remains disconnected from the downloader.
 
 - Beranda now keeps the active Conversation in an integrated Chat surface with a visible return control. Android source/JVM validation [run #52827897721](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827897721) passed on `a238e242fc`; it did not assemble an APK. The subsequent corrected rootfs hash/size pin is under validation [run #52828429846](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52828429846).
+
+- Corrected Debian checksum/size pin Android source validation [run #52828429846](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52828429846) passed on exact commit `262d8c43e2fc15e52b4eb2c6da9d79b1b529d428`. This verifies Kotlin source/JVM tests only; no APK assembly or rootfs download/device test occurred.
