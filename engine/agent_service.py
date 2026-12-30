@@ -45,25 +45,44 @@ def _tool_schema() -> dict[str, Any]:
     return _tool_schemas()["csnext_workspace"]
 
 
-def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
-    """Force the real search tool for explicit keyword video/footage discovery."""
+def _required_media_search_type(messages: list[dict[str, Any]]) -> str:
+    """Return the requested searchable asset family, or empty when no media search is explicit."""
     if any(
         item.get("role") == "tool" and item.get("name") == "search_stock_media"
         for item in messages
     ):
-        return False
+        return ""
     prompt = next(
         (str(item.get("content") or "") for item in reversed(messages) if item.get("role") == "user"),
         "",
     ).lower()
     search_intent = any(term in prompt for term in (
-        "carikan", "cari ", "cari video", "temukan", "find ", "search ",
-        "look for", "mencari",
+        "carikan", "carikanlah", "cari ", "cariin", "temukan", "mencari",
+        "find ", "search ", "look for", "source ", "download ", "ambilkan",
+        "butuh bahan", "perlu bahan", "find me",
     ))
-    media_intent = any(term in prompt for term in (
-        "video", "footage", "klip", "clip", "reel", "cuplikan",
-    ))
-    return search_intent and media_intent
+    if not search_intent:
+        return ""
+    # Map user-facing asset vocabulary onto the three acquisition pipelines
+    # currently implemented by media_fetcher. GIFs/illustrations/design assets
+    # are image-family assets; BGM/SFX/music are audio-family assets.
+    families = {
+        "audio": ("audio", "musik", "music", "bgm", "soundtrack", "sound effect", "sfx", "efek suara", "suara latar"),
+        "photo": ("foto", "photo", "image", "gambar", "ilustrasi", "illustration", "ikon", "icon", "grafis", "graphic", "desain", "design", "poster", "thumbnail", "gif", "stiker", "sticker", "wallpaper", "texture", "tekstur"),
+        "video": ("video", "footage", "klip", "clip", "reel", "cuplikan", "stock video", "b-roll", "motion"),
+    }
+    for family in ("audio", "photo", "video"):
+        if any(term in prompt for term in families[family]):
+            return family
+    # Generic media/assets request: do not silently force video. Ask the model
+    # to select the appropriate family from the user's deliverable/context.
+    if any(term in prompt for term in ("media", "aset", "asset", "bahan visual", "bahan konten", "stock", "referensi visual")):
+        return "auto"
+    return ""
+
+
+def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
+    return bool(_required_media_search_type(messages))
 
 
 class HubModelAdapter:
@@ -233,7 +252,7 @@ class HubModelAdapter:
                 if force_media_search and not calls:
                     raise hub.HubError(
                         502,
-                        "Provider tidak menjalankan tool search_stock_media yang diwajibkan untuk pencarian video.",
+                        "Provider tidak menjalankan tool search_stock_media yang diwajibkan untuk pencarian aset media.",
                         candidate_provider,
                     )
                 if calls:

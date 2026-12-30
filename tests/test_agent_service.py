@@ -176,6 +176,21 @@ class AgentServiceTests(unittest.TestCase):
             {"type": "function", "function": {"name": "search_stock_media"}},
         )
 
+    def test_media_search_intent_covers_photo_gif_audio_and_generic_assets(self):
+        cases = [
+            ("Carikan foto stadion sepak bola", "photo"),
+            ("Cari GIF selebrasi pemain", "photo"),
+            ("Temukan musik phonk bebas lisensi", "audio"),
+            ("Carikan efek suara crowd", "audio"),
+            ("Cari footage pertandingan", "video"),
+            ("Carikan aset visual untuk thumbnail", "photo"),
+            ("Cari media pendukung untuk konten ini", "auto"),
+        ]
+        for prompt, expected in cases:
+            with self.subTest(prompt=prompt):
+                messages = [{"role": "user", "content": prompt}]
+                self.assertEqual(agent_service._required_media_search_type(messages), expected)
+
     def test_agent_tool_rejects_cross_workspace_scope(self):
         other = create_workspace("Other WS")
         opener = self._opener([
