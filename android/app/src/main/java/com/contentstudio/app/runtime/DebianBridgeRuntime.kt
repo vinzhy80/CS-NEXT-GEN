@@ -82,22 +82,23 @@ internal class DebianBridgeRuntime(
             val target = File(home, assetName)
             var temporary: File? = null
             try {
-                temporary = Files.createTempFile(home.toPath(), ".cs-bridge-", ".tmp").toFile()
+                val tempFile = Files.createTempFile(home.toPath(), ".cs-bridge-", ".tmp").toFile()
+                temporary = tempFile
                 appContext.assets.open(assetName).use { input ->
-                    FileOutputStream(temporary).use { output ->
+                    FileOutputStream(tempFile).use { output ->
                         input.copyTo(output)
                         output.fd.sync()
                     }
                 }
                 Os.chmod(
-                    temporary.absolutePath,
+                    tempFile.absolutePath,
                     if (executable) {
                         OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IXUSR
                     } else {
                         OsConstants.S_IRUSR or OsConstants.S_IWUSR
                     },
                 )
-                Os.rename(temporary.absolutePath, target.absolutePath)
+                Os.rename(tempFile.absolutePath, target.absolutePath)
             } catch (error: Exception) {
                 temporary?.delete()
                 throw IllegalStateException("Aset Bridge gagal disiapkan: $assetName", error)
