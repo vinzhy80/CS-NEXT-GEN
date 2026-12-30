@@ -1,6 +1,8 @@
 package com.contentstudio.app.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -49,9 +52,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.runtime.ChatController
+import com.contentstudio.app.runtime.HubAttachmentContract
 import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioRepository
+import com.contentstudio.app.ui.components.StudioModelPickerSheet
 import com.contentstudio.app.ui.theme.StudioPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -68,11 +75,36 @@ fun HomeScreen(
     val activeWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
     val activeConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
     val runningSessionIds by ChatController.runningSessionIds.collectAsState()
+    val pendingAttachments by ChatController.pendingAttachments.collectAsState()
+    val hubProvider by ChatController.hubProvider.collectAsState()
+    var showModelPicker by remember { mutableStateOf(false) }
     val workspaces by StudioRepository.csNextWorkspaces.collectAsState()
     val conversations by StudioRepository.csNextConversations.collectAsState()
     var prompt by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("Semua") }
     var openingConversation by remember { mutableStateOf(false) }
+
+    val pickAttachment = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val uploaded = withContext(Dispatchers.IO) {
+                        LinuxRuntimeManager.uploadHubAttachment(context, uri)
+                    }
+                    val displayName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "file" } ?: "file"
+                    when (val result = HubAttachmentContract.resolveUpload(uploaded, displayName)) {
+                        is HubAttachmentContract.UploadResult.Uploaded -> ChatController.addAttachment(result.bridgePath)
+                        is HubAttachmentContract.UploadResult.Rejected ->
+                            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    }
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message ?: "Lampiran gagal ditambahkan.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -442,7 +474,29 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .background(colors.bg)
                 .padding(horizontal = 15.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
+            if (pendingAttachments.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    pendingAttachments.forEach { attachment ->
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(colors.pill)
+                                .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                .clickable { ChatController.removeAttachment(attachment) }
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(attachment.substringAfterLast('/').take(20), color = colors.textSecondary, fontSize = 10.sp)
+                            Text("  ×", color = colors.textMuted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -453,10 +507,10 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HomeIconAction(
-                    icon = Icons.Outlined.Add,
-                    label = "Conversation baru",
+                    icon = Icons.Outlined.AttachFile,
+                    label = "Tambah lampiran",
                     colors = colors,
-                    onClick = { openWorkspaceConversation(createNew = true) },
+                    onClick = { pickAttachment.launch(arrayOf("*/*")) },
                     compact = true,
                 )
                 BasicTextField(
@@ -488,6 +542,30 @@ fun HomeScreen(
                 )
                 Box(
                     modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.pill)
+                        .border(1.dp, colors.border, RoundedCornerShape(9.dp))
+                        .clickable { showModelPicker = true }
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        when (hubProvider.lowercase()) {
+                            "auto" -> "AI Auto"
+                            "openrouter" -> "OpenRouter"
+                            "gemini" -> "Gemini"
+                            "ollama" -> "Local"
+                            "custom" -> "Custom"
+                            else -> hubProvider.replaceFirstChar { it.uppercase() }
+                        },
+                        color = colors.textPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .padding(start = 7.dp)
                         .size(38.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.action)
@@ -509,10 +587,20 @@ fun HomeScreen(
                 }
             }
             Text(
-                "Conversation tersimpan dalam Workspace aktif",
+                "Lampiran dan model AI dapat diatur sebelum mengirim",
                 color = colors.textMuted,
                 fontSize = 9.sp,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+
+        if (showModelPicker) {
+            StudioModelPickerSheet(
+                onDismiss = { showModelPicker = false },
+                onOpenSettings = {
+                    showModelPicker = false
+                    onOpenSettings()
+                },
             )
         }
     }
