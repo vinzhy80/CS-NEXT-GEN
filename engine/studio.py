@@ -450,6 +450,17 @@ def studio_chat_turn(
         "messages": [
             {"role": item["role"], "content": item["content"]} for item in previous
         ],
+        # Gemini uses the provider-native contents format and does not read
+        # handoff["messages"]. Keep the same bounded conversation history in
+        # both formats so Studio continuity is provider-independent.
+        "contents": [
+            {
+                "role": "model" if item["role"] == "assistant" else "user",
+                "parts": [{"text": str(item.get("content") or "")}],
+            }
+            for item in previous
+            if str(item.get("content") or "").strip()
+        ],
     }
     try:
         result = hub.direct_chat(
