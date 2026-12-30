@@ -14,7 +14,7 @@
 - Latest documentation checkpoint: `dcba5400af05ef102499412f6cac9ddc9ab35718`.
 - Python validation: [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683), **PASS** on exact engine commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. No Python engine changes have been made after that commit.
 - Android source/JVM validation: [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238), **PASS** on exact code commit `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac` (`BUILD SUCCESSFUL` in 2m 3s). It compiles Kotlin and runs JVM tests; it does not assemble an APK.
-- Android ARM64 PRoot build: [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861), **IN PROGRESS** on `b6744a5...`.
+- Android ARM64 PRoot build: [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861), **PASS** on exact code commit `b6744a5c3c4958488596debbbd1660451a2c4255`. Artifact `cs-proot-android-arm64` (ID `18270556570`, 1,838,867 bytes; ZIP SHA-256 `240b9240d8fe51eafb91d0029174f1a623598eead3e644fb31a2fb4aa0c5c840`) passed package extraction, AArch64 ELF, `/system/bin/linker64`, dependency and embedded-loader checks.
 - Debian Trixie ARM64 rootfs: [run #52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575), **PASS** on exact commit `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7`; the artifact is a rootfs only, not an Android PRoot runtime.
 - **No APK build has been dispatched.** APK packaging remains blocked until the product acceptance gate is evidenced on one exact candidate commit.
 
@@ -33,7 +33,7 @@
 
 ### P0 — runtime, architecture and reliability
 - `BootstrapInstaller.kt` and `LinuxRuntimeManager.kt` still install and execute the Termux bootstrap. Debian+PRoot has not been installed or selected as the active app runtime.
-- PRoot Android binary build, package extraction and ELF checks are pending in CI. Even a successful build will not prove execution on the target Android device.
+- PRoot Android binary build, package extraction and ELF checks now pass in CI. The binary has not been executed on the target Android device; app integration and runtime acceptance remain NOT VERIFIED.
 - Secure rootfs download/checksum, traversal-safe extraction, app-private staging, PRoot launcher, bind mounts, DNS, process ownership, authenticated Bridge, transactional migration and rollback remain NOT IMPLEMENTED/NOT VERIFIED.
 - No Rust source or Cargo workspace exists yet. The selected candidate is a minimal `rig-core = 0.47.2` provider/model adapter with Tokio; the full Rig CLI/Bevy coding agent is excluded.
 - OpenRouter/NVIDIA live authentication, billing/quota state, tool-call reliability and provider-side usage accounting remain NOT VERIFIED.
