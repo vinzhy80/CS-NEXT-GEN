@@ -41,3 +41,12 @@
 Source presence, mocked tests, catalogue discovery and CI compilation are not proof of live service or device acceptance. Mark capabilities PASS only with exact-commit evidence from the actual provider/device path. Historical implementation notes are intentionally not duplicated here; use the canonical completion tracker for workstream status and checkpoint history.
 
 **Overall product status: NOT READY. APK acceptance: BLOCKED.**
+
+## Latest unverified source changes (2026-12-31 Asia/Jakarta)
+
+- Current source head at this checkpoint: `7014966453416325d101b2919cbc471a07072ce1`.
+- Product direction now supersedes the earlier bottom-navigation model: collapsible left-side navigation, redesigned Beranda, explicit Back hierarchy, and selective Concat editing-engine adoption are recorded in the Product Constitution.
+- Source changes: `AppShell.kt` now uses a Material 3 modal side drawer instead of the bottom tab bar; `HomeScreen.kt` exposes the drawer control in its header.
+- Validation: **NOT VERIFIED**. The Android source-validation run for intermediate commit `1bf01007824a5074e1913bc9fea550352fc25798` was cancelled after a subsequent push. No successful compile/test result exists for the current source head.
+- UI completeness: **PARTIAL**. Beranda's content hierarchy and consistent visible toolbar Back affordances across child screens still need implementation and validation.
+- Concat: **NOT INTEGRATED**. The repository's Free Licence permits certain product uses but prohibits offering the code as a toolkit/engine/library/API to others and requires attribution; AGPL and third-party notices are separate routes. Native engine builds must be distinguished from FakeEngineBridge. No source has been copied into CS-NEXT-GEN.
