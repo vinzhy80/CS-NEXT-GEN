@@ -21,7 +21,6 @@ sealed interface StudioRoute {
     data class Workspace(val name: String) : StudioRoute
     data class CsNextWorkspace(val id: String) : StudioRoute
     data class WorkspaceConversation(val workspaceId: String, val conversationId: String) : StudioRoute
-    data class StudioSession(val sessionId: String) : StudioRoute
     object Gallery : StudioRoute
     object Settings : StudioRoute
     object Chat : StudioRoute
