@@ -30,9 +30,8 @@ class CSMCPServerTests(unittest.TestCase):
         os.environ["CSNEXT_WORKSPACES_DIR"] = self.temp.name
         workspace = create_workspace("MCP Test", "Scoped MCP tests", {"voice": "precise"})
         self.workspace_id = workspace["id"]
-        project = create_conversation(self.workspace_id, "Conversation Test", "Test brief")
-        self.conversation_id = project["id"]
-        self.conversation_id = self.conversation_id
+        conversation = create_conversation(self.workspace_id, "Conversation Test", "Test brief")
+        self.conversation_id = conversation["id"]
         self.scopes = {(self.workspace_id, self.conversation_id)}
 
     def test_public_tools_use_conversation_scope(self):
@@ -341,7 +340,7 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(all(name.startswith("cs.") for name in names))
         self.assertFalse(any(token in name for name in names for token in ("shell", "filesystem", "read_file", "write_file", "delete_file")))
         self.assertTrue({
-            "cs.create_edit_project", "cs.update_edit_project", "cs.restore_edit_revision",
+            "cs.create_edit_sequence", "cs.update_edit_sequence", "cs.restore_edit_revision",
             "cs.create_research_claim", "cs.save_creative_treatment",
         }.issubset(names))
 
