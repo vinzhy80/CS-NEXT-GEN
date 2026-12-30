@@ -11,7 +11,7 @@ on:
       release_tag:
         description: Immutable runtime release tag
         required: true
-        default: "cs-debian-trixie-arm64-v2"
+        default: "cs-debian-trixie-arm64-v3"
         type: string
       redistribution_reviewed:
         description: Confirm Debian package redistribution/licence review is complete
@@ -71,7 +71,15 @@ jobs:
           test "$(jq -r .sha256 debian-trixie-arm64.tar.gz.manifest.json)" = "$(awk '{print $1}' debian-trixie-arm64.tar.gz.sha256)"
           test -s debian-trixie-arm64.packages.txt
           test -s debian-trixie-arm64.sources.txt
+          test -s debian-trixie-arm64.external-components.txt
           test -s debian-trixie-arm64.copyright-files.txt
+          test -s source/yt-dlp-2026.12.12.tar.gz
+          test -s source/yt-dlp-2026.12.12-SHA2-256SUMS
+          test "$(cut -f1 debian-trixie-arm64.external-components.txt)" = "yt-dlp"
+          test "$(cut -f2 debian-trixie-arm64.external-components.txt)" = "2026.12.12"
+          test "$(cut -f3 debian-trixie-arm64.external-components.txt)" = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
+          echo "8376e3b29d340851a8e17fe1d061dc78c9e9ff137f0e3bc21581105039acec25  source/yt-dlp-2026.12.12.tar.gz" | sha256sum --check --status
+          echo "5c7f6f4e4a3be743b9e3bbf13f46a281e8441b8d921a4c4a55d639c0849b4949  source/yt-dlp-2026.12.12-SHA2-256SUMS" | sha256sum --check --status
       - name: Create or update the runtime release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,7 +91,10 @@ jobs:
             dist/debian-rootfs/debian-trixie-arm64.tar.gz.manifest.json
             dist/debian-rootfs/debian-trixie-arm64.packages.txt
             dist/debian-rootfs/debian-trixie-arm64.sources.txt
+            dist/debian-rootfs/debian-trixie-arm64.external-components.txt
             dist/debian-rootfs/debian-trixie-arm64.copyright-files.txt
+            dist/debian-rootfs/source/yt-dlp-2026.12.12.tar.gz
+            dist/debian-rootfs/source/yt-dlp-2026.12.12-SHA2-256SUMS
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Immutable runtime release already exists; refusing to replace its assets." >&2
@@ -92,4 +103,4 @@ jobs:
           gh release create "$RELEASE_TAG" "${files[@]}" \
             --target main \
             --title "Debian Trixie ARM64 runtime" \
-            --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and binary/source-package/copyright inventories are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
+            --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN with pinned yt-dlp 2026.12.12. SHA-256, binary/source-package/copyright inventories, and yt-dlp source archive are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
