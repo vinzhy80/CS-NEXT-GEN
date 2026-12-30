@@ -5021,6 +5021,24 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const csNextStudioAssetThumbMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/assets\/([^/]+)\/thumb$/);
+  if (req.method === 'GET' && csNextStudioAssetThumbMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'internal_studio_asset_stream_path',
+        studio_id: decodeURIComponent(csNextStudioAssetThumbMatch[1]),
+        asset_id: decodeURIComponent(csNextStudioAssetThumbMatch[2]),
+      });
+      if (result.status !== 'ok' || !result.result || !result.result.path) {
+        return sendJson(res, 404, { status: 'error', error: 'Thumbnail aset Studio tidak ditemukan' });
+      }
+      const thumbUrl = new URL('http://127.0.0.1/api/media/thumb?path=' + encodeURIComponent(result.result.path));
+      return handleMediaThumb(req, res, thumbUrl);
+    } catch (e) {
+      return sendJson(res, 404, { status: 'error', error: e.message || 'Thumbnail aset Studio tidak ditemukan' });
+    }
+  }
+
   const csNextStudioCompositionsMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/compositions$/);
   if (req.method === 'GET' && csNextStudioCompositionsMatch) {
     try {
