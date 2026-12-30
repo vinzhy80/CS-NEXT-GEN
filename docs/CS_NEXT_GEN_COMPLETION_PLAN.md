@@ -56,7 +56,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 **Priority:** P1  
 **Scope:** Studio is the creative/editing capability within the active Workspace workflow, connected to its Conversation. Do not create a separate Studio Chat, standalone Studio workflow or mandatory transfer between Workspace and Studio. Reuse suitable editing backend operations while removing duplicate user-facing session/pipeline concepts. Expose contextual editing controls and connect them to real backend operations: image, multi-track video/timeline, audio, graphics, compositing, masks, keyframes, effects, color, subtitles, revisions and export. Capabilities are independently invocable, not a forced linear pipeline.  
 **Acceptance:** A user can invoke relevant editing capabilities from the active Workspace/Conversation, see and control actual media, preserve revisions and provenance, render and export without leaving the Workspace context or creating a separate Studio conversation. Do not mark imported legacy screens as complete without integration evidence.  
-**Status:** FAIL — current Android code and backend still expose standalone Studio sessions and a separate editing Chat; these must be reconciled with the approved Workspace-integrated product model.
+**Status:** FAIL — the Android bottom-navigation destination, Workspace-to-standalone-Studio transfer UI and standalone session route have been removed. The integrated Workspace/Conversation editing surface is not yet implemented; legacy Studio screen/repository code remains for migration and must not be re-exposed.
 
 ### WS5 — Research, scraping, reference analysis and Content Learning
 **Priority:** P1  
