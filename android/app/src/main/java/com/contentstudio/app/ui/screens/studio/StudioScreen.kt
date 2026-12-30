@@ -184,6 +184,10 @@ private fun StudioSessionDetail(
     var clipGainInput by remember { mutableStateOf("0.0") }
     var clipFadeInInput by remember { mutableStateOf("0") }
     var clipFadeOutInput by remember { mutableStateOf("0") }
+    var clipTransitionInInput by remember { mutableStateOf("") }
+    var clipTransitionOutInput by remember { mutableStateOf("") }
+    var clipTransitionInMsInput by remember { mutableStateOf("250") }
+    var clipTransitionOutMsInput by remember { mutableStateOf("250") }
     var textClipTargetTrackId by remember { mutableStateOf<String?>(null) }
     var textClipStartAtMs by remember { mutableStateOf(0L) }
     var textClipInput by remember { mutableStateOf("") }
@@ -692,6 +696,12 @@ private fun StudioSessionDetail(
                                             clipGainInput = properties.optDouble("gain_db", 0.0).toString()
                                             clipFadeInInput = properties.optInt("fade_in_ms", 0).toString()
                                             clipFadeOutInput = properties.optInt("fade_out_ms", 0).toString()
+                                            val transitionIn = clip.optJSONObject("transition_in")
+                                            val transitionOut = clip.optJSONObject("transition_out")
+                                            clipTransitionInInput = transitionIn?.optString("type").orEmpty()
+                                            clipTransitionOutInput = transitionOut?.optString("type").orEmpty()
+                                            clipTransitionInMsInput = transitionIn?.optInt("duration_ms", 250)?.toString() ?: "250"
+                                            clipTransitionOutMsInput = transitionOut?.optInt("duration_ms", 250)?.toString() ?: "250"
                                         },
                                     ) { Text("Setelan") }
                                     Row(
@@ -1005,6 +1015,13 @@ private fun StudioSessionDetail(
                         OutlinedTextField(value = clipScaleInput, onValueChange = { clipScaleInput = it }, label = { Text("Skala (0,05–1)") }, singleLine = true)
                         OutlinedTextField(value = clipOpacityInput, onValueChange = { clipOpacityInput = it }, label = { Text("Opasitas (0–1)") }, singleLine = true)
                     }
+                    if (clipType != "audio") {
+                        Text("Transisi clip", fontSize = 10.sp, color = colors.textSecondary)
+                        OutlinedTextField(value = clipTransitionInInput, onValueChange = { clipTransitionInInput = it }, label = { Text("Transisi masuk · fade / wipeleft / slideleft") }, singleLine = true)
+                        OutlinedTextField(value = clipTransitionInMsInput, onValueChange = { clipTransitionInMsInput = it }, label = { Text("Durasi masuk (ms)") }, singleLine = true)
+                        OutlinedTextField(value = clipTransitionOutInput, onValueChange = { clipTransitionOutInput = it }, label = { Text("Transisi keluar · fade / wipeleft / slideleft") }, singleLine = true)
+                        OutlinedTextField(value = clipTransitionOutMsInput, onValueChange = { clipTransitionOutMsInput = it }, label = { Text("Durasi keluar (ms)") }, singleLine = true)
+                    }
                     if (clipType == "audio" || clipType == "video") {
                         Text("Audio clip", fontSize = 10.sp, color = colors.textSecondary)
                         OutlinedTextField(value = clipGainInput, onValueChange = { clipGainInput = it }, label = { Text("Gain (dB, −60 sampai 24)") }, singleLine = true)
@@ -1031,6 +1048,15 @@ private fun StudioSessionDetail(
                                 properties.put("x", x!!).put("y", y!!).put("scale", scale!!).put("opacity", opacity!!)
                             }
                         }
+                        val transitionTypes = setOf("fade", "fadeblack", "fadewhite", "wipeleft", "wiperight", "wipeup", "wipedown", "slideleft", "slideright", "slideup", "slidedown", "dissolve", "pixelize", "zoomin")
+                        val transitionInMs = clipTransitionInMsInput.toIntOrNull()?.takeIf { it in 1..clip.optLong("duration_ms").toInt() }
+                        val transitionOutMs = clipTransitionOutMsInput.toIntOrNull()?.takeIf { it in 1..clip.optLong("duration_ms").toInt() }
+                        val transitionInType = clipTransitionInInput.trim().lowercase()
+                        val transitionOutType = clipTransitionOutInput.trim().lowercase()
+                        if (clipType != "audio") {
+                            valid = valid && (transitionInType.isBlank() || (transitionInType in transitionTypes && transitionInMs != null))
+                            valid = valid && (transitionOutType.isBlank() || (transitionOutType in transitionTypes && transitionOutMs != null))
+                        }
                         val gain = if (clipType == "audio" || clipType == "video") number(clipGainInput, -60.0, 24.0) else null
                         val fadeIn = if (clipType == "audio" || clipType == "video") clipFadeInInput.toIntOrNull()?.takeIf { it >= 0 && it <= clip.optLong("duration_ms") } else null
                         val fadeOut = if (clipType == "audio" || clipType == "video") clipFadeOutInput.toIntOrNull()?.takeIf { it >= 0 && it <= clip.optLong("duration_ms") } else null
@@ -1038,7 +1064,7 @@ private fun StudioSessionDetail(
                             valid = valid && gain != null && fadeIn != null && fadeOut != null && fadeIn + fadeOut <= clip.optLong("duration_ms")
                         }
                         if (!valid) {
-                            error = "Periksa nilai: posisi/opasitas 0–1, skala 0,05–1, gain −60–24 dB, dan total fade tidak melebihi durasi."
+                            error = "Periksa nilai: posisi/opasitas 0–1, skala 0,05–1, gain −60–24 dB, total fade tidak melebihi durasi, serta jenis/durasi transisi valid."
                         } else {
                             scope.launch {
                                 compositionActionBusy = true
@@ -1052,6 +1078,10 @@ private fun StudioSessionDetail(
                                             .put("title", clipTitleInput.trim())
                                             .put("properties", properties)
                                             .apply {
+                                                if (clipType != "audio") {
+                                                    put("transition_in", if (transitionInType.isBlank()) JSONObject.NULL else JSONObject().put("type", transitionInType).put("duration_ms", transitionInMs))
+                                                    put("transition_out", if (transitionOutType.isBlank()) JSONObject.NULL else JSONObject().put("type", transitionOutType).put("duration_ms", transitionOutMs))
+                                                }
                                                 if (gain != null) put("gain_db", gain)
                                                 if (fadeIn != null) put("fade_in_ms", fadeIn)
                                                 if (fadeOut != null) put("fade_out_ms", fadeOut)
