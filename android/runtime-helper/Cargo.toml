@@ -1,0 +1,19 @@
+[package]
+name = "cs-runtime"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+publish = false
+license = "MIT"
+description = "CS-NEXT-GEN app-private Debian rootfs verifier and installer"
+
+[[bin]]
+name = "cs-runtime"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "=1.0.100"
+flate2 = { version = "=1.1.5", default-features = false, features = ["rust_backend"] }
+sha2 = "=0.10.9"
+tar = { version = "=0.4.44", default-features = false }
+tempfile = "=3.23.0"
