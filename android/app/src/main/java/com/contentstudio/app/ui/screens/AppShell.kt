@@ -96,14 +96,24 @@ fun AppShell(
         val uri = incomingPackageUri ?: return@LaunchedEffect
         val imported = EngineProjectImporter.importPackage(context, uri)
         onIncomingPackageHandled()
-        imported.onSuccess { workspaceName ->
-            stickyWorkspace = workspaceName
-            LinuxRuntimeManager.setActiveWorkspace(workspaceName)
+        imported.onSuccess { result ->
+            LinuxRuntimeManager.setActiveCsNextWorkspaceId(result.workspaceId, result.conversationId)
+            ChatController.setCsNextWorkspaceContext(result.workspaceId, result.conversationId)
             stack.clear()
             stack.add(StudioRoute.Home)
-            stack.add(StudioRoute.Workspace(workspaceName))
-            stack.add(StudioRoute.Board(workspaceName))
-            Toast.makeText(context, "Production plan berhasil diimpor ke Workspace baru", Toast.LENGTH_LONG).show()
+            stack.add(StudioRoute.CsNextWorkspace(result.workspaceId))
+            stack.add(
+                StudioRoute.WorkspaceConversation(
+                    result.workspaceId,
+                    result.conversationId,
+                    fromWorkspace = true,
+                )
+            )
+            Toast.makeText(
+                context,
+                "Production plan diimpor ke Workspace dan Conversation baru",
+                Toast.LENGTH_LONG,
+            ).show()
         }.onFailure { error ->
             Toast.makeText(
                 context,
