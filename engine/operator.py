@@ -776,6 +776,7 @@ def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
     allowed: list[Dict[str, Any]] = []
     names: set[str] = set()
     try:
+        from engine.mcp_client import parse_mcp_tool_name
         discovered = get_all_mcp_tools(include_annotations=True)
         blocked = (
             "shell", "terminal", "filesystem", "file_system", "run_command",
@@ -792,6 +793,15 @@ def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
             if annotations.get("readOnlyHint") is not True:
                 continue
             if any(marker in (name + " " + description).casefold() for marker in blocked):
+                continue
+            _server_name, original_tool_name = parse_mcp_tool_name(name)
+            action_name = original_tool_name.rsplit(".", 1)[-1].casefold()
+            if action_name.startswith((
+                "create_", "update_", "delete_", "remove_", "write_", "publish_",
+                "send_", "upload_", "commit_", "restore_", "save_", "add_",
+                "capture_", "generate_", "split_", "trim_", "move_", "render_",
+                "execute_", "run_", "download_",
+            )):
                 continue
             names.add(name)
             allowed.append({"type": "function", "function": function})
