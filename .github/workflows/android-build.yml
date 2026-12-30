@@ -68,7 +68,22 @@ jobs:
           mkdir -p dist/runtime-compliance
           cp android/build/sandbox-native/out/mika-sandbox-source-compliance.tar.gz dist/runtime-compliance/
           cp android/build/sandbox-native/out/mika-sandbox-source-compliance.tar.gz.sha256 dist/runtime-compliance/
-          (cd android/app/src/main/jniLibs/arm64-v8a && sha256sum libproot.so libproot_loader.so libmikarun.so > SHA256SUMS)
+          cp android/app/src/main/jniLibs/arm64-v8a/libproot.so android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so android/app/src/main/jniLibs/arm64-v8a/libmikarun.so dist/runtime-compliance/
+          cat > dist/runtime-compliance/manifest.json <<EOF
+          {
+            "target": "android-arm64",
+            "source_repository": "xiaoyc/mika",
+            "source_commit": "b524369f11a7f215c864af778e7ebbad8d71a4cd",
+            "build_commit": "${GITHUB_SHA}",
+            "proot_version": "5.4.0",
+            "talloc_version": "2.4.3",
+            "ndk_version": "28.2.13676358",
+            "mikarun_license": "Apache-2.0",
+            "device_execution_verified": false
+          }
+          EOF
+          (cd dist/runtime-compliance && sha256sum libproot.so libproot_loader.so libmikarun.so manifest.json mika-sandbox-source-compliance.tar.gz mika-sandbox-source-compliance.tar.gz.sha256 > SHA256SUMS)
+          (cd dist/runtime-compliance && sha256sum --check mika-sandbox-source-compliance.tar.gz.sha256 && sha256sum --check SHA256SUMS)
 
       - name: Build and validate ARM64 APK
         run: bash android/scripts/build-apk-local.sh
