@@ -82,7 +82,7 @@ fun AppShell(
     val userStopped by StudioSettings.runtimeUserStopped.collectAsState()
     val activeWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
-    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextConversationId.collectAsState()
 
     LaunchedEffect(activeWorkspace) {
         if (stickyWorkspace.isNullOrBlank() && activeWorkspace.isNotBlank()) {
