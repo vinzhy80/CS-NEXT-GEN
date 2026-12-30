@@ -1,64 +1,64 @@
-# Legacy Termux PRoot build record — superseded target
+# Android PRoot runtime build and acceptance
 
-Status: **REFERENCE/FALLBACK ONLY. Do not use this as the selected CS runtime.** The target decision changed to the pinned Mika PRoot 5.4.0 sandbox described in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md). The Termux-based artifact remains historical fallback evidence; its build success does not authorize app integration or runtime switching.
+Status: **Mika-based source build configured; CS CI result pending; target-device execution NOT VERIFIED.**
 
-## Pinned build inputs
+## Approved runtime
 
-The Android ARM64 PRoot build is isolated from the CS app runtime and uses the Termux package build system only as a reproducible Android/Bionic toolchain.
+The selected Android sandbox is adapted from the pinned Mika source revision documented in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md). CS uses only the native sandbox components and process-supervision patterns, not Mika's app, UI, Alpine rootfs or product backend.
 
-- Termux package build-system commit: `a5f0d8f4f72ce2941cb6888acafc8cf74f954542`.
-- PRoot: `5.1.107.106`, source archive SHA-256: `e2c0731f03a8b8812217dd51a08e3cb88586ce96d461d1fd2789050509403cda`.
-- talloc: `2.6.0`, source archive SHA-256: `26e4cfaaf37ef924b453079fcc08ef5deb612caf6579b11fe29ebedd6f60d93d`.
-- libandroid-shmem: `0.7`, source archive SHA-256: `1e5ff8459bc0a8c229dd8a94b27d119987e09ef3414331c2b5ebfff20b98e867`.
+- PRoot 5.4.0 from `proot-me/proot`, GPL-2.0-or-later.
+- talloc 2.4.3, LGPL-3.0-or-later.
+- Four pinned Android PRoot patches: exit-kill, seccomp ENOSYS handling, ARM64 path syscalls, and link2symlink/fstat handling.
+- `libmikarun.so`: CS-managed process launcher, Apache-2.0, built from the source SPDX header.
+- `libproot_loader.so`: PRoot loader, used through `PROOT_LOADER` from Android's extracted native-library directory.
+- Target: Android `arm64-v8a`, NDK `28.2.13676358`, API 30 baseline, 16 KB ELF LOAD alignment.
 
-The build removes Termux's separately installed loader path and embeds the PRoot loader in the executable. The output is expected to use Android's `/system/bin/linker64`; only the PRoot binary and its two non-platform shared libraries are packaged. No Termux app, Termux prefix or Termux runtime is required at execution time.
+The older Termux-package-based PRoot 5.1.107.106 artifact passed its own ELF checks but is **not the selected target**. It remains a reference/fallback only and must not be staged into the production APK.
 
-## Historical reproducible workflow (not the selected target)
+## Reproducible source build
 
-Workflow: `.github/workflows/proot-android-runtime.yml`.
+Source inputs:
+- `android/runtime-native/tools/sandbox/sources.lock`
+- `android/runtime-native/tools/sandbox/patches/proot-*.patch`
+- `android/runtime-native/tools/sandbox/app/src/main/cpp/mikarun/mikarun.c`
+
+Builder: `android/runtime-native/tools/sandbox/build-native.sh`.
+
+Workflow: `.github/workflows/mika-sandbox-native.yml`.
 
 The workflow:
-1. Checks out the exact pinned Termux package-builder revision.
-2. Builds its Android package-builder container from the pinned Dockerfile.
-3. Builds `libandroid-shmem`, `libtalloc` and `proot` for AArch64.
-4. Extracts the Android executable and shared libraries from the packages.
-5. Checks ELF architecture, Android dynamic linker, non-platform dependencies and the absence of the Termux-only external loader path.
-6. Produces SHA-256 checksums, a manifest and the matching source-compliance bundle, then uploads `cs-proot-android-arm64`.
+1. Installs the exact pinned Android NDK and host build tools.
+2. Downloads PRoot 5.4.0 and talloc 2.4.3 over HTTPS and verifies locked SHA-256 values.
+3. Applies all four Android patches in filename order.
+4. Builds the static PRoot loader, Android PRoot executable and process launcher.
+5. Verifies AArch64 ELF, 16 KB LOAD alignment and that runtime dependencies are limited to Android platform libraries.
+6. Creates a source-compliance archive containing exact upstream archives, patches, launcher source, build script and licence notice.
+7. Uploads the binaries, checksum manifest and corresponding source bundle as `cs-mika-sandbox-android-arm64`.
 
-The packaging script is `android/scripts/package-proot-runtime.sh`. It fails closed if any expected package, library, ELF property or pinned source checksum is missing.
+A successful cross-build is not proof that the binary executes on the target phone. The CI workflow cannot claim device self-test unless it actually runs on an Android device.
 
-## Source and licence obligations
+## Debian rootfs
 
-The output includes checksum-pinned PRoot, talloc and libandroid-shmem source archives, the package recipes and the relevant Termux package-builder scripts.
+CS continues to build its own Debian Trixie ARM64 rootfs; Mika's Alpine rootfs is not used. The latest native ARM64 rootfs/Bridge smoke build is [run #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52833706559), exact source commit `f7f68f91c978805f472967178057d3ee4d81ff4f`. It verified Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI. Archive SHA-256: `f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a`. Package/copyright inventories are included.
 
-- PRoot package metadata: GPL-2.0.
-- talloc: GPL-3.0.
-- libandroid-shmem: BSD 3-Clause.
+This temporary GitHub Actions artifact is not a durable production download endpoint. Rootfs redistribution is **NOT CLEARED** pending package-level licence/source-offer and codec/patent review. Do not publish the Debian release or embed the rootfs before that review.
 
-The source bundle improves reproducibility and source availability. It does not replace a separate distribution/licensing review before shipping the binary in a production APK. Preserve notices and provide corresponding source and build scripts with any redistributed binary.
+## CS integration sequence
 
-## Acceptance gates — still required
+1. Build and verify the Mika native components from the exact pinned source.
+2. Add the components to the APK through `jniLibs/arm64-v8a`; execute `libmikarun.so --self-test` on Android and explicitly report seccomp/PTY availability.
+3. Use the Rust rootfs installer helper to stage and validate Debian, retaining rollback until runtime health checks pass.
+4. Implement the Mika-style process argument/environment contract: `mikarun --net ... --timeout ... -- libproot.so ...`, `PROOT_LOADER`, private `PROOT_TMP_DIR`, restricted device binds, `/proc` and `/sys`.
+5. Run the existing authenticated Node Bridge inside Debian as a transitional compatibility stage, preserving current home/workspace/session paths. Do not remove Node until Python JSONL bridge parity is proven.
+6. Move the long-lived control bridge to JSONL over managed process stdin/stdout; keep callback operations on a separate per-run abstract Unix socket with peer-UID and one-time-token validation.
+7. Verify process-group cleanup, timeout, cancellation, output/file/process limits, network-off seccomp, DNS/TLS when network is allowed, storage confinement, app restart and recovery on Android 13 ARM64.
+8. Only after runtime and product acceptance, switch setup to Debian+Mika and consider an APK build.
 
-A successful package build is not proof that PRoot works on Android devices. Before switching the app runtime:
+## Current evidence
 
-- Verify the PRoot binary actually starts on the target Android API level and device ABI.
-- Import the Debian Trixie ARM64 rootfs into an app-private staging directory; reject traversal, symlink escapes, truncated archives and checksum mismatch.
-- Launch a Debian shell through PRoot and verify Python, pip, Git, FFmpeg and FFprobe from inside the guest.
-- Verify DNS, TLS, `/dev`, `/proc`, `/sys`, app-private storage and explicitly granted media binds without exposing unrestricted host paths.
-- Verify the authenticated local Bridge, provider calls, cancellation, process cleanup, app restart and runtime recovery.
-- Keep the existing Termux-based runtime intact as rollback until the new runtime passes device acceptance. Do not migrate or delete user data during the initial installation.
-- Only then make Debian+PRoot the active runtime and consider APK packaging.
+- Legacy Termux PRoot package [run #52832215185](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52832215185): PASS for its own AArch64/linker/dependency/RUNPATH checks; **not the approved target**.
+- Mika-based CS native build [run #52861515524](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52861515524): queued at the time of this checkpoint; no CS build PASS claimed.
+- Debian rootfs [run #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52833706559): PASS for native ARM64 package and Bridge smoke checks; redistribution not cleared.
+- CS device execution, native self-test, runtime installation, process-supervisor integration, JSONL bridge parity and full app acceptance: **NOT VERIFIED**.
 
-**Current product state:** the Debian rootfs has an exact-commit CI build artifact. The Android PRoot workflow passed on exact code commit `b6744a5c3c4958488596debbbd1660451a2c4255`; artifact `cs-proot-android-arm64` (ID `18270556570`, ZIP SHA-256 `240b9240d8fe51eafb91d0029174f1a623598eead3e644fb31a2fb4aa0c5c840`) contains the PRoot executable, runtime libraries, manifest, checksums and source-compliance bundle. PRoot installation, secure extraction, runtime command adapter, migration/rollback and physical-device acceptance remain incomplete. No APK build is authorized by this document.
-
----
-
-## Status update — 2026-12-31
-
-The Termux-based PRoot ARM64 build completed successfully in workflow run `52819051861` and produced artifact `cs-proot-android-arm64` (1,838,867 bytes). The Debian ARM64 rootfs build completed successfully in workflow run `52816085575` and produced artifact `cs-debian-trixie-arm64-rootfs` (246,742,399 bytes). Both artifacts were temporary GitHub Actions artifacts and neither is integrated into the Android app.
-
-**Target decision changed:** use the selected Mika PRoot 5.4.0 Android sandbox approach documented in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md), not the Termux PRoot package builder. Keep the Debian rootfs workflow. The existing Termux build is retained only as a fallback/reference until the replacement passes its own build and smoke gates.
-
-License note: PRoot source is GPL-2.0-or-later; talloc source headers identify LGPL-3.0-or-later. Do not infer the talloc license solely from the Termux package metadata; include the upstream source license and record the packaging metadata discrepancy. Mika's `mikarun.c` is Apache-2.0 according to its source header/NOTICE, despite an outdated MIT comment in the reference build script.
-
-Still **not done**: native runtime integrated into CS APK; Debian rootfs downloaded/verified/installed by app; process runner and JSONL bridge integrated; Android device tests executed; Python/Node bridge parity; product acceptance. No final APK build is authorized by this status.
+No final APK build is authorized by this status.
