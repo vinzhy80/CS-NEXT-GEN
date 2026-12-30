@@ -46,7 +46,7 @@ internal object EngineProjectImporter {
                 val defaultConversation = createdWorkspace.optJSONObject("conversation")
                     ?: error("Workspace tidak menyediakan Conversation awal")
                 val conversationId = defaultConversation.optString("id").trim()
-                require(conversationId.matches(Regex("[0-9a-fA-F-]{8}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{12}"))) {
+                require(conversationId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) {
                     "ID Conversation hasil impor tidak valid"
                 }
 
