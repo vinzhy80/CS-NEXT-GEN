@@ -44,6 +44,15 @@ jobs:
           }
           [[ "$RELEASE_TAG" =~ ^cs-debian-trixie-arm64-v[0-9]+$ ]]
           [[ "$ROOTFS_RUN_ID" =~ ^[0-9]+$ ]]
+      - name: Require the selected rootfs workflow run to be successful
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROOTFS_RUN_ID: ${{ inputs.rootfs_run_id }}
+        run: |
+          run_json="$(gh run view "$ROOTFS_RUN_ID" --json status,conclusion)"
+          test "$(jq -r .status <<<"$run_json")" = "completed"
+          test "$(jq -r .conclusion <<<"$run_json")" = "success"
+
       - name: Download exact rootfs build artifact
         uses: actions/download-artifact@v4
         with:
@@ -75,10 +84,10 @@ jobs:
             dist/debian-rootfs/debian-trixie-arm64.copyright-files.txt
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
-          else
-            gh release create "$RELEASE_TAG" "${files[@]}" \
-              --target main \
-              --title "Debian Trixie ARM64 runtime" \
-              --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and package inventory are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
+            echo "Immutable runtime release already exists; refusing to replace its assets." >&2
+            exit 3
           fi
+          gh release create "$RELEASE_TAG" "${files[@]}" \
+            --target main \
+            --title "Debian Trixie ARM64 runtime" \
+            --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and package/copyright inventories are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
