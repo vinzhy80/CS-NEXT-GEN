@@ -474,6 +474,41 @@ object StudioRepository {
         (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
     }
 
+    suspend fun createStudioComposition(studioId: String, title: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val data = JSONObject()
+                .put("deliverable_type", "video")
+                .put("tracks", JSONArray())
+            val response = StudioApiClient.postBlocking(
+                "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions",
+                JSONObject().put("title", title).put("data", data),
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
+    suspend fun getStudioComposition(studioId: String, compositionId: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.getBlocking(
+                "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions/${Uri.encode(compositionId)}"
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
+    suspend fun studioCompositionAction(
+        studioId: String,
+        compositionId: String,
+        payload: JSONObject,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.postBlocking(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions/${Uri.encode(compositionId)}/actions",
+            payload,
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        response.optJSONObject("result")
+    }
+
     suspend fun renderStudioComposition(studioId: String, compositionId: String): JSONObject? =
         withContext(Dispatchers.IO) {
             val response = StudioApiClient.postBlocking(
