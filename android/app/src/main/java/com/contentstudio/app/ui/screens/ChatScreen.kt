@@ -619,7 +619,7 @@ fun ChatScreen(
                             AgentMessageView(
                                 message = msg,
                                 isLastAgentMessage = (index == lastAgentIdx),
-                                hasActiveProject = activeWorkspace.isNotBlank(),
+                                hasWorkspaceContext = activeWorkspace.isNotBlank(),
                                 onCopy = { textToCopy ->
                                     clipboardManager.setText(AnnotatedString(textToCopy))
                                 },
@@ -638,9 +638,9 @@ fun ChatScreen(
                                             }
                                             withContext(Dispatchers.Main) {
                                                 scriptSavedToast = if (ok) {
-                                                    "Naskah disimpan ke proyek $activeWorkspace"
+                                                    "Naskah disimpan ke Workspace $activeWorkspace"
                                                 } else {
-                                                    "Gagal menyimpan naskah ke proyek"
+                                                    "Gagal menyimpan naskah ke Workspace"
                                                 }
                                             }
                                         }
@@ -1493,7 +1493,7 @@ fun ChatScreen(
                 previewMediaTarget = null
                 ChatController.sendMessage("Unduh media: $targetUrl", activeWorkspace)
             },
-            onAddToProject = {
+            onAddToConversation = {
                 val targetUrl = previewTarget.downloadUrl
                 previewMediaTarget = null
                 ChatController.sendMessage(
@@ -1655,7 +1655,7 @@ private fun UserMessageBubble(
 private fun AgentMessageView(
     message: ChatMessageItem,
     isLastAgentMessage: Boolean,
-    hasActiveProject: Boolean,
+    hasWorkspaceContext: Boolean,
     onCopy: (String) -> Unit,
     onRegenerate: () -> Unit,
     onUseAsScript: (String) -> Unit,
@@ -1988,7 +1988,7 @@ private fun AgentMessageView(
                     }
                 }
 
-                if (hasActiveProject) {
+                if (hasWorkspaceContext) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -2210,7 +2210,7 @@ private fun InlineMediaPreviewDialog(
     media: StockMediaItem,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
-    onAddToProject: () -> Unit
+    onAddToConversation: () -> Unit
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -2429,7 +2429,7 @@ private fun InlineMediaPreviewDialog(
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
                             .background(StudioPalette.current.surface)
-                            .clickable { onAddToProject() }
+                            .clickable { onAddToConversation() }
                             .padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
