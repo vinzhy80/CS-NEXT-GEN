@@ -77,14 +77,15 @@ fun StudioScreen(
     LaunchedEffect(initialSessionId) {
         loading = true
         error = null
+        if (initialSessionId.isNullOrBlank()) {
+            selected = null
+            loading = false
+            return@LaunchedEffect
+        }
         try {
             val refreshed = StudioRepository.refreshStudioSessions()
-            if (initialSessionId.isNullOrBlank()) {
-                selected = null
-            } else {
-                selected = refreshed.firstOrNull { it.id == initialSessionId }
-                if (selected == null) error = "Sesi Studio hasil transfer tidak ditemukan. Perbarui daftar Studio."
-            }
+            selected = refreshed.firstOrNull { it.id == initialSessionId }
+            if (selected == null) error = "Editor Conversation tidak ditemukan. Buka ulang dari Workspace."
         } catch (e: Exception) {
             error = e.message ?: "Sesi Studio tidak dapat dimuat."
         } finally {
@@ -103,6 +104,23 @@ fun StudioScreen(
         return
     }
 
+    if (initialSessionId.isNullOrBlank()) {
+        Column(
+            modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding()
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Studio terhubung ke Conversation", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+            Text(
+                "Pilih Conversation di Workspace untuk membuka editor, aset, dan timeline dalam konteks kerja yang sama.",
+                fontSize = 12.sp, color = colors.textSecondary,
+            )
+            TextButton(onClick = onOpenWorkspace) { Text("Buka Workspace") }
+        }
+        return
+    }
+
     Column(
         modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding(),
     ) {
@@ -118,7 +136,7 @@ fun StudioScreen(
             TextButton(onClick = onOpenWorkspace) { Text("Dari Workspace") }
         }
         Text(
-            "Studio adalah ruang editing dan post-production terpisah dengan chat editing sendiri.",
+            "Editor ini terikat pada Workspace Conversation aktif; konteks dan aset tidak dipindahkan ke ruang kerja lain.",
             fontSize = 11.sp,
             color = colors.textSecondary,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
