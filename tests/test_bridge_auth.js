@@ -20,9 +20,10 @@ function url(path) {
 
 test('Bearer authentication remains valid for normal bridge requests', () => {
   assert.equal(
-    isBridgeRequestAuthorized(request('POST', '/csnext/studio/sessions'), url('/csnext/studio/sessions'), {
-      authorization: `Bearer ${token}`,
-    }),
+    isBridgeRequestAuthorized(
+      request('POST', '/csnext/studio/sessions', { authorization: `Bearer ${token}` }),
+      url('/csnext/studio/sessions'),
+    ),
     true,
   );
 });
