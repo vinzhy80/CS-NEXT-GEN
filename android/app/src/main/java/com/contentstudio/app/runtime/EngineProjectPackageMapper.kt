@@ -163,21 +163,9 @@ internal object EngineProjectPackageMapper {
                 put("aspect_ratio", source.plan.aspectRatio)
                 put("estimated_duration_seconds", source.plan.estimatedDurationSeconds)
                 put("summary", source.plan.summary.take(900))
-                put("assumptions", JSONArray().apply {
-                    source.plan.assumptions.forEach { put(it.take(100)) }
-                })
-                put("scenes", JSONArray().apply {
-                    source.plan.scenes.forEach { scene ->
-                        put(JSONObject().apply {
-                            put("id", scene.id.take(120))
-                            put("title", scene.title.take(100))
-                            put("purpose", scene.purpose.take(140))
-                            put("visual_direction", scene.visualDirection.take(160))
-                            put("narration_intent", scene.narrationIntent.take(100))
-                            put("duration_seconds", scene.durationSeconds)
-                        })
-                    }
-                })
+                put("assumption_count", source.plan.assumptions.size)
+                put("scene_count", source.plan.scenes.size)
+                put("reference_count", source.references.size)
                 put("video_settings", source.plan.videoSettings?.let { settings ->
                     JSONObject().apply {
                         put("camera_style", settings.cameraStyle)
