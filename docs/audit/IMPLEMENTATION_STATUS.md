@@ -13,7 +13,7 @@
 - Latest inspected application code commit: `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac`.
 - Latest documentation checkpoint: `6efc47b4f160bc5af86e8168136e6b09cf3b0782`.
 - Python validation: [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683), **PASS** on exact engine commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. No Python engine changes have been made after that commit.
-- Android source/JVM validation: [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238), **IN PROGRESS** on `dc3dd6d...`. It compiles Kotlin and runs JVM tests; it does not assemble an APK.
+- Android source/JVM validation: [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238), **PASS** on exact code commit `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac` (`BUILD SUCCESSFUL` in 2m 3s). It compiles Kotlin and runs JVM tests; it does not assemble an APK.
 - Android ARM64 PRoot build: [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861), **IN PROGRESS** on `b6744a5...`.
 - Debian Trixie ARM64 rootfs: [run #52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575), **PASS** on exact commit `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7`; the artifact is a rootfs only, not an Android PRoot runtime.
 - **No APK build has been dispatched.** APK packaging remains blocked until the product acceptance gate is evidenced on one exact candidate commit.
@@ -23,7 +23,7 @@
 - Kotlin/Jetpack Compose Android app with a single authenticated loopback Bridge and a pre-main SetupScreen gate.
 - Workspace list and Workspace-owned Conversation flows, Conversation context binding, DNA editing and persisted context.
 - Beranda-first navigation with a collapsible Material 3 drawer; Studio is contextual to the active Workspace/Conversation.
-- Pengaturan is included in the drawer and selected-state routing; the duplicate Settings shortcut in the Beranda header was removed. Android source validation is still pending for the latest route cleanup.
+- Pengaturan is included in the drawer and selected-state routing; the duplicate Settings shortcut in the Beranda header was removed. Android source validation passed after the legacy route cleanup.
 - Public MCP tool names and Conversation scope now align with validation and backend dispatch. Python CI confirms the MCP regression fix and the 693-test suite.
 - Old Project/Board/Voice route types and their AppShell branches have been removed. Old screen source files remain in the repository but are no longer reachable from AppShell; persisted legacy records are retained.
 - Debian Trixie ARM64 rootfs builder and native chroot smoke test are present; exact-commit CI produced a rootfs artifact.
