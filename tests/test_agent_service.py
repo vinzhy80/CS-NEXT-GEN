@@ -176,6 +176,19 @@ class AgentServiceTests(unittest.TestCase):
             {"type": "function", "function": {"name": "search_stock_media"}},
         )
 
+    def test_research_search_intent_is_distinct_from_media_search(self):
+        self.assertTrue(agent_service._required_research_search([{"role":"user","content":"Carikan informasi terbaru tentang AI"}]))
+        self.assertTrue(agent_service._required_research_search([{"role":"user","content":"Cari jurnal computer vision"}]))
+        self.assertFalse(agent_service._required_research_search([{"role":"user","content":"Carikan foto stadion"}]))
+
+    def test_research_search_tool_is_registered_and_executed(self):
+        tools = agent_service._build_tools(self.workspace["id"], "")
+        tool = next(item for item in tools if item.name == "search_public_sources")
+        with patch("engine.llm_hub._execute_tool", return_value='{"provider":"multi-index"}') as execute:
+            result = tool.handler({"query":"creator economy","provider":"auto","limit":4})
+        self.assertEqual(result, '{"provider":"multi-index"}')
+        self.assertEqual(execute.call_args.args[0], "search_public_sources")
+
     def test_media_search_intent_covers_photo_gif_audio_and_generic_assets(self):
         cases = [
             ("Carikan foto stadion sepak bola", "photo"),

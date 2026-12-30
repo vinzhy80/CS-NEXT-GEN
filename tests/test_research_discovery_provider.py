@@ -120,6 +120,19 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", offset=True)
 
+    @patch("engine.research_discovery._get_json")
+    def test_auto_search_combines_public_information_indexes(self, get_json):
+        get_json.side_effect = [
+            {"query":{"search":[{"pageid":1,"title":"Wiki topic","snippet":"Wiki summary"}]}},
+            {"message":{"items":[{"DOI":"10.1234/paper","title":["Research paper"],"publisher":"Journal"}]}},
+            {"results":[{"id":"https://openalex.org/W2","title":"OpenAlex study","publication_year":2024,
+                "authorships":[],"primary_location":{"source":{"display_name":"Open Journal"}}}]},
+        ]
+        result = search_public_sources("creator economy", provider="auto", limit=3)
+        self.assertEqual(result["provider"], "multi-index")
+        self.assertEqual(set(result["providers"]), {"wikipedia","crossref","openalex"})
+        self.assertEqual(len(result["results"]), 3)
+
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", provider="unknown")

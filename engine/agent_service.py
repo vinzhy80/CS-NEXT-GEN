@@ -29,7 +29,7 @@ def _tool_schemas() -> dict[str, dict[str, Any]]:
     """Return the explicitly allowlisted schemas available to durable agents."""
     from engine.llm_hub import TOOL_SCHEMAS
 
-    allowed = {"csnext_workspace", "search_stock_media"}
+    allowed = {"csnext_workspace", "search_stock_media", "search_public_sources"}
     found: dict[str, dict[str, Any]] = {}
     for item in TOOL_SCHEMAS:
         function = item.get("function") if isinstance(item, dict) else None
@@ -79,6 +79,19 @@ def _required_media_search_type(messages: list[dict[str, Any]]) -> str:
     if any(term in prompt for term in ("media", "aset", "asset", "bahan visual", "bahan konten", "stock", "referensi visual")):
         return "auto"
     return ""
+
+
+def _required_research_search(messages: list[dict[str, Any]]) -> bool:
+    if any(item.get("role") == "tool" and item.get("name") == "search_public_sources" for item in messages):
+        return False
+    prompt = next((str(item.get("content") or "") for item in reversed(messages) if item.get("role") == "user"), "").lower()
+    intent = any(term in prompt for term in (
+        "cari informasi", "carikan informasi", "cari sumber", "carikan sumber",
+        "cari artikel", "carikan artikel", "cari jurnal", "carikan jurnal",
+        "riset tentang", "teliti tentang", "fakta terbaru", "data terbaru",
+        "referensi ilmiah", "sumber ilmiah", "search the web", "find sources", "find articles", "research ",
+    ))
+    return intent and not bool(_required_media_search_type(messages))
 
 
 def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
@@ -310,6 +323,7 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
         return json.loads(execute_csnext_tool(payload, workspace_id))
 
     search_schema = _tool_schemas()["search_stock_media"]
+    research_schema = _tool_schemas()["search_public_sources"]
 
     def search_handler(args: dict[str, Any]) -> Any:
         if not isinstance(args, dict):
@@ -332,6 +346,12 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
             return json.dumps(results, ensure_ascii=False)
         return llm_hub._execute_tool("search_stock_media", args, workspace_id)
 
+    def research_handler(args: dict[str, Any]) -> Any:
+        if not isinstance(args, dict):
+            raise ValueError("Argumen pencarian sumber harus berupa objek JSON")
+        from engine import llm_hub
+        return llm_hub._execute_tool("search_public_sources", args, workspace_id)
+
     return [
         ToolSpec(
             name=schema["name"],
@@ -342,6 +362,11 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
             name=search_schema["name"],
             handler=search_handler,
             description=str(search_schema.get("description") or "Search public video, photo and audio sources"),
+        ),
+        ToolSpec(
+            name=research_schema["name"],
+            handler=research_handler,
+            description=str(research_schema.get("description") or "Search public information and research sources"),
         ),
     ]
 

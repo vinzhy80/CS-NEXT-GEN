@@ -90,6 +90,23 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
     if provider == "openalex" and offset % limit:
         raise WorkspaceError("Offset OpenAlex harus kelipatan limit halaman")
     query = query.strip()
+    if provider == "auto":
+        combined = {"provider": "multi-index", "query": query, "results": [], "providers": {},
+                    "notice": "Kandidat indeks publik; bukan verifikasi final. Periksa sumber primer, tanggal, metodologi, dan konteks."}
+        seen: set[str] = set()
+        for source in ("wikipedia", "crossref", "openalex"):
+            try:
+                payload = search_public_sources(query, provider=source, limit=limit, offset=offset, timeout=timeout)
+                rows = payload.get("results") or []
+                combined["providers"][source] = {"count": len(rows), "has_more": bool(payload.get("has_more"))}
+                for row in rows:
+                    url = str(row.get("url") or "")
+                    if url and url not in seen:
+                        seen.add(url)
+                        combined["results"].append(row)
+            except WorkspaceError as exc:
+                combined["providers"][source] = {"error": str(exc)[:200]}
+        return combined
     if provider == "wikipedia":
         params = urlencode({"action": "query", "list": "search", "srsearch": query,
                             "format": "json", "utf8": "1", "srlimit": limit, "sroffset": offset})

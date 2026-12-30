@@ -1060,6 +1060,12 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                        "description": "Provider opsional. source=page untuk scraping media dari URL halaman publik yang dikirim pada query. Untuk audio auto mencari Wikimedia + Internet Archive Audio + Openverse; untuk video auto mencari YouTube + Wikimedia + Internet Archive Movies + Pexels/Pixabay; untuk photo auto mencari Wikimedia + Openverse + Pexels/Pixabay bila key tersedia."}},
             "required": ["query"]}}},
     {"type": "function", "function": {
+        "name": "search_public_sources",
+        "description": "Cari informasi, artikel, pengetahuan umum, dan publikasi ilmiah melalui Wikipedia, Crossref, dan OpenAlex. Hasil kandidat sumber, bukan fakta terverifikasi.",
+        "parameters": {"type": "object", "properties": {
+            "query": {"type": "string"}, "provider": {"type": "string", "enum": ["auto", "wikipedia", "crossref", "openalex"]},
+            "limit": {"type": "integer"}}, "required": ["query"], "additionalProperties": False}}},
+    {"type": "function", "function": {
         "name": "inspect_media_file",
         "description": ("Probe file media lokal via ffprobe (resolusi, durasi, rasio, codec) "
                         "sebelum dipakai QA atau render."),
@@ -1492,6 +1498,16 @@ def _execute_tool(name: str, args: Dict[str, Any], workspace: str = "") -> str:
                              f"{item.get('view_count_str')} | {item.get('url')}")
             _emit_step(f"YouTube terbaca: {data.get('count')} item")
             return "\n".join(lines)
+
+        if name == "search_public_sources":
+            from engine.research_discovery import search_public_sources
+            query = str(args.get("query") or "").strip()
+            provider = str(args.get("provider") or "auto").strip().lower()
+            limit = max(1, min(10, int(args.get("limit") or 6)))
+            _emit_step(f"Mencari sumber informasi ({provider}): {query[:70]}")
+            payload = search_public_sources(query, provider=provider, limit=limit)
+            _emit_step(f"Sumber informasi ditemukan: {len(payload.get('results') or [])}")
+            return json.dumps(payload, ensure_ascii=False)[:18000]
 
         if name == "search_stock_media":
             from engine.media_fetcher import search_media
