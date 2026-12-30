@@ -56,7 +56,8 @@ internal class ProotRuntimeLauncher(context: Context) {
         rootfs: File,
         guestCommand: String,
         binds: List<BindMount> = emptyList(),
-        logFile: File,
+        guestEnvironment: Map<String, String> = emptyMap(),
+        logFile: File? = null,
     ): Process {
         require(guestCommand.isNotBlank()) { "Perintah guest tidak boleh kosong" }
         val guestRoot = requirePrivateRootfs(rootfs)
@@ -65,12 +66,24 @@ internal class ProotRuntimeLauncher(context: Context) {
         logFile.parentFile?.let { parent ->
             if (!parent.exists() && !parent.mkdirs()) error("Tidak dapat membuat direktori log PRoot")
         }
-        val arguments = buildArguments(runtime.proot, guestRoot, guestCommand, normalizedBinds)
+        val arguments = buildArguments(
+            runtime.proot,
+            guestRoot,
+            guestCommand,
+            normalizedBinds,
+            guestEnvironment,
+        )
 
-        val process = ProcessBuilder(arguments)
+        val builder = ProcessBuilder(arguments)
             .directory(runtime.tempDirectory)
             .redirectErrorStream(true)
-            .redirectOutput(logFile)
+        if (logFile != null) {
+            logFile.parentFile?.let { parent ->
+                if (!parent.exists() && !parent.mkdirs()) error("Tidak dapat membuat direktori log PRoot")
+            }
+            builder.redirectOutput(logFile)
+        }
+        val process = builder
         process.environment()["LD_LIBRARY_PATH"] = runtime.libraryDirectory.absolutePath
         process.environment()["PROOT_TMP_DIR"] = runtime.tempDirectory.absolutePath
         return process.start()
@@ -139,6 +152,7 @@ internal class ProotRuntimeLauncher(context: Context) {
             rootfs: File,
             command: String,
             binds: List<BindMount>,
+            guestEnvironment: Map<String, String> = emptyMap(),
         ): List<String> {
             require(command.isNotBlank())
             val args = mutableListOf(
