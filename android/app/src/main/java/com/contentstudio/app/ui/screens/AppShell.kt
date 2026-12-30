@@ -305,15 +305,6 @@ fun AppShell(
                     onOpenChat = { goRoot(StudioRoute.Home) },
                 )
 
-                is StudioRoute.StudioSession -> StudioScreen(
-                    initialSessionId = route.sessionId,
-                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
-                    onBackFromSession = {
-                        if (stack.size > 1) stack.removeAt(stack.lastIndex)
-                        else goRoot(StudioRoute.Studio)
-                    },
-                )
-
                 is StudioRoute.Gallery -> GalleryScreen()
 
                 is StudioRoute.Settings -> SettingsHomeScreen(
