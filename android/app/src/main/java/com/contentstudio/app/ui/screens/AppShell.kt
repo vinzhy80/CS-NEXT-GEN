@@ -174,8 +174,7 @@ fun AppShell(
                 }
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery,
-            is StudioRoute.Inbox, is StudioRoute.Explore -> goRoot(StudioRoute.Home)
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery -> goRoot(StudioRoute.Home)
 
             is StudioRoute.WorkspaceConversation -> {
                 // Copilot is a child surface of Home, never an app-exit root.
@@ -273,27 +272,6 @@ fun AppShell(
                         push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
                     },
                     onOpenSettings = { push(StudioRoute.Settings) },
-                )
-
-                is StudioRoute.Inbox -> InboxScreen(
-                    onOpenCopilot = {
-                        val workspaceId = activeCsNextWorkspaceId.trim()
-                        val conversationId = activeCsNextConversationId.trim()
-                        if (workspaceId.isNotBlank() && conversationId.isNotBlank()) {
-                            stack.clear()
-                            stack.add(StudioRoute.Home)
-                            stack.add(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
-                        } else {
-                            goRoot(StudioRoute.Home)
-                            Toast.makeText(context, "Buka Conversation dari Beranda.", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-
-                is StudioRoute.Explore -> ExploreScreen(
-                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
-                    onOpenStudio = { goRoot(StudioRoute.WorkspaceList) },
-                    onOpenLibrary = { goRoot(StudioRoute.Gallery) },
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
