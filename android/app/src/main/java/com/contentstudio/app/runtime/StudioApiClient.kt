@@ -4,9 +4,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+
+internal const val MAX_STUDIO_API_REQUEST_BYTES = 256 * 1024
+internal const val MAX_STUDIO_API_RESPONSE_BYTES = 8 * 1024 * 1024
+
+/** Read a bounded UTF-8 response; never let a local bridge endpoint allocate unbounded memory. */
+internal fun readBoundedStudioApiResponse(input: InputStream, maxBytes: Int = MAX_STUDIO_API_RESPONSE_BYTES): String {
+    require(maxBytes > 0) { "Batas respons harus lebih besar dari nol" }
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8 * 1024))
+    val buffer = ByteArray(8 * 1024)
+    var total = 0
+    while (true) {
+        val remaining = maxBytes + 1 - total
+        if (remaining <= 0) throw IOException("Bridge response exceeds $maxBytes byte limit")
+        val count = input.read(buffer, 0, minOf(buffer.size, remaining))
+        if (count < 0) break
+        total += count
+        if (total > maxBytes) throw IOException("Bridge response exceeds $maxBytes byte limit")
+        output.write(buffer, 0, count)
+    }
+    return output.toString(Charsets.UTF_8.name())
+}
 
 /**
  * Hasil panggilan API yang selalu aman dibaca.
@@ -53,6 +77,9 @@ object StudioApiClient {
     ): StudioApiResponse {
         var conn: HttpURLConnection? = null
         return try {
+            if (payload != null && payload.toByteArray(Charsets.UTF_8).size > MAX_STUDIO_API_REQUEST_BYTES) {
+                throw IOException("Bridge request exceeds $MAX_STUDIO_API_REQUEST_BYTES byte limit")
+            }
             val url = URL(baseUrl() + path)
             val c = LinuxRuntimeManager.openBridgeConnection(url.toString()).apply {
                 requestMethod = method
@@ -70,7 +97,7 @@ object StudioApiClient {
             }
             val code = c.responseCode
             val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() }
+            val text = stream?.use { readBoundedStudioApiResponse(it) }
             val body = try {
                 if (text.isNullOrBlank()) JSONObject() else JSONObject(text)
             } catch (_: Exception) {
