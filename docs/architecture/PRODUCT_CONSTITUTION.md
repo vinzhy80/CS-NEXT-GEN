@@ -59,7 +59,7 @@ Editing capabilities (image, video, audio, graphics, timeline, compositing, effe
 - Export must expose appropriate format, resolution, frame rate, bitrate and codec choices where supported.
 
 ## 5. End-to-end workflow
-A typical production may involve brief → research → reference learning → concept/script → scene and asset planning → production → review/QC → export. This is a flexible collaboration model, not a rigid sequence. Research and Workspace DNA remain available throughout. Studio editing can start independently or receive explicitly transferred Workspace outputs.
+A typical production may involve brief → research → reference learning → concept/script → scene and asset planning → production → review/QC → export. This is a flexible collaboration model, not a rigid sequence. Research and Workspace DNA remain available throughout. Studio editing is invoked from the active Workspace/Conversation context; it must not start a parallel standalone workflow or require a transfer boundary.
 
 ## 6. Platform and runtime
 - Primary deliverable: installable Android APK with native-feeling Kotlin/Jetpack Compose UI.
