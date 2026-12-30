@@ -152,9 +152,23 @@ internal class DebianRootfsInstaller(context: Context) {
     private fun stopProcess(process: Process) {
         process.destroy()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
-        } else {
-            process.waitFor()
+            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            return
+        }
+
+        // Process.waitFor(timeout, unit) and destroyForcibly() are unavailable
+        // on API 24-25. Never fall back to an unbounded wait during setup.
+        val deadline = System.nanoTime() + 2_000_000_000L
+        while (System.nanoTime() < deadline) {
+            try {
+                process.exitValue()
+                return
+            } catch (_: IllegalThreadStateException) {
+                Thread.sleep(100)
+            }
         }
     }
 
