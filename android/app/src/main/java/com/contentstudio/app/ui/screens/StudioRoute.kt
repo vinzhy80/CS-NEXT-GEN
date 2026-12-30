@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class StudioTab(val title: String, val icon: ImageVector) {
@@ -13,6 +14,7 @@ enum class StudioTab(val title: String, val icon: ImageVector) {
     WORKSPACE("Workspace", Icons.Outlined.FolderOpen),
     STUDIO("Studio", Icons.Outlined.Edit),
     GALLERY("Galeri", Icons.Outlined.PhotoLibrary),
+    SETTINGS("Pengaturan", Icons.Outlined.Settings),
 }
 
 sealed interface StudioRoute {
