@@ -353,7 +353,7 @@ object StudioRepository {
     ): List<JSONObject> = withContext(Dispatchers.IO) {
         require(limit in 1..100) { "Batas pesan Conversation tidak valid." }
         val response = StudioApiClient.getBlocking(
-            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/messages?limit=$limit"
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/messages?limit=$limit&tail=true"
         )
         if (!response.isOk) throw IllegalStateException(response.error)
         val rows = response.optJSONObject("result")?.optJSONArray("messages") ?: JSONArray()
