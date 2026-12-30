@@ -617,22 +617,6 @@ private fun StudioSessionDetail(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("${track.optString("name")} · $trackType", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                        }
-                        if (trackType == "text" || trackType == "captions") {
-                            TextButton(
-                                enabled = !studioBusy && !track.optBoolean("locked", false),
-                                onClick = {
-                                    textClipTargetTrackId = trackId
-                                    textClipStartAtMs = (0 until clips.length()).mapNotNull { index ->
-                                        clips.optJSONObject(index)?.let {
-                                            it.optLong("start_ms") + it.optLong("duration_ms")
-                                        }
-                                    }.maxOrNull() ?: 0L
-                                    textClipInput = ""
-                                    textClipDurationInput = "5"
-                                },
-                            ) { Text("+ Tambah teks") }
-                        }
                             TextButton(
                                 enabled = !compositionActionBusy,
                                 onClick = {
@@ -678,6 +662,21 @@ private fun StudioSessionDetail(
                                     }
                                 },
                             ) { Text(if (track.optBoolean("locked", false)) "Unlock" else "Lock") }
+                        }
+                        if (trackType == "text" || trackType == "captions") {
+                            TextButton(
+                                enabled = !studioBusy && !track.optBoolean("locked", false),
+                                onClick = {
+                                    textClipTargetTrackId = trackId
+                                    textClipStartAtMs = (0 until clips.length()).mapNotNull { index ->
+                                        clips.optJSONObject(index)?.let {
+                                            it.optLong("start_ms") + it.optLong("duration_ms")
+                                        }
+                                    }.maxOrNull() ?: 0L
+                                    textClipInput = ""
+                                    textClipDurationInput = "5"
+                                },
+                            ) { Text("+ Tambah teks") }
                         }
                         if (clips.length() == 0) {
                             Text("Track kosong", fontSize = 10.sp, color = colors.textSecondary)
