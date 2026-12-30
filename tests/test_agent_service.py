@@ -152,6 +152,29 @@ class AgentServiceTests(unittest.TestCase):
         self.assertIn("Hasil dokumentasi", run["messages"][1]["content"])
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
+    def test_remote_mcp_argument_schema_validation_is_recursive(self):
+        from engine.agent_service import _validate_mcp_tool_arguments
+        schema = {"parameters": {
+            "type": "object",
+            "properties": {
+                "options": {
+                    "type": "object",
+                    "required": ["mode"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "mode": {"type": "string", "enum": ["brief", "full"]},
+                        "tags": {"type": "array", "maxItems": 2, "items": {"type": "string", "minLength": 2}},
+                    },
+                },
+            },
+            "required": ["options"],
+            "additionalProperties": False,
+        }}
+        self.assertEqual(_validate_mcp_tool_arguments(schema, {"options": {"mode": "brief", "tags": ["ok"]}}), "")
+        self.assertIn("unknown argument", _validate_mcp_tool_arguments(schema, {"options": {"mode": "brief", "unexpected": True}}))
+        self.assertIn("shorter than allowed", _validate_mcp_tool_arguments(schema, {"options": {"mode": "brief", "tags": ["x"]}}))
+        self.assertIn("outside its allowed values", _validate_mcp_tool_arguments(schema, {"options": {"mode": "fast"}}))
+
     def test_remote_mcp_requires_read_shaped_verb_even_with_read_only_hint(self):
         from engine.agent_service import _configured_mcp_tool_schemas
         def tool(name):
