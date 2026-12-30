@@ -20,7 +20,7 @@ The older Termux-package-based PRoot 5.1.107.106 artifact passed its own ELF che
 Source inputs:
 - `android/runtime-native/tools/sandbox/sources.lock`
 - `android/runtime-native/tools/sandbox/patches/proot-*.patch`
-- `android/runtime-native/tools/sandbox/app/src/main/cpp/mikarun/mikarun.c`
+- `android/runtime-native/app/src/main/cpp/mikarun/mikarun.c`
 
 Builder: `android/runtime-native/tools/sandbox/build-native.sh`.
 
@@ -57,7 +57,7 @@ This temporary GitHub Actions artifact is not a durable production download endp
 ## Current evidence
 
 - Legacy Termux PRoot package [run #52832215185](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52832215185): PASS for its own AArch64/linker/dependency/RUNPATH checks; **not the approved target**.
-- Mika-based CS native build [run #52861515524](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52861515524): queued at the time of this checkpoint; no CS build PASS claimed.
+- Mika-based CS native build [run #52861731244](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52861731244) compiled all three native components and passed the AArch64/16 KB/dependency checks, but failed the final source-bundle checksum step because the sidecar was checked from the wrong working directory. The path was corrected; exact rerun [#52862007952](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52862007952) is in progress. No CS native build PASS is claimed until the rerun uploads the artifact.
 - Debian rootfs [run #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52833706559): PASS for native ARM64 package and Bridge smoke checks; redistribution not cleared.
 - CS device execution, native self-test, runtime installation, process-supervisor integration, JSONL bridge parity and full app acceptance: **NOT VERIFIED**.
 
