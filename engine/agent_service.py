@@ -9,6 +9,8 @@ stored in run records.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -312,9 +314,18 @@ def _decode_mcp_media_envelope(content: str) -> dict[str, Any] | None:
         data, mime = block.get("data"), str(block.get("mimeType") or "").lower()
         if not isinstance(data, str) or not data:
             continue
-        if block["type"] == "image" and mime in {"image/jpeg", "image/png", "image/webp", "image/gif"} and len(data) <= 500_000:
+        max_encoded = 500_000 if block["type"] == "image" else 5_600_000
+        if len(data) > max_encoded:
+            continue
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        if not decoded:
+            continue
+        if block["type"] == "image" and mime in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
             clean.append({"type": "image", "mimeType": mime, "data": data})
-        elif block["type"] == "audio" and mime in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4"} and len(data) <= 5_600_000:
+        elif block["type"] == "audio" and mime in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4"}:
             clean.append({"type": "audio", "mimeType": mime, "data": data})
     if not clean:
         return None
