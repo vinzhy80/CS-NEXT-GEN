@@ -361,9 +361,9 @@ internal class DebianRootfsInstaller(context: Context) {
     private companion object {
         const val HELPER_ASSET = "runtime/cs-runtime-android-arm64"
         const val ROOTFS_URL = "https://github.com/vinzhy80/CS-NEXT-GEN/releases/download/cs-debian-trixie-arm64-v1/debian-trixie-arm64.tar.gz"
-        const val ROOTFS_SHA256 = "708aed7391e1abfb0fffc62e6210ae8936d73ce3effce6bbfe112a664d08be4d"
-        const val ROOTFS_ARCHIVE_BYTES = 283_473_391L
-        const val ROOTFS_UNPACKED_BYTES = 804_961_083L
+        const val ROOTFS_SHA256 = "f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a"
+        const val ROOTFS_ARCHIVE_BYTES = 283_435_999L
+        const val ROOTFS_UNPACKED_BYTES = 804_753_935L
         const val INSTALL_SAFETY_BYTES = 128L * 1024L * 1024L
         const val INSTALL_TIMEOUT_MINUTES = 45L
         const val MAX_LOG_CHARS = 4_000
