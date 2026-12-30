@@ -1,0 +1,171 @@
+package com.contentstudio.app.runtime
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Isolated Android/Bionic PRoot launcher for the app-managed Debian rootfs.
+ * It is not yet wired into LinuxRuntimeManager: Bridge migration and target
+ * device acceptance must pass before the active runtime can be switched.
+ */
+internal class ProotRuntimeLauncher(context: Context) {
+    private val appContext = context.applicationContext
+
+    data class BindMount(val host: File, val guestPath: String)
+
+    data class RuntimeFiles(
+        val proot: File,
+        val libraryDirectory: File,
+        val tempDirectory: File,
+    )
+
+    fun prepareRuntime(): RuntimeFiles {
+        val tools = File(appContext.noBackupFilesDir, "runtime-tools/proot")
+        val bin = File(tools, "bin")
+        val libraries = File(tools, "lib")
+        val temp = File(tools, "tmp")
+        listOf(bin, libraries, temp).forEach {
+            if (!it.exists() && !it.mkdirs()) error("Tidak dapat menyiapkan direktori PRoot privat")
+        }
+
+        val proot = File(bin, "proot")
+        copyAssetAtomically(PROOT_ASSET, proot, executable = true)
+
+        libraries.listFiles().orEmpty().forEach { old ->
+            if (!old.delete()) error("Tidak dapat membersihkan library PRoot lama")
+        }
+        val libraryAssets = appContext.assets.list(PROOT_LIBRARY_ASSET_DIR).orEmpty()
+        require(libraryAssets.any { it.startsWith("libtalloc.so") }) {
+            "Library libtalloc untuk PRoot tidak ditemukan"
+        }
+        require(libraryAssets.any { it.startsWith("libandroid-shmem.so") }) {
+            "Library libandroid-shmem untuk PRoot tidak ditemukan"
+        }
+        libraryAssets.filter { it.endsWith(".so") || ".so." in it }.forEach { name ->
+            copyAssetAtomically("$PROOT_LIBRARY_ASSET_DIR/$name", File(libraries, name), executable = false)
+        }
+
+        check(proot.isFile && proot.canExecute()) { "Binary PRoot tidak siap" }
+        return RuntimeFiles(proot, libraries, temp)
+    }
+
+    fun start(
+        rootfs: File,
+        guestCommand: String,
+        binds: List<BindMount> = emptyList(),
+        logFile: File,
+    ): Process {
+        require(guestCommand.isNotBlank()) { "Perintah guest tidak boleh kosong" }
+        val guestRoot = requirePrivateRootfs(rootfs)
+        val runtime = prepareRuntime()
+        val normalizedBinds = binds.map(::validateBind)
+        logFile.parentFile?.let { parent ->
+            if (!parent.exists() && !parent.mkdirs()) error("Tidak dapat membuat direktori log PRoot")
+        }
+        val arguments = buildArguments(runtime.proot, guestRoot, guestCommand, normalizedBinds)
+
+        val process = ProcessBuilder(arguments)
+            .directory(runtime.tempDirectory)
+            .redirectErrorStream(true)
+            .redirectOutput(logFile)
+        process.environment()["LD_LIBRARY_PATH"] = runtime.libraryDirectory.absolutePath
+        process.environment()["PROOT_TMP_DIR"] = runtime.tempDirectory.absolutePath
+        return process.start()
+    }
+
+    private fun requirePrivateRootfs(rootfs: File): File {
+        val canonical = rootfs.canonicalFile
+        val expected = File(appContext.noBackupFilesDir, "debian-runtime/rootfs").canonicalFile
+        require(canonical == expected) { "Rootfs harus berada di direktori Debian privat aplikasi" }
+        require(canonical.isDirectory && File(canonical, "etc/os-release").isFile) {
+            "Rootfs Debian belum terpasang atau tidak valid"
+        }
+        return canonical
+    }
+
+    private fun validateBind(bind: BindMount): BindMount {
+        val host = bind.host.canonicalFile
+        val allowed = listOf(
+            appContext.noBackupFilesDir.canonicalFile,
+            appContext.filesDir.canonicalFile,
+            appContext.cacheDir.canonicalFile,
+        )
+        require(allowed.any { root ->
+            host.path == root.path ||
+                host.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }) { "Bind mount hanya boleh berasal dari penyimpanan privat aplikasi" }
+        require(host.exists()) { "Sumber bind mount tidak ditemukan" }
+        require(bind.guestPath.startsWith("/") &&
+            bind.guestPath.split('/').none { it == "." || it == ".." } &&
+            !bind.guestPath.contains(':') && !bind.guestPath.contains('\n')) {
+            "Target bind mount guest tidak valid"
+        }
+        return BindMount(host, bind.guestPath)
+    }
+
+    private fun copyAssetAtomically(assetPath: String, target: File, executable: Boolean) {
+        val temporary = File(target.parentFile, target.name + ".tmp")
+        try {
+            appContext.assets.open(assetPath).use { input ->
+                FileOutputStream(temporary).use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
+            }
+            Os.chmod(
+                temporary.absolutePath,
+                if (executable) {
+                    OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IXUSR
+                } else {
+                    OsConstants.S_IRUSR or OsConstants.S_IWUSR
+                },
+            )
+            Os.rename(temporary.absolutePath, target.absolutePath)
+        } catch (error: Exception) {
+            temporary.delete()
+            throw IllegalStateException("Tidak dapat menyiapkan aset PRoot: $assetPath", error)
+        }
+    }
+
+    internal companion object {
+        const val PROOT_ASSET = "runtime/proot/bin/proot"
+        const val PROOT_LIBRARY_ASSET_DIR = "runtime/proot/lib"
+
+        fun buildArguments(
+            proot: File,
+            rootfs: File,
+            command: String,
+            binds: List<BindMount>,
+        ): List<String> {
+            require(command.isNotBlank())
+            val args = mutableListOf(
+                proot.absolutePath,
+                "--link2symlink",
+                "--kill-on-exit",
+                "-0",
+                "-r", rootfs.absolutePath,
+                "-b", "/dev",
+                "-b", "/proc",
+                "-b", "/sys",
+            )
+            binds.forEach { bind ->
+                args += "-b"
+                args += "${bind.host.absolutePath}:${bind.guestPath}"
+            }
+            args += listOf(
+                "-w", "/root",
+                "/usr/bin/env",
+                "HOME=/root",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TMPDIR=/tmp",
+                "LANG=C.UTF-8",
+                "TERM=xterm-256color",
+                "/bin/bash", "-lc", command,
+            )
+            return args
+        }
+    }
+}
