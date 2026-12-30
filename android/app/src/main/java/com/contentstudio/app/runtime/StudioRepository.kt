@@ -590,6 +590,11 @@ object StudioRepository {
             "/csnext/studio/sessions/${Uri.encode(studioId)}/assets/${Uri.encode(assetId)}/download"
         )
 
+    suspend fun studioAssetThumbnailUrl(studioId: String, assetId: String): String =
+        StudioApiClient.absoluteUrl(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/assets/${Uri.encode(assetId)}/thumb"
+        )
+
     suspend fun refreshGallery(): GalleryTreeResult = withContext(Dispatchers.IO) {
         _galleryRefreshState.value = _galleryRefreshState.value.copy(loading = true, error = null)
         try {
