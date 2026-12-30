@@ -1,5 +1,6 @@
 package com.contentstudio.app.runtime
 
+import android.content.Context
 import android.net.Uri
 
 import kotlinx.coroutines.CancellationException
@@ -378,6 +379,17 @@ object StudioRepository {
             if (!response.isOk) throw IllegalStateException(response.error)
             response.optJSONObject("result")
         }
+
+    suspend fun importConversationMedia(
+        context: Context,
+        uri: Uri,
+        session: StudioSessionSummary,
+    ): JSONObject = LinuxRuntimeManager.uploadWorkspaceConversationMedia(
+        context = context,
+        uri = uri,
+        workspaceId = session.sourceWorkspaceId,
+        conversationId = session.sourceConversationId,
+    )
 
     suspend fun bindStudioToConversation(
         workspaceId: String,
