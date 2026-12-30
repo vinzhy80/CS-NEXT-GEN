@@ -96,6 +96,105 @@ def _internal_delete_conversation(payload: dict) -> dict:
     conversation_id = str(payload.get("conversation_id") or "").strip()
     return delete_conversation(workspace_id, conversation_id)
 
+def _internal_import_workspace(payload: dict) -> dict:
+    """Create a Workspace, default Conversation, and verified source archive as one transaction."""
+    import base64
+    import hashlib
+    import re
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    from engine.workspaces import create_workspace, _workspace_dir
+    from engine.conversations import ensure_default_conversation, update_conversation
+
+    encoded = payload.get("archive_base64")
+    expected_hash = str(payload.get("archive_sha256") or "").lower()
+    if not isinstance(encoded, str) or len(encoded) > 700_000:
+        raise ValueError("Arsip impor tidak valid atau melebihi batas")
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
+        raise ValueError("Hash arsip impor tidak valid")
+    try:
+        archive_bytes = base64.b64decode(encoded, validate=True)
+    except Exception as exc:
+        raise ValueError("Encoding arsip impor tidak valid") from exc
+    if not archive_bytes or len(archive_bytes) > 512 * 1024:
+        raise ValueError("Ukuran arsip impor tidak diizinkan")
+    actual_hash = hashlib.sha256(archive_bytes).hexdigest()
+    if actual_hash != expected_hash:
+        raise ValueError("Verifikasi hash arsip impor gagal")
+
+    name = payload.get("name")
+    description = payload.get("description", "")
+    dna = payload.get("dna", {})
+    title = payload.get("conversation_title")
+    brief = payload.get("brief", "")
+    context = payload.get("context", {})
+    if not isinstance(context, dict):
+        raise ValueError("Konteks impor harus berupa objek")
+
+    created = create_workspace(name, description, dna)
+    workspace_id = created["id"]
+    try:
+        conversation = ensure_default_conversation(workspace_id)
+        workspace_dir = _workspace_dir(workspace_id)
+        archive_dir = workspace_dir / "imports"
+        archive_dir.mkdir(mode=0o700)
+        if archive_dir.is_symlink() or archive_dir.resolve(strict=True).parent != workspace_dir:
+            raise ValueError("Direktori arsip Workspace tidak aman")
+        destination = archive_dir / "source.csproject"
+        fd, temporary = tempfile.mkstemp(prefix=".source-", suffix=".part", dir=str(archive_dir))
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(archive_bytes)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+            temporary = ""
+        finally:
+            if temporary:
+                try:
+                    os.unlink(temporary)
+                except OSError:
+                    pass
+        if hashlib.sha256(destination.read_bytes()).hexdigest() != expected_hash:
+            raise ValueError("Verifikasi arsip Workspace setelah penyimpanan gagal")
+        updated = update_conversation(
+            workspace_id, conversation["id"],
+            title=title, brief=brief,
+            context={
+                **context,
+                "source_import": {
+                    **(context.get("source_import") if isinstance(context.get("source_import"), dict) else {}),
+                    "archive_storage": "engine_workspace_private",
+                    "archive_relative_path": "imports/source.csproject",
+                    "archive_sha256": expected_hash,
+                    "archive_size_bytes": len(archive_bytes),
+                    "archive_sync_status": "verified",
+                },
+            },
+        )
+        return {
+            "workspace": created,
+            "conversation": updated,
+            "archive": {
+                "storage": "engine_workspace_private",
+                "relative_path": "imports/source.csproject",
+                "sha256": expected_hash,
+                "size_bytes": len(archive_bytes),
+                "verified": True,
+            },
+        }
+    except BaseException:
+        # This Workspace was created in this transaction and its ID has not
+        # been returned to the caller. Remove its entire private tree on failure.
+        try:
+            shutil.rmtree(_workspace_dir(workspace_id))
+        except Exception:
+            pass
+        raise
+
+
 def main() -> int:
     try:
         raw = sys.stdin.read(1_000_001)
@@ -107,6 +206,10 @@ def main() -> int:
         os.environ["CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER"] = "1"
         if payload.get("operation") == "internal_studio_asset_stream_path":
             parsed = _internal_studio_asset_path(payload)
+            print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
+            return 0
+        if payload.get("operation") == "internal_import_workspace":
+            parsed = _internal_import_workspace(payload)
             print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
             return 0
         if payload.get("operation") == "internal_delete_conversation":
