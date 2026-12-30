@@ -89,6 +89,19 @@ class StudioSessionTests(StudioBase):
         self.assertEqual(session["backing_scope"], "conversation")
         self.assertEqual(session["backing_workspace_id"], workspace["id"])
         self.assertEqual(session["backing_project_id"], conversation["id"])
+        source_image = self._make_image("conversation-source.png", "purple")
+        imported = import_asset(
+            workspace["id"], conversation["id"], str(source_image),
+            "Aset Conversation", asset_type="image",
+        )
+        from engine.csnext_api import _internal_studio_asset_path
+
+        resolved = _internal_studio_asset_path({
+            "studio_id": session["id"],
+            "asset_id": imported["id"],
+        })
+        self.assertTrue(Path(resolved["path"]).is_file())
+        self.assertIn("workspaces", resolved["path"])
         self.assertEqual(
             [item["id"] for item in studio.list_studio_compositions(session["id"])],
             [composition["id"]],
