@@ -7,7 +7,7 @@ CS-NEXT-GEN is the Android-first, local-first content production application. Th
 - **Home (Beranda)** is the primary launch surface and remains a real home page. Its composer opens a durable Workspace Conversation; it does not create an unrelated standalone chat.
 - **Workspace** owns durable DNA, references, research context, knowledge, social account metadata, media library, outputs and its Conversations.
 - **Workspace** owns its DNA and a dedicated durable **Conversation** for research, plan, production, review and approval; legacy Project records migrate to Conversations without data loss.
-- **Studio** is a standalone editing/post-production space with its own editing Chat and explicit, provenance-preserving transfer from Workspace output.
+- **Studio** is the integrated creative/editing environment within Workspace. Its editing controls and previews operate on the active Workspace Conversation and preserve its context and provenance; no separate Studio Chat or mandatory transfer workflow.
 - Research, reference analysis, concept/script/scene planning, media acquisition, production, editing, quality control and export are backend capabilities orchestrated through Chat.
 - Editor and Gallery remain focused visual surfaces. Final publishing remains user-approved; this repository does not silently post to third-party accounts.
 
