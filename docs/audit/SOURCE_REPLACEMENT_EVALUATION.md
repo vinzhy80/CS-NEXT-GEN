@@ -188,3 +188,14 @@ The earlier Rig selection is retained, but its role is narrowed to avoid importi
 ### Source inspection evidence and limits
 
 This comparison is a source/documentation review, not a CS integration or runtime benchmark. References: [Rig installation and feature model](https://rig.rs/docs/installation/), [Rig provider/agent overview](https://rig.rs/docs/), [agent-runtime README](https://github.com/tsharp/agent-runtime), [Anda README](https://github.com/ldclabs/anda), and [AutoAgents README](https://github.com/liquidos-ai/AutoAgents). No code from these projects has been copied by this re-evaluation.
+
+
+## 2026-12-31 follow-up — OpenCode and provider boundaries
+
+Additional official-source review:
+- [OpenCode Mobile architecture](https://github.com/opencode-mobile/opencode-mobile/blob/main/docs/architecture.md) describes native Android/iOS clients connected to an OpenCode server through its v1/v2 HTTP APIs and SSE event streams. It is a remote agent client architecture, not a standalone content-production engine. The separate mobile repository is GPL-3.0; its icon/store assets are separately restricted. CS may borrow interaction and adapter patterns, but must not copy the app shell or assets without a deliberate licence review.
+- [OpenCode provider documentation](https://opencode.ai/docs/providers/) documents OpenRouter as a native provider package and supports custom OpenAI-compatible endpoints. This reinforces that OpenCode is an agent runtime/client which can consume providers, not a replacement for OpenRouter or NVIDIA NIM.
+- CS already has openrouter and nvidia direct-provider entries in engine/provider_registry.json, plus the OpenAI-compatible transport in engine/llm_hub.py. Their presence is source/configuration support only; API-key validity, current model catalogue, tool-call compatibility, multimodal request support, rate limits and real account usage have not been verified live.
+- The current CS chat path is the custom engine/operator.py → engine/llm_hub.py Agent Hub, with provider routing, MCP tool validation and CS-owned session/run state. Legacy Antigravity CLI hooks and metadata still exist in studio-bridge.js and provider_config.py; they must be isolated or removed in a later migration, not mistaken for the primary Agent Hub. Debian Node.js smoke tests prove the Bridge runtime can execute in the guest, but do not prove this entire Bridge/Agent Hub path is running under Debian/PRoot.
+
+**Updated disposition:** retain the CS-owned Agent Hub as the content orchestrator; use OpenRouter/NVIDIA as selectable inference providers; treat OpenCode as an optional coding-agent/reference integration only. Do not replace the content engine with OpenCode, and do not add another orchestration layer until a measured gap requires it. Runtime migration remains a separate Debian+PRoot workstream.
