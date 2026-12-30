@@ -41,6 +41,9 @@ from engine.runtime import get_root_dir
 
 LEDGER_REL_PATH = os.path.join("config", "usage_ledger.json")
 
+# Groq publishes request/token ceilings per model, not per account.
+MODEL_SCOPED_QUOTA_PROVIDERS = frozenset({"groq"})
+
 _LEDGER_THREAD_LOCK = threading.RLock()
 
 
@@ -212,11 +215,22 @@ def load_ledger() -> Dict[str, Any]:
         for p in ledger["providers"].values():
             p["requests_today"] = 0
             p["tokens_today"] = 0
+            for model_entry in (p.get("models") or {}).values():
+                if isinstance(model_entry, dict):
+                    model_entry["requests_today"] = 0
+                    model_entry["tokens_today"] = 0
+                    model_entry["request_timestamps"] = []
+                    model_entry["day"] = _today()
         ledger["day"] = _today()
     if data.get("month") != _month():
         for p in ledger["providers"].values():
             p["requests_month"] = 0
             p["tokens_month"] = 0
+            for model_entry in (p.get("models") or {}).values():
+                if isinstance(model_entry, dict):
+                    model_entry["requests_month"] = 0
+                    model_entry["tokens_month"] = 0
+                    model_entry["month"] = _month()
         ledger["month"] = _month()
     return ledger
 
@@ -322,8 +336,25 @@ def _apply_usage(
         if not isinstance(models, dict):
             models = {}
         model_entry = models.get(model) if isinstance(models.get(model), dict) else {}
+        if model_entry.get("day") != _today():
+            model_entry["requests_today"] = 0
+            model_entry["tokens_today"] = 0
+            model_entry["request_timestamps"] = []
+            model_entry["day"] = _today()
+        if model_entry.get("month") != _month():
+            model_entry["requests_month"] = 0
+            model_entry["tokens_month"] = 0
+            model_entry["month"] = _month()
         model_entry["requests"] = int(model_entry.get("requests") or 0) + request_count
         model_entry["tokens"] = int(model_entry.get("tokens") or 0) + token_count
+        model_entry["requests_today"] = int(model_entry.get("requests_today") or 0) + request_count
+        model_entry["tokens_today"] = int(model_entry.get("tokens_today") or 0) + token_count
+        model_entry["requests_month"] = int(model_entry.get("requests_month") or 0) + request_count
+        model_entry["tokens_month"] = int(model_entry.get("tokens_month") or 0) + token_count
+        if request_count:
+            recent_model = [float(ts) for ts in (model_entry.get("request_timestamps") or []) if float(ts) > now - 60]
+            recent_model.extend([now] * request_count)
+            model_entry["request_timestamps"] = recent_model[-240:]
         model_entry["last_used_at"] = now_iso
         models[model] = model_entry
         entry["models"] = models
@@ -452,14 +483,22 @@ def update_from_headers(provider: str, headers: Any, model: str = "") -> Dict[st
     return entry
 
 
-def _limits_for(provider: str, entry: Dict[str, Any]) -> Dict[str, Any]:
-    limits = dict(BASELINE_LIMITS.get((provider or "").lower(), BASELINE_LIMITS["custom"]))
-    live = entry.get("live_limits") if isinstance(entry.get("live_limits"), dict) else {}
-    models_live = live.get("models") if isinstance(live.get("models"), dict) else {}
-    if models_live:
-        latest = list(models_live.values())[-1]
-        if isinstance(latest, dict):
-            live = {**live, **latest}
+def _limits_for(provider: str, entry: Dict[str, Any], model: str = "") -> Dict[str, Any]:
+    pid = (provider or "").lower()
+    limits = dict(BASELINE_LIMITS.get(pid, BASELINE_LIMITS["custom"]))
+    root_live = entry.get("live_limits") if isinstance(entry.get("live_limits"), dict) else {}
+    if pid in MODEL_SCOPED_QUOTA_PROVIDERS:
+        if model:
+            candidate = (root_live.get("models") or {}).get(model, {})
+            live = candidate if isinstance(candidate, dict) else {}
+        else:
+            # A provider aggregate is not a valid quota signal for per-model limits.
+            limits["requests_per_day"] = 0
+            limits["rpm"] = 0
+            limits["tokens_per_day"] = 0
+            return limits
+    else:
+        live = root_live
     if live.get("requests_limit"):
         limits["requests_per_day"] = int(live["requests_limit"])
         limits["period"] = "dynamic"
@@ -471,24 +510,28 @@ def _limits_for(provider: str, entry: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _quota_status_from_entry(provider: str, model: str, entry: Dict[str, Any]) -> Dict[str, Any]:
-    limits = _limits_for(provider, entry)
+    pid = (provider or "").lower()
+    model_scoped = pid in MODEL_SCOPED_QUOTA_PROVIDERS and bool(model)
+    model_entry = (entry.get("models") or {}).get(model, {}) if model_scoped else {}
+    usage = model_entry if isinstance(model_entry, dict) else entry
+    limits = _limits_for(pid, entry, model)
     period = limits.get("period") or "dynamic"
 
     used = 0
     limit = 0
-    unit = limits.get("unit") or "req/hari"
+    unit = limits.get("unit") or ("req/model/hari" if model_scoped else "req/hari")
     if period == "monthly" and limits.get("requests_per_month"):
-        used, limit = int(entry.get("requests_month") or 0), int(limits["requests_per_month"])
+        used, limit = int(usage.get("requests_month") or 0), int(limits["requests_per_month"])
     elif limits.get("tokens_per_day"):
-        used, limit = int(entry.get("tokens_today") or 0), int(limits["tokens_per_day"])
+        used, limit = int(usage.get("tokens_today") or 0), int(limits["tokens_per_day"])
     elif limits.get("requests_per_day"):
-        used, limit = int(entry.get("requests_today") or 0), int(limits["requests_per_day"])
+        used, limit = int(usage.get("requests_today") or 0), int(limits["requests_per_day"])
     elif limits.get("requests_per_month"):
-        used, limit = int(entry.get("requests_month") or 0), int(limits["requests_per_month"])
+        used, limit = int(usage.get("requests_month") or 0), int(limits["requests_per_month"])
 
     now = time.time()
     rpm = max(0, int(limits.get("rpm") or 0))
-    timestamps = entry.get("request_timestamps")
+    timestamps = usage.get("request_timestamps")
     if not isinstance(timestamps, list):
         timestamps = []
     recent = [
@@ -498,57 +541,40 @@ def _quota_status_from_entry(provider: str, model: str, entry: Dict[str, Any]) -
     ]
     requests_last_minute = len(recent)
     rpm_exhausted = rpm > 0 and requests_last_minute >= rpm
-    rpm_retry_until = int(min(recent) + 60) if rpm_exhausted and recent else 0
-
+    retry_until = max(
+        int(entry.get("retry_after_until") or 0),
+        int(model_entry.get("retry_after_until") or 0) if model_scoped else 0,
+        int(min(recent) + 60) if rpm_exhausted and recent else 0,
+    )
     percent = round((used / limit) * 100.0, 1) if limit > 0 else 0.0
-    retry_until = max(int(entry.get("retry_after_until") or 0), rpm_retry_until)
     exhausted = bool(retry_until and retry_until > now)
     if limit > 0 and used >= limit:
         exhausted = True
     if rpm_exhausted:
         exhausted = True
-    if exhausted:
-        status = "exhausted"
-    elif percent >= 80.0:
-        status = "warning"
-    else:
-        status = "ok"
+    status = "exhausted" if exhausted else ("warning" if percent >= 80.0 else "ok")
 
-    if limit > 0:
-        label = f"{used} / {limit} {unit}"
-    else:
-        label = f"{used} {unit} (dinamis)"
+    label = f"{used} / {limit} {unit}" if limit > 0 else f"{used} {unit} (dinamis)"
     if rpm > 0:
         label += f" | {requests_last_minute}/{rpm} req/menit"
     if exhausted and retry_until > now:
-        mins = max(1, int((retry_until - now) / 60))
-        label += f" | tunggu {mins}m"
+        label += f" | tunggu {max(1, int((retry_until - now) / 60))}m"
     if status == "warning":
         label += " | mendekati batas"
 
     return {
-        "provider": (provider or "").lower(),
-        "model": model,
-        "status": status,
-        "percent": percent,
-        "used": used,
-        "limit": limit,
-        "unit": unit,
-        "period": period,
-        "label": label,
-        "requests_today": int(entry.get("requests_today") or 0),
-        "requests_last_minute": requests_last_minute,
-        "rpm": rpm,
-        "tokens_today": int(entry.get("tokens_today") or 0),
-        "requests_month": int(entry.get("requests_month") or 0),
-        "tokens_month": int(entry.get("tokens_month") or 0),
-        "last_used_at": entry.get("last_used_at") or "",
+        "provider": pid, "model": model, "status": status, "percent": percent,
+        "used": used, "limit": limit, "unit": unit, "period": period, "label": label,
+        "requests_today": int(usage.get("requests_today") or 0),
+        "requests_last_minute": requests_last_minute, "rpm": rpm,
+        "tokens_today": int(usage.get("tokens_today") or 0),
+        "requests_month": int(usage.get("requests_month") or 0),
+        "tokens_month": int(usage.get("tokens_month") or 0),
+        "last_used_at": usage.get("last_used_at") or "",
         "synced_at": entry.get("synced_at") or "",
-        "retry_after_until": int(retry_until),
-        "limits": limits,
+        "retry_after_until": int(retry_until), "limits": limits,
         "live_limits": entry.get("live_limits") or {},
     }
-
 
 def quota_status(provider: str, model: str = "") -> Dict[str, Any]:
     ledger = load_ledger()
@@ -577,17 +603,25 @@ def is_available(provider: str) -> bool:
         return False
 
 
-def mark_retry_after(provider: str, seconds: int = 60) -> None:
+def mark_retry_after(provider: str, seconds: int = 60, model: str = "") -> None:
     with _ledger_transaction() as ledger:
         entry = _provider_entry(ledger, provider)
-        entry["retry_after_until"] = int(time.time()) + max(1, int(seconds))
+        if model and (provider or "").lower() in MODEL_SCOPED_QUOTA_PROVIDERS:
+            entry.setdefault("models", {}).setdefault(model, {})["retry_after_until"] = int(time.time()) + max(1, int(seconds))
+        else:
+            entry["retry_after_until"] = int(time.time()) + max(1, int(seconds))
 
 
-def clear_retry_after(provider: str) -> None:
+def clear_retry_after(provider: str, model: str = "") -> None:
     """Bersihkan cooldown setelah tes koneksi manual sukses."""
     with _ledger_transaction() as ledger:
         entry = _provider_entry(ledger, provider)
-        entry["retry_after_until"] = 0
+        if model and (provider or "").lower() in MODEL_SCOPED_QUOTA_PROVIDERS:
+            model_entry = (entry.get("models") or {}).get(model)
+            if isinstance(model_entry, dict):
+                model_entry["retry_after_until"] = 0
+        else:
+            entry["retry_after_until"] = 0
 
 
 
