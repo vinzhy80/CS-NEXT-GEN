@@ -58,7 +58,7 @@ sudo chroot "$ROOTFS" /bin/bash -euc '
   python3 -m pip --version
   git --version
   node --version
-  node -e "require('http'); require('crypto'); require('child_process'); console.log('node-bridge-runtime-ok')"
+  node -e "require(\"http\"); require(\"crypto\"); require(\"child_process\"); console.log(\"node-bridge-runtime-ok\")"
   ffmpeg -hide_banner -version >/dev/null
   ffprobe -hide_banner -version >/dev/null
 '
