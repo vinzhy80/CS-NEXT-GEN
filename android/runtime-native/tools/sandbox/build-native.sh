@@ -240,6 +240,7 @@ while read -r name version url sum; do
 done < "$SANDBOX_DIR/sources.lock"
 cp "$SANDBOX_DIR"/patches/proot-*.patch "$COMPLIANCE/patches/"
 cp "$ROOT/app/src/main/cpp/mikarun/mikarun.c" "$COMPLIANCE/"
+cp "$SANDBOX_DIR/build-native.sh" "$COMPLIANCE/"
 cat > "$COMPLIANCE/NOTICE.md" <<'NOTICE'
 # Android sandbox native source bundle
 
@@ -254,5 +255,5 @@ available with any distribution of these binaries. This bundle does not by
 itself constitute legal clearance for distribution.
 NOTICE
 tar -czf "$WORK/out/mika-sandbox-source-compliance.tar.gz" -C "$COMPLIANCE" .
-sha256 "$WORK/out/mika-sandbox-source-compliance.tar.gz" > "$WORK/out/mika-sandbox-source-compliance.tar.gz.sha256"
+printf '%s  %s\\n' "$(sha256 "$WORK/out/mika-sandbox-source-compliance.tar.gz")" "mika-sandbox-source-compliance.tar.gz" > "$WORK/out/mika-sandbox-source-compliance.tar.gz.sha256"
 
