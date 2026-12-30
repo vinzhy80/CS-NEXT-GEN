@@ -194,6 +194,7 @@ fun AppShell(
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
         is StudioRoute.WorkspaceConversation,
+        is StudioRoute.WorkspaceStudio,
         is StudioRoute.Gallery -> true
 
         else -> false
