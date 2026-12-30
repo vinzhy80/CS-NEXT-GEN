@@ -1092,10 +1092,35 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             catalog_models[-1]["billing_tier_status"] = "free_router"
         return catalog_models
 
-    if not verified:
-        return []
-
     if provider == "groq":
+        # Groq's maintained Free Plan allowlist is authoritative for model
+        # capability and tier. Do not require a successful /models discovery
+        # before exposing these known models; runtime quota enforcement and
+        # transient-failure fallback still decide whether a request can run.
+        if not verified:
+            result = []
+            for model_id in sorted(GROQ_FREE_CHAT_MODELS):
+                capabilities = _caps(
+                    multimodal=(model_id == "qwen/qwen3.8-27b"),
+                    tools=(model_id in GROQ_TOOL_MODELS),
+                    reasoning=True,
+                    speed="fast",
+                )
+                result.append({
+                    "id": model_id,
+                    "label": model_id,
+                    "free": True,
+                    "auto_free": True,
+                    "billing_tier_status": "free_plan",
+                    "billing_note": (
+                        "Model ada pada allowlist Free Plan Groq. Kuota akun tetap "
+                        "diperiksa saat request; kegagalan kuota akan memicu fallback."
+                    ),
+                    "capabilities": capabilities,
+                    "multimodal": capabilities["multimodal"],
+                })
+            return result
+        result = []
         result = []
         for item in verified:
             if not isinstance(item, dict):
