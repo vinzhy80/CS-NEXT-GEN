@@ -2,9 +2,10 @@
 
 The orchestrator owns run state, allowlisted tool execution, approval gates
 and cancellation. This module wires it to the existing provider hub for a
-single bounded non-streaming model turn and to the Conversation-aware
-csnext_workspace domain tool. Credentials come from the existing app-private
-provider config and are never stored in run records.
+single bounded non-streaming model turn, Conversation-aware CS-next domain
+tools, and explicitly read-only tools from user-enabled remote MCP servers.
+Credentials come from the existing app-private provider config and are never
+stored in run records.
 """
 from __future__ import annotations
 
