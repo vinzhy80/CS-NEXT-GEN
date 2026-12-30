@@ -560,6 +560,26 @@ private fun StudioSessionDetail(
                             val timelineEnd = clipItems.maxOfOrNull {
                                 it.optLong("start_ms") + it.optLong("duration_ms")
                             }?.coerceAtLeast(1L) ?: 1L
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    for (tickIndex in 0..4) {
+                                        val tickMs = timelineEnd * tickIndex / 4L
+                                        Text(
+                                            "${tickMs / 1000}s",
+                                            fontSize = 8.sp,
+                                            color = colors.textMuted,
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(colors.border),
+                                )
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth().height(34.dp)
                                     .clip(RoundedCornerShape(5.dp)).background(colors.pill),
