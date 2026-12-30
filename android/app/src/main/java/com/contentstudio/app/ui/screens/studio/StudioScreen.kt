@@ -3,6 +3,7 @@ package com.contentstudio.app.ui.screens.studio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -241,6 +242,7 @@ private fun StudioSessionDetail(
     var creatingComposition by remember { mutableStateOf(false) }
     var compositionActionBusy by remember { mutableStateOf(false) }
     var activePane by remember(session.id) { mutableStateOf("editor") }
+    var activeCompositionId by remember(session.id) { mutableStateOf("") }
     var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
     var previewUrl by remember { mutableStateOf("") }
     var previewingId by remember { mutableStateOf<String?>(null) }
@@ -288,6 +290,13 @@ private fun StudioSessionDetail(
     }
 
     LaunchedEffect(session.id) { refresh() }
+
+    LaunchedEffect(compositions) {
+        val availableIds = compositions.map { it.optString("id") }.filter { it.isNotBlank() }
+        if (activeCompositionId !in availableIds) {
+            activeCompositionId = availableIds.firstOrNull().orEmpty()
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding(),
@@ -369,7 +378,8 @@ private fun StudioSessionDetail(
                             creatingComposition = true
                             error = null
                             try {
-                                StudioRepository.createStudioComposition(session.id, "Komposisi ${compositions.size + 1}")
+                                val created = StudioRepository.createStudioComposition(session.id, "Komposisi ${compositions.size + 1}")
+                                activeCompositionId = created?.optString("id").orEmpty()
                                 status = "Komposisi baru siap diedit."
                                 refresh()
                             } catch (e: Exception) {
@@ -382,9 +392,34 @@ private fun StudioSessionDetail(
                 ) { Text(if (creatingComposition) "Membuat..." else "+ Komposisi") }
             }
             if (compositions.isEmpty()) {
-                Text("Belum ada komposisi.", fontSize = 11.sp, color = colors.textSecondary)
+                Text("Belum ada komposisi. Buat komposisi untuk mulai menyusun timeline.", fontSize = 11.sp, color = colors.textSecondary)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    compositions.forEach { item ->
+                        val itemId = item.optString("id")
+                        val selectedComposition = itemId == activeCompositionId
+                        Box(
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(if (selectedComposition) colors.action else colors.surface)
+                                .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                .clickable { activeCompositionId = itemId }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                item.optString("title").ifBlank { "Komposisi" },
+                                fontSize = 11.sp,
+                                fontWeight = if (selectedComposition) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selectedComposition) colors.onAction else colors.textPrimary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
-            compositions.forEach { composition ->
+            compositions.firstOrNull { it.optString("id") == activeCompositionId }?.let { composition ->
                 val compositionId = composition.optString("id")
                 val data = composition.optJSONObject("data") ?: JSONObject()
                 val tracks = data.optJSONArray("tracks") ?: JSONArray()
