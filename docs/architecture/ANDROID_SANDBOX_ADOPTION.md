@@ -44,7 +44,7 @@ Reference source commit: `b524369f11a7f215c864af778e7ebbad8d71a4cd` (Mika main, 
 
 - CS rebuilt Mika's pinned native components from source in [run #52863070388](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863070388): PRoot 5.4.0, loader and `mikarun`; AArch64, 16 KB LOAD alignment, platform-only dependencies and full source/artifact checksum verification passed. Artifact ID `18287228323`; source/licence inventory is in [MIKA_SANDBOX_LICENSE_REVIEW.md](../audit/MIKA_SANDBOX_LICENSE_REVIEW.md).
 - CS now has `MikaSandboxLauncher`, a Debian Bridge adapter, a guarded setup branch that skips Termux when Debian+Mika is already installed, and a process-manager selector that retains the existing authenticated Node Bridge during transition.
-- Android source/JVM validation [#52863293661](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863293661) is queued after correcting two invalid Kotlin backslash character literals. No Kotlin PASS is claimed yet.
+- Android source/JVM validation [#52863945377](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863945377) **PASSED** (`BUILD SUCCESSFUL` in 1m 58s) on exact commit `964f1095b25ad41cb8eca7b4272f3b9f73e48953`, including Mika launcher, secure rootfs/temp paths, Debian Bridge adapter, DNS filtering and setup selection.
 - The fresh-install Debian download/release path is not wired because the Debian package redistribution review remains open. The Node-to-JSONL bridge migration and Rust/Tokio agent worker remain future implementation steps.
 - No Android device self-test, app-level PRoot execution, seccomp/network-isolation acceptance or final APK build has passed.
 
