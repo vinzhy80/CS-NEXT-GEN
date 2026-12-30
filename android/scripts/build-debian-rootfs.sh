@@ -64,7 +64,18 @@ sudo chroot "$ROOTFS" /bin/bash -euc '
 sudo chroot "$ROOTFS" apt-get clean
 sudo rm -rf "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/var/cache/apt/"*
 sudo rm -rf "$ROOTFS/var/log/apt/"* "$ROOTFS/var/log/dpkg.log"
-sudo find "$ROOTFS" -type d \( -name man -o -name doc -o -name doc-base \) -prune -exec rm -rf {} +
+# Keep Debian package copyright/licence notices in the distributable rootfs.
+# Remove bulky manuals and non-licence documentation only; never delete the
+# per-package /usr/share/doc/<package>/copyright files.
+sudo find "$ROOTFS" -type d \( -name man -o -name doc-base \) -prune -exec rm -rf {} +
+if [[ -d "$ROOTFS/usr/share/doc" ]]; then
+  sudo find "$ROOTFS/usr/share/doc" -type f ! -name copyright -delete
+  sudo find "$ROOTFS/usr/share/doc" -mindepth 1 -type d -empty -delete
+  if ! sudo find "$ROOTFS/usr/share/doc" -type f -name copyright -print -quit | grep -q .; then
+    echo "Debian package copyright notices are missing; refusing to package the rootfs." >&2
+    exit 10
+  fi
+fi
 sudo find "$ROOTFS" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 sudo chroot "$ROOTFS" dpkg-query -W -f='${binary:Package}\t${Version}\n' |
