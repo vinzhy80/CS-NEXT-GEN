@@ -7,11 +7,19 @@ set -euo pipefail
 DEBIAN_SUITE="${DEBIAN_SUITE:-trixie}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-https://deb.debian.org/debian}"
 OUT_DIR="${1:-build/runtime}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 WORK_DIR="$(mktemp -d)"
 ROOTFS="$WORK_DIR/rootfs"
+BRIDGE_PID=""
 ARCHIVE="$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.tar.gz"
 
 cleanup() {
+  if [[ -n "$BRIDGE_PID" ]]; then
+    sudo kill "$BRIDGE_PID" 2>/dev/null || true
+    wait "$BRIDGE_PID" 2>/dev/null || true
+    BRIDGE_PID=""
+  fi
   sudo umount -lf "$ROOTFS/dev/pts" 2>/dev/null || true
   sudo umount -lf "$ROOTFS/dev" 2>/dev/null || true
   sudo umount -lf "$ROOTFS/proc" 2>/dev/null || true
@@ -62,6 +70,53 @@ sudo chroot "$ROOTFS" /bin/bash -euc '
   ffmpeg -hide_banner -version >/dev/null
   ffprobe -hide_banner -version >/dev/null
 '
+
+# Exercise the actual authenticated Node Bridge inside the Debian guest, not
+# just Node's built-in modules. Assets are temporary smoke-test inputs and are
+# removed before the rootfs archive is produced.
+BRIDGE_ASSETS="$REPO_ROOT/android/app/src/main/assets"
+BRIDGE_TOKEN="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+for asset in bionic-compat.js bridge-auth.js media-path.js render-job-store.js studio-bridge.js; do
+  sudo install -m 0644 "$BRIDGE_ASSETS/$asset" "$ROOTFS/root/$asset"
+done
+sudo install -m 0755 "$BRIDGE_ASSETS/pty-bridge.py" "$ROOTFS/root/pty-bridge.py"
+sudo install -d "$ROOTFS/root/.cs-next/incoming"
+sudo chroot "$ROOTFS" /usr/bin/env -u NODE_OPTIONS -u NODE_PATH \
+  HOME=/root PREFIX=/usr PORT=18950 \
+  CONTENT_STUDIO_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
+  CSNEXT_IMPORT_DIR=/root/.cs-next/incoming PYTHONUNBUFFERED=1 \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  TMPDIR=/tmp LANG=C.UTF-8 \
+  SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+  SSL_CERT_DIR=/etc/ssl/certs \
+  /usr/bin/node /root/studio-bridge.js > "$WORK_DIR/bridge.log" 2>&1 &
+BRIDGE_PID=$!
+bridge_status=""
+for attempt in $(seq 1 40); do
+  bridge_status="$(curl --silent --output "$WORK_DIR/bridge-health.json" --write-out '%{http_code}' \
+    --max-time 2 -H "Authorization: Bearer $BRIDGE_TOKEN" \
+    http://127.0.0.1:18950/health 2>/dev/null || true)"
+  if [[ "$bridge_status" == "200" ]]; then break; fi
+  sleep 0.25
+done
+if [[ "$bridge_status" != "200" ]] || ! grep -q '"status":"ok"' "$WORK_DIR/bridge-health.json"; then
+  cat "$WORK_DIR/bridge.log" >&2 || true
+  echo "Authenticated Debian Bridge health check failed (HTTP $bridge_status)." >&2
+  exit 11
+fi
+unauthorized_status="$(curl --silent --output "$WORK_DIR/bridge-unauthorized.json" --write-out '%{http_code}' \
+  --max-time 2 http://127.0.0.1:18950/health 2>/dev/null || true)"
+if [[ "$unauthorized_status" != "401" ]]; then
+  cat "$WORK_DIR/bridge.log" >&2 || true
+  echo "Debian Bridge accepted an unauthenticated health request (HTTP $unauthorized_status)." >&2
+  exit 12
+fi
+sudo kill "$BRIDGE_PID" 2>/dev/null || true
+wait "$BRIDGE_PID" 2>/dev/null || true
+BRIDGE_PID=""
+sudo rm -f "$ROOTFS/root/"{bionic-compat.js,bridge-auth.js,media-path.js,render-job-store.js,studio-bridge.js,pty-bridge.py}
+sudo rm -rf "$ROOTFS/root/.contentstudio" "$ROOTFS/root/.cs-next" "$ROOTFS/root/ContentStudio"
+echo "Authenticated Debian Bridge smoke test PASS"
 
 sudo chroot "$ROOTFS" apt-get clean
 sudo rm -rf "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/var/cache/apt/"*
