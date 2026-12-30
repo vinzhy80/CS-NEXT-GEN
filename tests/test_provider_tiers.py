@@ -28,6 +28,34 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIn("berbayar", by_id[paid_model]["billing_note"].lower())
         self.assertIsNotNone(pc.get_model("gemini", paid_model, cfg))
 
+    def test_groq_free_plan_models_are_auto_routable_with_verified_tools(self):
+        cfg = pc.default_config()
+        cfg["keys"]["groq"] = "test-key"
+        cfg["verified_models"]["groq"] = [
+            {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B"},
+            {"id": "openai/gpt-oss-120b", "label": "GPT OSS 120B"},
+            {"id": "qwen/qwen3.8-27b", "label": "Qwen 3.8 27B"},
+            {"id": "unknown/paid-model", "label": "Unknown model"},
+        ]
+
+        models = {item["id"]: item for item in pc.provider_models("groq", cfg)}
+        for model_id in ("openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"):
+            self.assertTrue(models[model_id]["free"])
+            self.assertTrue(models[model_id]["auto_free"])
+            self.assertTrue(models[model_id]["capabilities"]["tools"])
+        self.assertTrue(models["qwen/qwen3.8-27b"]["capabilities"]["multimodal"])
+        self.assertFalse(models["openai/gpt-oss-20b"]["capabilities"]["multimodal"])
+        self.assertFalse(models["unknown/paid-model"]["auto_free"])
+
+        route = _route_for(
+            {"id": "groq", "label": "Groq", "kind": "direct", "configured": True,
+             "models": list(models.values())},
+            [],
+            {"requires_multimodal": True, "requires_tools": True, "requires_reasoning": True},
+        )
+        self.assertIsNotNone(route)
+        self.assertEqual(route["model"], "qwen/qwen3.8-27b")
+
     def test_openrouter_paid_models_are_visible_but_not_auto_free(self):
         cfg = pc.default_config()
         cfg["keys"]["openrouter"] = "test-key"
