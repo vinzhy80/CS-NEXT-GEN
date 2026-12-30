@@ -20,9 +20,9 @@ The product architecture is defined in `docs/architecture/PRODUCT_CONSTITUTION.m
 - Studio editing capabilities are independently invocable; do not impose a fixed image/video/audio processing sequence.
 
 ## Integration status — do not overstate
-The current Android Chat request path uses `llm_hub.py` and `studio_cli.py`. `engine/agent_orchestrator.py` provides a separate provider-agnostic bounded run lifecycle with durable state, legacy Workspace/Project scope, allowlisted tools, approval gates, cancellation and recovery; `engine/agent_runtime.py` wires that core to its model adapter.
+The Android Chat request path is hosted by `llm_hub.py` and `studio_cli.py`. For CS-next Workspace tool tasks without unsupported attachment/provider conditions, `llm_hub.py` invokes `agent_service.start_agent_run`, which runs the durable `AgentOrchestrator` with a scoped allowlisted `csnext_workspace` tool and optional public-media discovery. Ordinary chat remains on the direct streaming hub path; unsupported provider/attachment cases retain the legacy bounded fallback. Regression coverage is in `tests/test_p0_chat_routing.py` and agent-service tests.
 
-The standalone orchestrator has not replaced the Android Chat execution loop unless and until that integration is implemented and verified. Likewise, the existence of CS-next research, planning, editing, render or QC modules does not prove that all are exposed through complete end-to-end Android workflows.
+This is a partial integration, not a claim that every Android request uses the orchestrator. Likewise, the existence of CS-next research, planning, editing, render or QC modules does not prove that all are exposed through complete end-to-end Android workflows.
 
 ## Provider policy
 - Auto Router may select only explicitly verified free models with capabilities suitable for the task.
