@@ -16,7 +16,7 @@ from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace, get_workspace
 
 def _inspection_fingerprint(workspace_id, conversation_id, reference_id):
-    record = get_reference(workspace_id, project_id, reference_id)
+    record = get_reference(workspace_id, conversation_id, reference_id)
     inspection = record["analysis"]["media_inspection"]
     return hashlib.sha256(
         json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -32,9 +32,8 @@ class CSMCPServerTests(unittest.TestCase):
         self.workspace_id = workspace["id"]
         project = create_conversation(self.workspace_id, "Conversation Test", "Test brief")
         self.conversation_id = project["id"]
-        self.project_id = self.conversation_id
-        self.project_id = self.conversation_id
-        self.scopes = {(self.workspace_id, self.project_id)}
+        self.conversation_id = self.conversation_id
+        self.scopes = {(self.workspace_id, self.conversation_id)}
 
     def test_public_tools_use_conversation_scope(self):
         names = {tool["name"] for tool in TOOLS}
@@ -53,15 +52,15 @@ class CSMCPServerTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_explicit_workspace_root_is_applied_to_child_environment(self):
-        parsed = parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", self.temp.name])
+        parsed = parse_args(["--allow-scope", f"{self.workspace_id}:{self.conversation_id}", "--workspaces-dir", self.temp.name])
         self.assertEqual(parsed, self.scopes)
         self.assertEqual(os.environ.get('CSNEXT_WORKSPACES_DIR'), os.path.realpath(self.temp.name))
 
     def test_explicit_workspace_root_rejects_relative_or_missing_paths(self):
         with self.assertRaises(SystemExit):
-            parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", "relative/data"])
+            parse_args(["--allow-scope", f"{self.workspace_id}:{self.conversation_id}", "--workspaces-dir", "relative/data"])
         with self.assertRaises(SystemExit):
-            parse_args(["--allow-scope", f"{self.workspace_id}:{self.project_id}", "--workspaces-dir", os.path.join(self.temp.name, "missing")])
+            parse_args(["--allow-scope", f"{self.workspace_id}:{self.conversation_id}", "--workspaces-dir", os.path.join(self.temp.name, "missing")])
     def test_initialize_and_tool_catalog(self):
         initialized = handle_message({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}}, self.scopes)
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-scoped")
@@ -83,7 +82,7 @@ class CSMCPServerTests(unittest.TestCase):
             "jsonrpc": "2.0", "id": 79, "method": "tools/call",
             "params": {"name": "cs.propose_workspace_dna_patch", "arguments": {
                 "workspace_id": self.workspace_id,
-                "project_id": self.project_id,
+                "conversation_id": self.conversation_id,
                 "patch": {"identity": "Unapproved change"},
             }},
         }, self.scopes)
@@ -99,7 +98,7 @@ class CSMCPServerTests(unittest.TestCase):
                 "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
                 "params": {"name": name, "arguments": {
                     "workspace_id": self.workspace_id,
-                    "project_id": self.project_id,
+                    "conversation_id": self.conversation_id,
                     **arguments,
                 }},
             }, self.scopes)
@@ -150,7 +149,7 @@ class CSMCPServerTests(unittest.TestCase):
         clip_id = "clip-1"
 
         def call(name, extra, request_id):
-            args = {"workspace_id": self.workspace_id, "project_id": self.project_id, **extra}
+            args = {"workspace_id": self.workspace_id, "conversation_id": self.conversation_id, **extra}
             return handle_message({
                 "jsonrpc": "2.0", "id": request_id, "method": "tools/call",
                 "params": {"name": name, "arguments": args},
@@ -181,7 +180,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 98, "method": "tools/call",
             "params": {"name": "cs.split_edit_clip", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "edit_id": "edit-1", "track_id": "track-1", "clip_id": "clip-1", "at_ms": True,
             }},
         }, self.scopes)
@@ -190,7 +189,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 99, "method": "tools/call",
             "params": {"name": "cs.update_edit_clip", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "edit_id": "edit-1", "track_id": "track-1", "clip_id": "clip-1", "gain_db": 30,
             }},
         }, self.scopes)
@@ -199,7 +198,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 100, "method": "tools/call",
             "params": {"name": "cs.add_edit_clip", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "edit_id": "edit-1", "track_id": "track-1", "clip_type": "video", "duration_ms": 1000,
             }},
         }, self.scopes)
@@ -208,7 +207,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 101, "method": "tools/call",
             "params": {"name": "cs.render_edit_timeline", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "edit_id": "edit-1", "width": 10,
             }},
         }, self.scopes)
@@ -218,9 +217,9 @@ class CSMCPServerTests(unittest.TestCase):
     def test_editing_tools_reject_unapproved_project_scope(self):
         response = handle_message({
             "jsonrpc": "2.0", "id": 86, "method": "tools/call",
-            "params": {"name": "cs.list_edit_projects", "arguments": {
+            "params": {"name": "cs.list_edit_sequences", "arguments": {
                 "workspace_id": self.workspace_id,
-                "project_id": "00000000-0000-4000-8000-000000000000",
+                "conversation_id": "00000000-0000-4000-8000-000000000000",
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
@@ -247,20 +246,20 @@ class CSMCPServerTests(unittest.TestCase):
     def test_scope_allowlist_blocks_other_projects(self):
         response = handle_message({
             "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-            "params": {"name": "cs.list_research", "arguments": {"workspace_id": self.workspace_id, "project_id": "00000000-0000-4000-8000-000000000000"}},
+            "params": {"name": "cs.list_research", "arguments": {"workspace_id": self.workspace_id, "conversation_id": "00000000-0000-4000-8000-000000000000"}},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
         self.assertIn("outside this MCP server allowlist", response["result"]["content"][0]["text"])
 
     def test_reference_analysis_tool_returns_grounded_prompt_for_scoped_reference(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Comedy clip",
+            self.workspace_id, self.conversation_id, "Comedy clip",
             source_url="https://example.org/clip", source_type="video",
         )
         response = handle_message({
             "jsonrpc": "2.0", "id": 44, "method": "tools/call",
             "params": {"name": "cs.analyze_reference_text", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"],
                 "text": "POV: when the plan fails. Yeah right, wkwk, meme template.",
                 "transcript_supplied": True,
@@ -273,24 +272,24 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertIn("meme_culture", payload["text_profile"]["lexical_signals"])
         self.assertIn("sarkasme", payload["analysis_prompt"])
 
-    def test_context_tool_returns_only_allowed_project_context(self):
+    def test_context_tool_returns_only_allowed_conversation_context(self):
         response = handle_message({
             "jsonrpc": "2.0", "id": 4, "method": "tools/call",
             "params": {"name": "cs.get_context", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "current_instruction": "Inspect the active project context",
             }},
         }, self.scopes)
         self.assertFalse(response["result"]["isError"])
         payload = json.loads(response["result"]["content"][0]["text"])
         self.assertEqual(payload["context"]["workspace"]["id"], self.workspace_id)
-        self.assertEqual(payload["context"]["project"]["id"], self.project_id)
+        self.assertEqual(payload["context"]["conversation"]["id"], self.conversation_id)
 
     def test_tool_arguments_are_strictly_validated(self):
         extra = handle_message({
             "jsonrpc": "2.0", "id": 5, "method": "tools/call",
             "params": {"name": "cs.list_research", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id, "unexpected": True,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id, "unexpected": True,
             }},
         }, self.scopes)
         self.assertTrue(extra["result"]["isError"])
@@ -298,7 +297,7 @@ class CSMCPServerTests(unittest.TestCase):
         oversized = handle_message({
             "jsonrpc": "2.0", "id": 6, "method": "tools/call",
             "params": {"name": "cs.list_research", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": "x" * 129,
+                "workspace_id": self.workspace_id, "conversation_id": "x" * 129,
             }},
         }, self.scopes)
         self.assertTrue(oversized["result"]["isError"])
@@ -308,7 +307,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 8, "method": "tools/call",
             "params": {"name": "cs.list_artifacts", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id, "artifact_type": [],
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id, "artifact_type": [],
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
@@ -320,11 +319,11 @@ class CSMCPServerTests(unittest.TestCase):
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "stdio-test", "version": "1"}}},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "cs.get_context", "arguments": {"workspace_id": self.workspace_id, "project_id": self.project_id, "current_instruction": "Verify the child process data root"}}},
+            {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "cs.get_context", "arguments": {"workspace_id": self.workspace_id, "conversation_id": self.conversation_id, "current_instruction": "Verify the child process data root"}}},
         ]
         payload = "\n".join(json.dumps(item) for item in requests) + "\n"
         completed = subprocess.run(
-            [sys.executable, "-m", "engine.csnext_mcp_server", "--workspaces-dir", self.temp.name, "--allow-scope", f"{self.workspace_id}:{self.project_id}"],
+            [sys.executable, "-m", "engine.csnext_mcp_server", "--workspaces-dir", self.temp.name, "--allow-scope", f"{self.workspace_id}:{self.conversation_id}"],
             input=payload, text=True, capture_output=True, timeout=15,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -335,7 +334,7 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(tool_names, {item['name'] for item in TOOLS})
         context = json.loads(responses[2]['result']['content'][0]['text'])
         self.assertEqual(context["context"]["workspace"]["id"], self.workspace_id)
-        self.assertEqual(context["context"]["project"]["id"], self.project_id)
+        self.assertEqual(context["context"]["conversation"]["id"], self.conversation_id)
     def test_server_exposes_only_scoped_domain_writes_and_no_shell_or_filesystem_tools(self):
         names = {item["name"] for item in TOOLS}
         self.assertTrue(names)
@@ -348,11 +347,11 @@ class CSMCPServerTests(unittest.TestCase):
 
     def test_multimodal_analysis_can_be_saved_only_with_complete_sections(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Multimodal clip",
+            self.workspace_id, self.conversation_id, "Multimodal clip",
             source_url="https://example.org/clip", source_type="video",
         )
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": {
                 "state": "prepared_for_multimodal_agent",
                 "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
@@ -362,7 +361,7 @@ class CSMCPServerTests(unittest.TestCase):
             {"type": "text", "text": json.dumps({
                 "reference_id": reference["id"],
                 "source_url": reference.get("source_url", ""),
-                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
+                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.conversation_id, reference["id"]),
                 "payload_delivery": {
                     "overall_state": "complete",
                     "visual": {"state": "delivered", "expected_assets": 1, "delivered_assets": 1, "omitted": []},
@@ -374,7 +373,7 @@ class CSMCPServerTests(unittest.TestCase):
             inspected = handle_message({
                 "jsonrpc": "2.0", "id": 44, "method": "tools/call",
                 "params": {"name": "cs.inspect_reference_media", "arguments": {
-                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                     "reference_id": reference["id"],
                 }},
             }, self.scopes)
@@ -398,7 +397,7 @@ class CSMCPServerTests(unittest.TestCase):
         non_ascii_token = handle_message({
             "jsonrpc": "2.0", "id": 49, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "token-ñ", "analysis": sections,
             }},
         }, self.scopes)
@@ -407,7 +406,7 @@ class CSMCPServerTests(unittest.TestCase):
         invalid_token = handle_message({
             "jsonrpc": "2.0", "id": 45, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "wrong-token", "analysis": sections,
             }},
         }, self.scopes)
@@ -416,7 +415,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 47, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
             }},
         }, self.scopes)
@@ -425,14 +424,14 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertTrue(saved["saved"])
         self.assertEqual(saved["status"], "analyzed")
         self.assertEqual(saved["analysis_state"], "completed_by_agent")
-        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        persisted = get_reference(self.workspace_id, self.conversation_id, reference["id"])
         self.assertEqual(persisted["analysis"]["media_inspection"]["state"], "prepared_for_multimodal_agent")
         self.assertEqual(persisted["analysis"]["media_inspection"]["semantic_analysis_state"], "completed")
         self.assertEqual(persisted["analysis"]["sections"]["visual_observations"], sections["visual_observations"])
         replay = handle_message({
             "jsonrpc": "2.0", "id": 48, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": inspection_token, "analysis": sections,
             }},
         }, self.scopes)
@@ -441,11 +440,11 @@ class CSMCPServerTests(unittest.TestCase):
 
     def test_multimodal_save_rejects_token_after_reference_url_changes(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Changed after inspect",
+            self.workspace_id, self.conversation_id, "Changed after inspect",
             source_url="https://example.org/old.mp4", source_type="video",
         )
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": {
                 "state": "prepared_for_multimodal_agent",
                 "semantic_analysis_state": "not_started",
@@ -457,7 +456,7 @@ class CSMCPServerTests(unittest.TestCase):
             {"type": "text", "text": json.dumps({
                 "reference_id": reference["id"],
                 "source_url": reference.get("source_url", ""),
-                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
+                "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.conversation_id, reference["id"]),
                 "payload_delivery": {"overall_state": "complete"},
             })},
             {"type": "image", "data": "aW1hZ2U=", "mimeType": "image/png"},
@@ -465,7 +464,7 @@ class CSMCPServerTests(unittest.TestCase):
             inspected = handle_message({
                 "jsonrpc": "2.0", "id": 441, "method": "tools/call",
                 "params": {"name": "cs.inspect_reference_media", "arguments": {
-                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                     "reference_id": reference["id"],
                 }},
             }, self.scopes)
@@ -475,7 +474,7 @@ class CSMCPServerTests(unittest.TestCase):
         )
         token = token_line.split(": ", 1)[1]
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             source_url="https://example.org/new.mp4",
         )
         sections = {
@@ -492,19 +491,19 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 442, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": token, "analysis": sections,
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
         self.assertIn("changed after inspection", response["result"]["content"][0]["text"])
-        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        persisted = get_reference(self.workspace_id, self.conversation_id, reference["id"])
         self.assertEqual(persisted["analysis"]["media_inspection"]["state"], "stale_source")
         self.assertNotIn("sections", persisted["analysis"])
 
     def test_multimodal_save_rejects_changed_inspection_with_same_url(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Mutated inspection",
+            self.workspace_id, self.conversation_id, "Mutated inspection",
             source_url="https://example.org/same.mp4", source_type="video",
         )
         original = {
@@ -515,7 +514,7 @@ class CSMCPServerTests(unittest.TestCase):
             "coverage": {"visual": {"frames": []}, "audio": {"state": "no_audio_stream"}},
         }
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": original},
         )
         with patch("engine.csnext_mcp_server.reference_media_content", return_value=[
@@ -523,7 +522,7 @@ class CSMCPServerTests(unittest.TestCase):
                 "reference_id": reference["id"],
                 "source_url": reference["source_url"],
                 "inspection_fingerprint": _inspection_fingerprint(
-                    self.workspace_id, self.project_id, reference["id"]
+                    self.workspace_id, self.conversation_id, reference["id"]
                 ),
                 "payload_delivery": {"overall_state": "complete"},
             })},
@@ -532,7 +531,7 @@ class CSMCPServerTests(unittest.TestCase):
             inspected = handle_message({
                 "jsonrpc": "2.0", "id": 443, "method": "tools/call",
                 "params": {"name": "cs.inspect_reference_media", "arguments": {
-                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                     "reference_id": reference["id"],
                 }},
             }, self.scopes)
@@ -546,7 +545,7 @@ class CSMCPServerTests(unittest.TestCase):
             "source_asset_id": "replacement-asset",
         }
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": changed},
         )
         sections = {
@@ -563,17 +562,17 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 444, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": token, "analysis": sections,
             }},
         }, self.scopes)
         self.assertTrue(response["result"]["isError"])
         self.assertIn("media inspection changed", response["result"]["content"][0]["text"])
-        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        persisted = get_reference(self.workspace_id, self.conversation_id, reference["id"])
         self.assertNotIn("sections", persisted["analysis"])
 
     def test_multimodal_analysis_save_rejects_empty_required_sections(self):
-        reference = create_reference(self.workspace_id, self.project_id, "Empty analysis", source_type="video")
+        reference = create_reference(self.workspace_id, self.conversation_id, "Empty analysis", source_type="video")
         required = {
             "coverage_and_limitations": {"visual": "available"},
             "visual_observations": [],
@@ -588,7 +587,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 50, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": required,
             }},
         }, self.scopes)
@@ -596,11 +595,11 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertIn("required analysis sections cannot be empty: visual_observations", response["result"]["content"][0]["text"])
 
     def test_multimodal_analysis_save_rejects_missing_contract_sections(self):
-        reference = create_reference(self.workspace_id, self.project_id, "Incomplete clip", source_type="video")
+        reference = create_reference(self.workspace_id, self.conversation_id, "Incomplete clip", source_type="video")
         response = handle_message({
             "jsonrpc": "2.0", "id": 46, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": {"visual_observations": []},
             }},
         }, self.scopes)
@@ -609,11 +608,11 @@ class CSMCPServerTests(unittest.TestCase):
 
     def test_partial_visual_coverage_persists_analysis_as_partial(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Partially sampled clip",
+            self.workspace_id, self.conversation_id, "Partially sampled clip",
             source_url="https://example.org/partial-clip", source_type="video",
         )
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": {
                 "state": "prepared_for_multimodal_agent",
                 "coverage": {
@@ -625,7 +624,7 @@ class CSMCPServerTests(unittest.TestCase):
         inspected = handle_message({
             "jsonrpc": "2.0", "id": 60, "method": "tools/call",
             "params": {"name": "cs.inspect_reference_media", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"],
             }},
         }, self.scopes)
@@ -647,7 +646,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 61, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"],
                 "inspection_token": token_line.split(": ", 1)[1],
                 "analysis": sections,
@@ -657,18 +656,18 @@ class CSMCPServerTests(unittest.TestCase):
         saved = json.loads(response["result"]["content"][0]["text"])
         self.assertEqual(saved["analysis_state"], "partial_by_agent")
         self.assertEqual(saved["semantic_analysis_state"], "partial")
-        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        persisted = get_reference(self.workspace_id, self.conversation_id, reference["id"])
         self.assertEqual(persisted["analysis"]["analysis_state"], "partial_by_agent")
         self.assertEqual(persisted["analysis"]["media_inspection"]["semantic_analysis_state"], "partial")
 
 
     def test_payload_delivery_omission_persists_analysis_as_partial(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Payload omission clip",
+            self.workspace_id, self.conversation_id, "Payload omission clip",
             source_url="https://example.org/payload-omission", source_type="video",
         )
         update_reference(
-            self.workspace_id, self.project_id, reference["id"],
+            self.workspace_id, self.conversation_id, reference["id"],
             analysis={"media_inspection": {
                 "state": "prepared_for_multimodal_agent",
                 "coverage": {
@@ -680,7 +679,7 @@ class CSMCPServerTests(unittest.TestCase):
         manifest = {
             "reference_id": reference["id"],
             "source_url": reference.get("source_url", ""),
-            "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.project_id, reference["id"]),
+            "inspection_fingerprint": _inspection_fingerprint(self.workspace_id, self.conversation_id, reference["id"]),
             "payload_delivery": {
                 "overall_state": "partial",
                 "visual": {
@@ -696,7 +695,7 @@ class CSMCPServerTests(unittest.TestCase):
             inspected = handle_message({
                 "jsonrpc": "2.0", "id": 62, "method": "tools/call",
                 "params": {"name": "cs.inspect_reference_media", "arguments": {
-                    "workspace_id": self.workspace_id, "project_id": self.project_id,
+                    "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                     "reference_id": reference["id"],
                 }},
             }, self.scopes)
@@ -719,7 +718,7 @@ class CSMCPServerTests(unittest.TestCase):
         saved_response = handle_message({
             "jsonrpc": "2.0", "id": 63, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"],
                 "inspection_token": token_line.split(": ", 1)[1],
                 "analysis": sections,
@@ -730,12 +729,12 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(saved["analysis_state"], "partial_by_agent")
         self.assertEqual(saved["semantic_analysis_state"], "partial")
         self.assertEqual(saved["payload_delivery_state"], "partial")
-        persisted = get_reference(self.workspace_id, self.project_id, reference["id"])
+        persisted = get_reference(self.workspace_id, self.conversation_id, reference["id"])
         self.assertEqual(persisted["analysis"]["media_inspection"]["payload_delivery"]["overall_state"], "partial")
 
     def test_multimodal_analysis_rejects_observations_without_original_media_locators(self):
         reference = create_reference(
-            self.workspace_id, self.project_id, "Unlocated observations",
+            self.workspace_id, self.conversation_id, "Unlocated observations",
             source_url="https://example.org/clip.mp4", source_type="video",
         )
         sections = {
@@ -752,7 +751,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 70, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -764,7 +763,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 71, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -775,7 +774,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 76, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -786,7 +785,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 77, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -797,7 +796,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 72, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -808,7 +807,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 74, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -819,7 +818,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 75, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -831,7 +830,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 72, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
@@ -842,7 +841,7 @@ class CSMCPServerTests(unittest.TestCase):
         response = handle_message({
             "jsonrpc": "2.0", "id": 73, "method": "tools/call",
             "params": {"name": "cs.save_reference_media_analysis", "arguments": {
-                "workspace_id": self.workspace_id, "project_id": self.project_id,
+                "workspace_id": self.workspace_id, "conversation_id": self.conversation_id,
                 "reference_id": reference["id"], "inspection_token": "unused", "analysis": sections,
             }},
         }, self.scopes)
