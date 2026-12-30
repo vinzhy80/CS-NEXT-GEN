@@ -4,7 +4,7 @@ import com.contentstudio.app.data.StudioGuide
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Maps a validated Web package onto the existing native Project Board schema. */
+/** Compatibility and CS-next mappings for validated Content Studio Web handoff packages. */
 internal object EngineProjectPackageMapper {
     fun toNativeProject(
         source: EngineProjectPackage,
