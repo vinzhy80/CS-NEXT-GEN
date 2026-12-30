@@ -30,7 +30,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 - WS3 runtime/agent orchestration: PARTIAL — CS-next tool tasks in Android `llm_hub.py` invoke `agent_service.start_agent_run` and the durable `AgentOrchestrator`; ordinary chat remains direct-streaming, and unsupported provider/attachment paths use bounded fallback. Mocked-provider routing, tool handoff and durable persistence are covered by regression tests.
 - WS4 integrated Studio: PARTIAL — Android now exposes Studio from a selected Workspace Conversation; an authenticated API binds an editing session to that Conversation's existing backing project/assets/compositions, and integrated mode hides the duplicate editing Chat. Full timeline/media controls, render/QC lifecycle and end-to-end Android verification remain incomplete.
 - WS5/WS6: existing research/scraping/content-learning/production modules remain covered by existing tests; Conversation-scoped aliases connect them to the new model.
-- WS7: Python tests, compileall and JS syntax checks run locally. APK build/device/Debian runtime NOT VERIFIED in this environment.
+- WS7: Python validation runs on pushes; Android source validation is compile-only (Kotlin + JVM unit tests, no APK). ARM64 APK build is manual-only and remains blocked until source acceptance; device/Debian runtime NOT VERIFIED.
 
 ## Seven workstreams
 
