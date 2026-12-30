@@ -481,7 +481,7 @@ class HubModelAdapter:
                         "contents": [
                             {
                                 "role": "model" if item["role"] == "assistant" else "user",
-                                "parts": [{"text": item["content"]}],
+                                "parts": ([{"text": block["text"]} if block.get("type") == "text" else {"inlineData": {"mimeType": block["mimeType"], "data": block["data"]}} for block in item["content"]] if isinstance(item["content"], list) else [{"text": item["content"]}]),
                             }
                             for item in conversation
                         ],
@@ -507,7 +507,17 @@ class HubModelAdapter:
                 else:
                     payload = {
                         "model": candidate_model,
-                        "messages": ([{"role": "system", "content": system}] if system else []) + conversation,
+                        "messages": ([{"role": "system", "content": system}] if system else []) + [
+                            {
+                                "role": item["role"],
+                                "content": ([(
+                                    {"type": "text", "text": block["text"]} if block.get("type") == "text" else
+                                    {"type": "image_url", "image_url": {"url": "data:" + block["mimeType"] + ";base64," + block["data"]}} if block.get("type") == "image" else
+                                    {"type": "input_audio", "input_audio": {"data": block["data"], "format": "wav" if block["mimeType"] in {"audio/wav", "audio/x-wav"} else "mp3"}}
+                                ) for block in item["content"]] if isinstance(item["content"], list) else item["content"]),
+                            }
+                            for item in conversation
+                        ],
                         "temperature": 0.4,
                         "max_tokens": 2048,
                         "tools": [
