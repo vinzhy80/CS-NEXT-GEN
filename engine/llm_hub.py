@@ -942,11 +942,34 @@ def _parse_openai_response(data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _csnext_context_block() -> str:
-    """Compact active CS-next Workspace/Conversation context for every chat turn."""
+def _csnext_context_block(current_instruction: str = "") -> str:
+    """Attach the scoped Workspace/Conversation context to every direct chat turn.
+
+    The full context builder carries references, research, knowledge, assets,
+    provenance and canonical creative artifacts. The compact DNA block below is
+    retained only as a safe fallback when a legacy or incomplete scope cannot
+    build the full context.
+    """
     ws_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
     if not ws_id:
         return ""
+    conv_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    if conv_id and current_instruction.strip():
+        try:
+            from engine.agent_context import build_agent_context
+            full_context = build_agent_context(
+                ws_id,
+                conv_id,
+                current_instruction=current_instruction,
+                max_chars=24_000,
+                agent_interface="chat",
+            )
+            return str(full_context.get("system_prompt") or "")
+        except Exception as exc:
+            _emit_step(
+                "Konteks penuh Conversation tidak tersedia; memakai DNA ringkas: "
+                + str(exc)[:180]
+            )
     parts: List[str] = []
     try:
         from engine.workspaces import get_workspace
@@ -1014,7 +1037,7 @@ def _csnext_context_block() -> str:
     return "\n".join(parts)
 
 
-def _base_system_prompt(mode: str = "director") -> str:
+def _base_system_prompt(mode: str = "director", current_instruction: str = "") -> str:
     mode_line = {
         "director": "Mode CREATIVE PRODUCER: bantu membuat dan mengoordinasikan output konten dalam format yang diminta.",
         "scriptwriter": "Mode PENULIS: fokus pada naskah, artikel, carousel, caption, dan copy.",
@@ -1055,7 +1078,7 @@ def _base_system_prompt(mode: str = "director") -> str:
             "untuk semua tool csnext_workspace. Jangan memilih Workspace lain atau meminta ID ulang "
             "kecuali pengguna memang meminta berpindah."
         )
-        context_block = _csnext_context_block()
+        context_block = _csnext_context_block(current_instruction)
         if context_block:
             prompt += "\n\n" + context_block
     if active_project_id:
@@ -2767,7 +2790,7 @@ def run_agent_turn(
         reserved = False
         try:
             handoff = cm.build_handoff_payload(
-                session_id, pid, mid, workspace, extra_system=_base_system_prompt(mode)
+                session_id, pid, mid, workspace, extra_system=_base_system_prompt(mode, user_prompt)
             )
             try:
                 reservation = ut.reserve_request(pid, mid)
