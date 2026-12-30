@@ -156,7 +156,9 @@ def build_agent_context(
 
     artifacts = [item for item in stored_artifacts if is_active_artifact(item)]
     query_material = " ".join((
-        current_instruction, project.get("title", ""), project.get("brief", ""),
+        current_instruction,
+        " ".join(item["content"] for item in conversation_messages),
+        project.get("title", ""), project.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
         json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
     ))
