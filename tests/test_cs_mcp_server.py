@@ -37,6 +37,9 @@ class CSMCPServerTests(unittest.TestCase):
     def test_public_tools_use_conversation_scope(self):
         names = {tool["name"] for tool in TOOLS}
         self.assertIn("cs.create_edit_sequence", names)
+        self.assertIn("cs.list_edit_sequences", names)
+        self.assertIn("cs.get_edit_sequence", names)
+        self.assertIn("cs.update_edit_sequence", names)
         self.assertNotIn("cs.create_edit_project", names)
         for tool in TOOLS:
             properties = tool["inputSchema"].get("properties", {})

@@ -144,7 +144,7 @@ LEGACY_TOOL_NAME_ALIASES = {
     "cs.create_edit_project": "cs.create_edit_sequence",
     "cs.list_edit_projects": "cs.list_edit_sequences",
     "cs.get_edit_project": "cs.get_edit_sequence",
-    "cs.update_edit_project": "cs.update_edit_sequence",
+    "cs.update_edit_sequence": "cs.update_edit_sequence",
 }
 
 def _scope(args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> tuple[str, str]:
