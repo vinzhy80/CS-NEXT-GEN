@@ -63,6 +63,16 @@ GEMINI_FREE_CHAT_MODELS = frozenset({
     "gemini-3.1-flash-lite",
     "gemini-3-flash-preview",
 })
+# Groq documents these models on its Free Plan and explicitly supports tool use.
+# Keep this allowlist narrow: unknown Groq models remain manual-only so Auto can
+# never silently route to a billable model.
+GROQ_FREE_CHAT_MODELS = frozenset({
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+})
+GROQ_TOOL_MODELS = GROQ_FREE_CHAT_MODELS
+
 GEMINI_RETIRED_PREFIXES = (
     "gemini-1.0", "gemini-1.5", "gemini-2.0-flash", "gemini-3-pro-preview",
     "text-embedding-004",
@@ -1076,9 +1086,51 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
     if not verified:
         return []
 
-    # Groq/Cerebras catalogues do not provide model-level capability evidence.
-    # Keep them selectable for text chat, but never infer tools/multimodal from
-    # provider membership or stale cached flags.
+    if provider == "groq":
+        result = []
+        for item in verified:
+            if not isinstance(item, dict):
+                continue
+            model_id = str(item.get("id") or "").strip()
+            if not model_id:
+                continue
+            if model_id in GROQ_FREE_CHAT_MODELS:
+                capabilities = _caps(
+                    multimodal=(model_id == "qwen/qwen3.8-27b"),
+                    tools=(model_id in GROQ_TOOL_MODELS),
+                    reasoning=True,
+                    speed="fast",
+                )
+                result.append(dict(
+                    item,
+                    free=True,
+                    auto_free=True,
+                    billing_tier_status="free_plan",
+                    billing_note=(
+                        "Model tercantum pada Free Plan Groq. Tetap patuhi kuota "
+                        "akun; jika Groq menolak request, Auto akan mencoba provider "
+                        "gratis berikutnya."
+                    ),
+                    capabilities=capabilities,
+                    multimodal=capabilities["multimodal"],
+                ))
+            else:
+                result.append(dict(
+                    item,
+                    free=False,
+                    auto_free=False,
+                    billing_tier_status="paid_or_unknown",
+                    multimodal=False,
+                    capabilities=_caps(),
+                    billing_note=(
+                        f"Model {provider}/{model_id} tidak termasuk allowlist Free Plan. "
+                        "Pemilihan otomatis dinonaktifkan untuk mencegah biaya tak terduga."
+                    ),
+                ))
+        return result
+
+    # Cerebras models stay manual-only: Shared Inference exposes a Free Trial
+    # and paid tier, but this app cannot prove that a user's trial remains free.
     return [
         dict(
             m,
