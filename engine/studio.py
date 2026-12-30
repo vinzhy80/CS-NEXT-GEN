@@ -1,13 +1,8 @@
-"""Standalone Studio editing/post-production storage for CS-NEXT-GEN.
+"""Editing-session metadata and editing operations for CS-NEXT-GEN.
 
-Studio is independent from Workspace: it has its own data root, its own editing
-Chat, and can start without a Workspace production sequence. Selected Workspace
-or Conversation outputs may be explicitly transferred into Studio with their
-source identity and provenance preserved.
-
-Studio reuses the CS-owned editing, asset and render modules by keeping its own
-private backing workspace/project inside the Studio data root. That mapping is
-an implementation detail and is never exposed as a user Workspace.
+A session may be backed by a private legacy workspace or directly by one
+Workspace/Conversation. New sessions should bind to the existing Conversation
+so assets, compositions and edits remain in their durable production context.
 """
 from __future__ import annotations
 
@@ -175,6 +170,8 @@ def _with_backing(session_id: str, callback: Callable[[str, str, dict[str, Any]]
     with _studio_lock:
         directory = _session_dir(session_id)
         session = _read_session(directory)
+        if session.get("backing_scope") == "conversation":
+            return callback(session["backing_workspace_id"], session["backing_project_id"], session)
         with _studio_scope():
             return callback(session["backing_workspace_id"], session["backing_project_id"], session)
 
@@ -214,6 +211,47 @@ def create_studio_session(title: str, description: str = "") -> dict[str, Any]:
     }
     _write_session(directory, record)
     return record
+
+
+def bind_studio_session_to_conversation(
+    workspace_id: str, conversation_id: str,
+) -> dict[str, Any]:
+    """Return the single editing session bound to an existing Conversation."""
+    from engine.conversations import get_conversation
+
+    workspace_id = _text(workspace_id, "Workspace ID", 128, required=True)
+    conversation_id = _text(conversation_id, "Conversation ID", 128, required=True)
+    conversation = get_conversation(workspace_id, conversation_id)
+    with _studio_lock:
+        for existing in list_studio_sessions():
+            if (
+                existing.get("backing_scope") == "conversation"
+                and existing.get("source_workspace_id") == workspace_id
+                and existing.get("source_conversation_id") == conversation_id
+            ):
+                return existing
+        session_id = str(uuid.uuid4())
+        now = _now()
+        record = {
+            "schema_version": 2,
+            "kind": "conversation_editing_session",
+            "id": session_id,
+            "title": str(conversation.get("title") or "Conversation"),
+            "description": str(conversation.get("brief") or ""),
+            "status": "active",
+            "backing_scope": "conversation",
+            "backing_workspace_id": workspace_id,
+            "backing_project_id": conversation_id,
+            "source_workspace_id": workspace_id,
+            "source_conversation_id": conversation_id,
+            "source_title": str(conversation.get("title") or ""),
+            "provenance": [],
+            "transferred_content": [],
+            "created_at": now,
+            "updated_at": now,
+        }
+        _write_session(_session_dir(session_id, create=True), record)
+        return record
 
 
 def list_studio_sessions() -> list[dict[str, Any]]:
@@ -415,7 +453,7 @@ def studio_chat_turn(
         "atau urutan produksi jika tidak diminta.\n"
         "6. Tool Studio tidak boleh dipakai untuk membuat/mengubah Workspace, DNA, "
         "Conversation, Research, atau memublikasikan konten.\n"
-        "7. Jangan gunakan template jawaban generik atau memberi langkah manual yang tidak diminta. "
+        "7. Semua operasi editing dibatasi pada aset dan komposisi milik Conversation yang terikat; jangan membuat Workspace atau Conversation baru. "
         "Gunakan kondisi aset, komposisi, track, dan clip yang nyata untuk menentukan tindakan. "
         "Jika pengguna meminta perubahan, jalankan tool yang sesuai dan laporkan hasil aktualnya.\n"
         "8. Koreksi terbaru pengguna mengalahkan asumsi sebelumnya. Jangan mengulangi pola edit yang sudah ditolak.\n"
@@ -423,7 +461,7 @@ def studio_chat_turn(
     )
 
     # Attach the source Workspace/Conversation as read-only creative context.
-    # Editing tools remain scoped to this Studio session's own asset/timeline store.
+    # Editing tools are scoped to the Conversation backing this editing session.
     source_workspace_id = str(session.get("source_workspace_id") or "").strip()
     source_conversation_id = str(session.get("source_conversation_id") or "").strip()
     if source_workspace_id and source_conversation_id:
