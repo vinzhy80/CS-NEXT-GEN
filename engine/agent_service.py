@@ -113,6 +113,7 @@ class HubModelAdapter:
         self.opener = opener
         selected_provider = (provider or "").strip().lower()
         selected_model = (model or "").strip()
+        auto_fallbacks: list[dict[str, Any]] = []
         if not selected_provider or selected_provider == "auto":
             from engine import task_router as tr
 
@@ -123,13 +124,18 @@ class HubModelAdapter:
                 raise ValueError(route.get("no_provider_reason") or "Tidak ada route AI gratis yang terverifikasi")
             selected_provider = str(route["provider"]).lower()
             selected_model = str(route.get("model") or "")
+            auto_fallbacks = [
+                item for item in route.get("fallback_chain", [])
+                if isinstance(item, dict)
+            ]
         if selected_provider in pc.CLI_PROVIDERS:
             raise ValueError(
                 "Provider CLI tidak didukung untuk agent run non-streaming; pilih provider API."
             )
+        fallback_candidates = fallbacks if fallbacks is not None else auto_fallbacks
         raw_candidates = [(selected_provider, selected_model)] + [
             (str(item.get("provider") or "").strip().lower(), str(item.get("model") or "").strip())
-            for item in (fallbacks or []) if isinstance(item, dict)
+            for item in fallback_candidates if isinstance(item, dict)
         ]
         self.routes: list[tuple[str, str]] = []
         seen: set[tuple[str, str]] = set()
