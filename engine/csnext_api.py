@@ -34,14 +34,21 @@ def _internal_studio_asset_path(payload: dict) -> dict:
     stored = asset.get("stored_path", "")
     if not isinstance(stored, str) or not stored.startswith("files/"):
         raise ValueError("Path aset Studio tidak valid")
-    base = (
-        studio_domain._studio_root()
-        / "work"
-        / session["backing_workspace_id"]
-        / "projects"
-        / session["backing_project_id"]
-        / "media"
-    )
+    if session.get("backing_scope") == "conversation":
+        # Conversation-bound sessions use the real Workspace media root, not
+        # the private compatibility workspace used by legacy Studio sessions.
+        from engine.asset_records import _root as asset_root
+
+        base = asset_root(session["backing_workspace_id"], session["backing_project_id"])
+    else:
+        base = (
+            studio_domain._studio_root()
+            / "work"
+            / session["backing_workspace_id"]
+            / "projects"
+            / session["backing_project_id"]
+            / "media"
+        )
     target = (base / stored).resolve(strict=True)
     if base.resolve() not in target.parents:
         raise ValueError("Path aset Studio berada di luar direktori media")
