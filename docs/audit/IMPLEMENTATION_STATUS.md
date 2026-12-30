@@ -44,10 +44,10 @@
 - Agent execution: CS-next tool tasks in Android Chat invoke the durable AgentOrchestrator through agent_service; ordinary chat remains direct streaming and unsupported provider/attachment cases use the bounded fallback.
 - APK builds are manual-only. A separate Android source-validation workflow compiles Kotlin and runs JVM unit tests without assembling an APK. Python validation no longer cancels in-progress runs on every new commit.
 - Python validation run 52756794176 on commit fc2af98a39b2d8fdc0013f6c3bf1aac9d8414214: **668 tests passed, 1 skipped**. Python compile and Node bridge JavaScript syntax checks passed.
-- Android source validation run 52757020309 on commit b59f35ebca8a0803912f567d2f3029a944be66e1: **Kotlin compilation and JVM unit tests passed**. No APK was assembled. A follow-up run for commit fb7c2cedbb3dc3651749f17a58dcde65798f92b9 is pending.
+- Android source validation run 52760391795 on commit 70e7584d5731211dd3ed20c1fdda3e9ede7dbc4d: **Kotlin compilation and JVM unit tests passed** (`:app:compileDebugKotlin` + `:app:testDebugUnitTest`, BUILD SUCCESSFUL). This includes Workspace path traversal/symlink tests and the Studio rendered-preview canvas. No APK was assembled.
 - **Still NOT VERIFIED:** physical-device install/runtime; actual live-provider tool calls and billing; real on-device media acquisition/render/QC/export/restart recovery; ARM64 APK packaging after this work.
 - **Remaining architecture blocker:** current private runtime is still a pinned Termux bootstrap, not the required Debian ARM64 root filesystem under PRoot. Do not claim Debian acceptance.
-- **Remaining product gaps:** full professional timeline/compositing/effects/masks/keyframes controls and richer preview experience are incomplete; Research/Content Learning remain backend capabilities with no standalone page by design; live device validation is still required.
+- **Remaining product gaps:** Studio still lacks complete professional compositing, masks, keyframes, effects, color and image-editing controls; its canvas displays generated media previews but is not yet a full interactive multi-format composition monitor. Research/Content Learning remain backend capabilities with no standalone page by design; live device validation is still required.
 
 ## 2026-12-29 historical implementation checkpoint (Conversation, legacy standalone Studio, durable agent runs)
 
