@@ -173,20 +173,6 @@ fun AppShell(
                 else goRoot(StudioRoute.Home)
             }
 
-            is StudioRoute.Chat -> {
-                if (stack.size > 1) {
-                    stack.removeAt(stack.lastIndex)
-                } else {
-                    val now = System.currentTimeMillis()
-                    if (now - exitArmedAt < 2000L) {
-                        (context as? android.app.Activity)?.finish()
-                    } else {
-                        exitArmedAt = now
-                        Toast.makeText(context, "Tekan sekali lagi untuk keluar", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-
             is StudioRoute.Home -> {
                 val now = System.currentTimeMillis()
                 if (now - exitArmedAt < 2000L) {
@@ -367,12 +353,6 @@ fun AppShell(
                             push(StudioRoute.CsNextWorkspace(workspaceId))
                         }
                     },
-                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
-                    onOpenSettings = { push(StudioRoute.Settings) },
-                )
-
-                is StudioRoute.Chat -> ChatScreen(
-                    onOpenWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
                     onNavigateToExtensions = { push(StudioRoute.Extensions) },
                     onOpenSettings = { push(StudioRoute.Settings) },
                 )
