@@ -1,3 +1,5 @@
+import io
+import json
 import unittest
 from unittest.mock import patch
 
@@ -351,6 +353,38 @@ class ProviderTierTests(unittest.TestCase):
         )
         self.assertIsNone(route)
 
+
+    def test_nvidia_catalog_is_discovered_but_capabilities_and_free_tier_are_not_guessed(self):
+        cfg = pc.default_config()
+        cfg["keys"]["nvidia"] = "test-key"
+        response = {
+            "data": [
+                {"id": "nvidia/test-chat-model", "name": "Test chat model", "context_length": 65536},
+                {"id": "nvidia/test-embedding-model", "name": "Embedding model"},
+            ]
+        }
+        requests = []
+
+        def fake_urlopen(request, timeout=15):
+            requests.append(request)
+            return io.BytesIO(json.dumps(response).encode("utf-8"))
+
+        with patch.object(pc, "load_config", return_value=cfg), \\
+             patch.object(pc, "save_config", return_value=True), \\
+             patch.object(pc.urllib.request, "urlopen", side_effect=fake_urlopen):
+            result = pc.verify_and_fetch_models("nvidia", probe_inference=False)
+
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(requests[0].full_url, "https://integrate.api.nvidia.com/v1/models")
+        self.assertEqual(requests[0].get_header("Authorization"), "Bearer test-key")
+        discovered = result["models"][0]
+        self.assertEqual(discovered["id"], "nvidia/test-chat-model")
+        self.assertFalse(discovered["free"])
+        self.assertFalse(discovered["auto_free"])
+        self.assertFalse(discovered["capabilities"]["tools"])
+        self.assertFalse(discovered["capabilities"]["multimodal"])
+        self.assertEqual(discovered["billing_tier_status"], "trial")
 
     def test_openrouter_free_router_does_not_claim_unverified_tool_or_vision_support(self):
         cfg = pc.default_config()
