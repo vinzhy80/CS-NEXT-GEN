@@ -4840,6 +4840,7 @@ const server = http.createServer(async (req, res) => {
         conversation_id: decodeURIComponent(csNextConversationMessagesMatch[2]),
         limit: Number(parsedUrl.searchParams.get('limit') || 100),
         since_seq: Number(parsedUrl.searchParams.get('since_seq') || 0),
+        tail: parsedUrl.searchParams.get('tail') === 'true',
       });
       return sendJson(res, result.status === 'ok' ? 200 : 400, result);
     } catch (e) {
