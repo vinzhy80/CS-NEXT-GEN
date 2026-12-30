@@ -152,6 +152,16 @@ class AgentServiceTests(unittest.TestCase):
         self.assertIn("Hasil dokumentasi", run["messages"][1]["content"])
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
+    def test_remote_mcp_tool_errors_are_not_returned_as_successful_text(self):
+        from engine.mcp_client import call_tool
+        response = {"result": {"isError": True, "content": [{"type": "text", "text": "Invalid scoped arguments"}]}}
+        with patch("engine.mcp_client.load_mcp_config", return_value={
+            "servers": {"demo": {"url": "https://mcp.example.test"}}
+        }), patch("engine.mcp_client._send_jsonrpc", return_value=response):
+            result = call_tool("demo", "search")
+        self.assertTrue(result.startswith("[ERR MCP]"), result)
+        self.assertIn("Invalid scoped arguments", result)
+
     def test_mcp_function_names_are_provider_safe_and_resolve_to_original_tool(self):
         from engine.mcp_client import get_server_tools, parse_mcp_tool_name
         with patch("engine.mcp_client._send_jsonrpc", side_effect=[
