@@ -487,7 +487,10 @@ private fun StudioSessionDetail(
                     ) { Text(if (renderingId == compositionId) "Merender..." else "Render") }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     listOf("video", "audio", "image", "text", "graphics").forEach { type ->
                         TextButton(
                             enabled = !studioBusy,
@@ -655,49 +658,54 @@ private fun StudioSessionDetail(
                                 }
                             }
                         }
-                        assets.filter { asset ->
-                            val kind = asset.optString("asset_type").lowercase()
-                            when (trackType) {
-                                "video" -> kind == "video" || kind == "image" || kind == "graphic"
-                                "audio" -> kind == "audio"
-                                "image" -> kind == "image" || kind == "graphic"
-                                "text", "captions" -> false
-                                "graphics" -> kind == "image" || kind == "graphic"
-                                else -> false
-                            }
-                        }.forEach { asset ->
-                            TextButton(
-                                enabled = !compositionActionBusy,
-                                onClick = {
-                                    scope.launch {
-                                        compositionActionBusy = true
-                                        error = null
-                                        try {
-                                            val kind = asset.optString("asset_type").lowercase()
-                                            val clipType = if (kind == "graphic") "graphic" else kind
-                                            val startAt = (0 until clips.length()).mapNotNull { idx ->
-                                                clips.optJSONObject(idx)?.let { it.optLong("start_ms") + it.optLong("duration_ms") }
-                                            }.maxOrNull() ?: 0L
-                                            StudioRepository.studioCompositionAction(
-                                                session.id, compositionId,
-                                                JSONObject().put("studio_action", "clip.add")
-                                                    .put("track_id", trackId)
-                                                    .put("clip_type", clipType)
-                                                    .put("asset_id", asset.optString("id"))
-                                                    .put("title", asset.optString("title").ifBlank { "Aset" })
-                                                    .put("start_ms", startAt)
-                                                    .put("duration_ms", asset.optLong("duration_ms").takeIf { it > 0 } ?: 5000L),
-                                            )
-                                            status = "Aset ditambahkan ke timeline."
-                                            refresh()
-                                        } catch (e: Exception) {
-                                            error = e.message ?: "Aset tidak dapat dimasukkan ke timeline."
-                                        } finally {
-                                            compositionActionBusy = false
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            assets.filter { asset ->
+                                val kind = asset.optString("asset_type").lowercase()
+                                when (trackType) {
+                                    "video" -> kind == "video" || kind == "image" || kind == "graphic"
+                                    "audio" -> kind == "audio"
+                                    "image" -> kind == "image" || kind == "graphic"
+                                    "text", "captions" -> false
+                                    "graphics" -> kind == "image" || kind == "graphic"
+                                    else -> false
+                                }
+                            }.forEach { asset ->
+                                TextButton(
+                                    enabled = !compositionActionBusy,
+                                    onClick = {
+                                        scope.launch {
+                                            compositionActionBusy = true
+                                            error = null
+                                            try {
+                                                val kind = asset.optString("asset_type").lowercase()
+                                                val clipType = if (kind == "graphic") "graphic" else kind
+                                                val startAt = (0 until clips.length()).mapNotNull { idx ->
+                                                    clips.optJSONObject(idx)?.let { it.optLong("start_ms") + it.optLong("duration_ms") }
+                                                }.maxOrNull() ?: 0L
+                                                StudioRepository.studioCompositionAction(
+                                                    session.id, compositionId,
+                                                    JSONObject().put("studio_action", "clip.add")
+                                                        .put("track_id", trackId)
+                                                        .put("clip_type", clipType)
+                                                        .put("asset_id", asset.optString("id"))
+                                                        .put("title", asset.optString("title").ifBlank { "Aset" })
+                                                        .put("start_ms", startAt)
+                                                        .put("duration_ms", asset.optLong("duration_ms").takeIf { it > 0 } ?: 5000L),
+                                                )
+                                                status = "Aset ditambahkan ke timeline."
+                                                refresh()
+                                            } catch (e: Exception) {
+                                                error = e.message ?: "Aset tidak dapat dimasukkan ke timeline."
+                                            } finally {
+                                                compositionActionBusy = false
+                                            }
                                         }
-                                    }
-                                },
-                            ) { Text("+ ${asset.optString("title").ifBlank { "Aset" }}") }
+                                    },
+                                ) { Text("+ ${asset.optString("title").ifBlank { "Aset" }}") }
+                            }
                         }
                     }
                 }
