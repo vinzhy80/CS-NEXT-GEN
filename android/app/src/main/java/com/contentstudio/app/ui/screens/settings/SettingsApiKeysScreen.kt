@@ -96,6 +96,7 @@ private fun providerLabel(pid: String): String = when (pid) {
     "groq" -> "Groq Cloud"
     "cerebras" -> "Cerebras"
     "openrouter" -> "OpenRouter"
+    "nvidia" -> "NVIDIA NIM (Trial)"
     "custom" -> "Endpoint Kustom"
     else -> pid
 }
@@ -105,6 +106,7 @@ private fun keyHint(pid: String): String = when (pid) {
     "groq" -> "gsk_..."
     "cerebras" -> "csk-..."
     "openrouter" -> "sk-or-v1-..."
+    "nvidia" -> "nvapi-..."
     "custom" -> "sk-..."
     else -> "API Key"
 }
