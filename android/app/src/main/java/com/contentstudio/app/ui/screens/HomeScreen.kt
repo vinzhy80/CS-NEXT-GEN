@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,19 +40,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.contentstudio.app.runtime.ChatController
+import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioRepository
+import kotlinx.coroutines.launch
 import com.contentstudio.app.ui.theme.StudioPalette
 
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    onOpenChat: () -> Unit,
     onOpenWorkspace: () -> Unit,
-    onOpenConversation: (String, String) -> Unit,
+    onOpenConversation: (String, String, String) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val colors = StudioPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val activeWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
+    val activeConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    var openingConversation by remember { mutableStateOf(false) }
     val workspaces by StudioRepository.csNextWorkspaces.collectAsState()
     val conversations by StudioRepository.csNextConversations.collectAsState()
     var prompt by remember { mutableStateOf("") }
@@ -60,6 +69,57 @@ fun HomeScreen(
         runCatching {
             StudioRepository.refreshCsNextWorkspaces().forEach { workspace ->
                 runCatching { StudioRepository.refreshCsNextConversations(workspace.id) }
+            }
+        }
+    }
+
+    fun openWorkspaceConversation(createNew: Boolean, initialPrompt: String = "") {
+        if (openingConversation) return
+        openingConversation = true
+        scope.launch {
+            try {
+                var availableWorkspaces = StudioRepository.refreshCsNextWorkspaces()
+                var workspace = availableWorkspaces.firstOrNull { it.id == activeWorkspaceId }
+                    ?: availableWorkspaces.firstOrNull()
+                if (workspace == null) {
+                    StudioRepository.createCsNextWorkspace("Workspace Utama")
+                    availableWorkspaces = StudioRepository.refreshCsNextWorkspaces()
+                    workspace = availableWorkspaces.firstOrNull()
+                        ?: throw IllegalStateException("Workspace baru tidak berhasil dibuat")
+                }
+
+                val existing = StudioRepository.refreshCsNextConversations(workspace.id)
+                val active = existing.firstOrNull { it.id == activeConversationId }
+                val selected = if (!createNew && active != null) {
+                    active
+                } else if (!createNew && existing.isNotEmpty()) {
+                    existing.first()
+                } else {
+                    val title = initialPrompt.trim().take(64).ifBlank { "Conversation baru" }
+                    val created = StudioRepository.createCsNextConversation(
+                        workspaceId = workspace.id,
+                        title = title,
+                        brief = "",
+                    )
+                    val refreshed = StudioRepository.refreshCsNextConversations(workspace.id)
+                    val createdId = created?.optString("id").orEmpty()
+                    refreshed.firstOrNull { it.id == createdId }
+                        ?: refreshed.firstOrNull { it.title == title }
+                        ?: refreshed.firstOrNull()
+                        ?: throw IllegalStateException("Conversation baru tidak berhasil dibuat")
+                }
+
+                LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspace.id, selected.id)
+                onOpenConversation(workspace.id, selected.id, initialPrompt.trim())
+            } catch (error: Exception) {
+                Toast.makeText(
+                    context,
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Conversation tidak dapat dibuka. Coba lagi.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                openingConversation = false
             }
         }
     }
@@ -148,8 +208,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .clickable {
-                            ChatController.startNewSession()
-                            onOpenChat()
+                            openWorkspaceConversation(createNew = true)
                         }
                         .padding(horizontal = 9.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -164,16 +223,17 @@ fun HomeScreen(
                         .background(colors.action)
                         .clickable {
                             val text = prompt.trim()
-                            if (text.isNotEmpty()) ChatController.setDraftPrompt(text)
-                            else ChatController.startNewSession()
+                            openWorkspaceConversation(
+                                createNew = text.isBlank(),
+                                initialPrompt = text,
+                            )
                             prompt = ""
-                            onOpenChat()
                         }
                         .padding(horizontal = 15.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mulai chat", color = colors.onAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (openingConversation) "Membuka…" else "Mulai chat", color = colors.onAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(7.dp))
                         Icon(Icons.Outlined.ArrowForward, contentDescription = null, tint = colors.onAction, modifier = Modifier.size(16.dp))
                     }
@@ -215,7 +275,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onOpenConversation(workspace.id, conversation.id) }
+                        .clickable { onOpenConversation(workspace.id, conversation.id, "") }
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
