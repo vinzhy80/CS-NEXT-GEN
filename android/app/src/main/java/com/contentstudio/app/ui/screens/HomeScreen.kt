@@ -1,7 +1,10 @@
 package com.contentstudio.app.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,10 +13,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +41,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
+import com.contentstudio.app.runtime.ChatController
 import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioRepository
+import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.contentstudio.app.ui.theme.StudioPalette
 
 @Composable
 fun HomeScreen(
@@ -60,10 +67,12 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val activeWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
     val activeConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
-    var openingConversation by remember { mutableStateOf(false) }
+    val runningSessionIds by ChatController.runningSessionIds.collectAsState()
     val workspaces by StudioRepository.csNextWorkspaces.collectAsState()
     val conversations by StudioRepository.csNextConversations.collectAsState()
     var prompt by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("Semua") }
+    var openingConversation by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
@@ -73,13 +82,13 @@ fun HomeScreen(
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
-                    // Keep the last known-good Home list; retry when the user opens the Workspace.
+                    // Keep the last known-good conversation list.
                 }
             }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
-            // A failed refresh must not turn Home into a crash or a false empty state.
+            // Home remains usable with the last successful snapshot.
         }
     }
 
@@ -136,197 +145,400 @@ fun HomeScreen(
         }
     }
 
+    val activeWorkspace = workspaces.firstOrNull { it.id == activeWorkspaceId }
+    val activeConversation = conversations[activeWorkspaceId]
+        .orEmpty()
+        .firstOrNull { it.id == activeConversationId }
     val recent = remember(workspaces, conversations) {
         workspaces.flatMap { workspace ->
             conversations[workspace.id].orEmpty().map { conversation ->
                 Triple(workspace, conversation, conversation.title.ifBlank { "Conversation baru" })
             }
-        }.take(8)
+        }.sortedByDescending { it.second.updatedAt }
+            .take(12)
+    }
+    val visibleRecent = remember(recent, filter) {
+        when (filter) {
+            "Aktif" -> recent.filter { it.second.status.equals("active", ignoreCase = true) }
+            "Draft" -> recent.filter { it.second.status.equals("draft", ignoreCase = true) }
+            else -> recent
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.bg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
+            .background(colors.bg),
     ) {
-        Row(
+        Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(top = 24.dp, bottom = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp),
         ) {
-            Column {
-                Text("BERANDA", color = colors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
-                Text("Content Studio", color = colors.textPrimary, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Box(
+            Row(
                 modifier = Modifier
-                    .size(40.dp)
+                    .fillMaxWidth()
+                    .padding(top = 20.dp, bottom = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text(
+                        "Beranda",
+                        color = colors.textPrimary,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Aktivitas dan percakapan",
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    HomeIconAction(
+                        icon = Icons.Outlined.Add,
+                        label = "Conversation baru",
+                        colors = colors,
+                        onClick = { openWorkspaceConversation(createNew = true) },
+                    )
+                    HomeIconAction(
+                        icon = Icons.Outlined.Settings,
+                        label = "Pengaturan",
+                        colors = colors,
+                        onClick = onOpenSettings,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(colors.surface)
-                    .clickable(onClick = onOpenSettings),
-                contentAlignment = Alignment.Center
+                    .clickable(onClick = onOpenWorkspace)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Pengaturan", tint = colors.textPrimary)
+                Icon(
+                    Icons.Outlined.FolderOpen,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(19.dp),
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 10.dp),
+                ) {
+                    Text(
+                        "WORKSPACE AKTIF",
+                        color = colors.textMuted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp,
+                    )
+                    Text(
+                        activeWorkspace?.name ?: "Pilih Workspace",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    if (activeConversation != null) "Conversation aktif" else "Kelola",
+                    color = colors.textMuted,
+                    fontSize = 10.sp,
+                )
+                Icon(
+                    Icons.Outlined.ArrowForward,
+                    contentDescription = "Buka Workspace",
+                    tint = colors.textMuted,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(15.dp),
+                )
             }
-        }
 
-        Text("Mulai dari ide.", color = colors.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            "Jelaskan hasil yang ingin dibuat. AI akan membantu menentukan langkah dan bahan yang diperlukan.",
-            color = colors.textMuted,
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
-            modifier = Modifier.padding(top = 7.dp, bottom = 16.dp)
-        )
+            if (runningSessionIds.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.successText),
+                    )
+                    Text(
+                        "AI sedang bekerja · ${runningSessionIds.size} sesi",
+                        color = colors.successText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 23.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "Percakapan",
+                    color = colors.textPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Lihat Workspace",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenWorkspace)
+                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                listOf("Semua", "Aktif", "Draft").forEach { option ->
+                    val selected = filter == option
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (selected) colors.pill else colors.surface)
+                            .clickable { filter = option }
+                            .padding(horizontal = 13.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            option,
+                            color = if (selected) colors.textPrimary else colors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+
+            if (visibleRecent.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 25.dp, bottom = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(23.dp),
+                    )
+                    Text(
+                        if (recent.isEmpty()) "Belum ada Conversation" else "Tidak ada Conversation pada filter ini",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(top = 9.dp),
+                    )
+                    Text(
+                        if (recent.isEmpty()) "Mulai dari kolom pesan di bawah. Conversation akan tersimpan di Workspace." else "Pilih Semua untuk melihat percakapan lainnya.",
+                        color = colors.textMuted,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            } else {
+                visibleRecent.forEach { (workspace, conversation, title) ->
+                    val status = when (conversation.status.lowercase()) {
+                        "active" -> "Aktif"
+                        "completed" -> "Selesai"
+                        "archived" -> "Arsip"
+                        else -> "Draft"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onOpenConversation(workspace.id, conversation.id, "")
+                            }
+                            .padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surface),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.ChatBubbleOutline,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 11.dp, end = 8.dp),
+                        ) {
+                            Text(
+                                title,
+                                color = colors.textPrimary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "${workspace.name} · $status",
+                                color = colors.textMuted,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
+                        }
+                        Icon(
+                            Icons.Outlined.ArrowForward,
+                            contentDescription = "Buka Conversation",
+                            tint = colors.textMuted,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.border),
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .padding(14.dp)
+                .background(colors.bg)
+                .padding(horizontal = 15.dp, vertical = 9.dp),
         ) {
-            BasicTextField(
-                value = prompt,
-                onValueChange = { prompt = it },
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(82.dp),
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    color = colors.textPrimary,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.action),
-                decorationBox = { inner ->
-                    Box {
-                        if (prompt.isBlank()) {
-                            Text("Apa yang ingin kamu buat atau cari?", color = colors.textMuted, fontSize = 15.sp)
-                        }
-                        inner()
-                    }
-                }
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(17.dp))
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
+                HomeIconAction(
+                    icon = Icons.Outlined.Add,
+                    label = "Conversation baru",
+                    colors = colors,
+                    onClick = { openWorkspaceConversation(createNew = true) },
+                    compact = true,
+                )
+                BasicTextField(
+                    value = prompt,
+                    onValueChange = { prompt = it },
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            openWorkspaceConversation(createNew = true)
+                        .weight(1f)
+                        .padding(horizontal = 10.dp)
+                        .heightIn(min = 38.dp, max = 100.dp),
+                    textStyle = TextStyle(
+                        color = colors.textPrimary,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                    ),
+                    cursorBrush = SolidColor(colors.action),
+                    maxLines = 4,
+                    decorationBox = { inner ->
+                        Box {
+                            if (prompt.isBlank()) {
+                                Text(
+                                    "Tulis apa yang ingin dikerjakan…",
+                                    color = colors.textMuted,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            inner()
                         }
-                        .padding(horizontal = 9.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Chat baru", color = colors.textMuted, fontSize = 12.sp)
-                }
+                    },
+                )
                 Box(
                     modifier = Modifier
+                        .size(38.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.action)
-                        .clickable {
+                        .clickable(enabled = !openingConversation) {
                             val text = prompt.trim()
                             openWorkspaceConversation(
                                 createNew = text.isBlank(),
                                 initialPrompt = text,
                             )
                             prompt = ""
-                        }
-                        .padding(horizontal = 15.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (openingConversation) "Membuka…" else "Mulai chat", color = colors.onAction, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(7.dp))
-                        Icon(Icons.Outlined.ArrowForward, contentDescription = null, tint = colors.onAction, modifier = Modifier.size(16.dp))
-                    }
+                    Icon(
+                        Icons.Outlined.ArrowForward,
+                        contentDescription = if (openingConversation) "Membuka Conversation" else "Kirim pesan",
+                        tint = colors.onAction,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 28.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Conversation terbaru", color = colors.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "Semua",
-                color = colors.action,
-                fontSize = 12.sp,
-                modifier = Modifier.clickable(onClick = onOpenWorkspace).padding(5.dp)
+                "Conversation tersimpan dalam Workspace aktif",
+                color = colors.textMuted,
+                fontSize = 9.sp,
+                modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
         }
+    }
+}
 
-        if (recent.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surface)
-                    .clickable(onClick = onOpenWorkspace)
-                    .padding(16.dp)
-            ) {
-                Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
-                Text("Belum ada Conversation", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 9.dp))
-                Text("Buat Workspace dan Conversation untuk menyimpan proses konten.", color = colors.textMuted, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
-            }
-        } else {
-            recent.forEach { (workspace, conversation, title) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenConversation(workspace.id, conversation.id, "") }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(colors.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(18.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                        Text(title, color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(workspace.name, color = colors.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
-                    }
-                    Icon(Icons.Outlined.ArrowForward, contentDescription = "Buka Conversation", tint = colors.textMuted, modifier = Modifier.size(17.dp))
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.pill))
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 22.dp, bottom = 28.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(onClick = onOpenWorkspace)
-                .background(colors.surface)
-                .padding(15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Workspace", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text("Kelola identitas konten dan Conversation.", color = colors.textMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
-            }
-            Icon(Icons.Outlined.ArrowForward, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(17.dp))
-        }
+@Composable
+private fun HomeIconAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    colors: com.contentstudio.app.ui.theme.StudioColors,
+    onClick: () -> Unit,
+    compact: Boolean = false,
+) {
+    Box(
+        modifier = Modifier
+            .size(if (compact) 38.dp else 38.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(if (compact) colors.pill else colors.surface)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
