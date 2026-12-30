@@ -52,7 +52,7 @@ fun CsNextWorkspaceDetailsScreen(
     onBack: () -> Unit,
     onOpenChat: (String?) -> Unit,
     onOpenStudio: (String) -> Unit = {},
-)
+) {
     val colors = StudioPalette.current
     val conversationMap by StudioRepository.csNextConversations.collectAsState()
     val conversations = conversationMap[workspaceId].orEmpty()
