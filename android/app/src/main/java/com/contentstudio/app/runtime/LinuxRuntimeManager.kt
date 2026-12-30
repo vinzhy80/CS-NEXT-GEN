@@ -2090,23 +2090,20 @@ object LinuxRuntimeManager {
     }
 
     fun getWorkspaceFile(workspaceName: String, relPath: String): File {
-        return File(getWorkspaceDir(workspaceName), relPath)
+        return resolveWorkspaceFilePath(getWorkspaceDir(workspaceName), relPath, requireExistingFile = false)
     }
 
     fun getWorkspaceFile(context: Context, workspaceName: String, relPath: String): File {
-        return File(getWorkspaceDir(context, workspaceName), relPath)
+        return resolveWorkspaceFilePath(getWorkspaceDir(context, workspaceName), relPath, requireExistingFile = false)
     }
 
     fun readWorkspaceTextFile(workspace: String, relPath: String): Result<String> {
         return runCatching {
-            val wsDir = getWorkspaceDir(workspace).canonicalFile
-            val targetFile = File(wsDir, relPath).canonicalFile
-            if (!targetFile.path.startsWith(wsDir.path)) {
-                error("Akses file di luar workspace dilarang")
-            }
-            if (!targetFile.exists() || !targetFile.isFile) {
-                error("File tidak ditemukan")
-            }
+            val targetFile = resolveWorkspaceFilePath(
+                getWorkspaceDir(workspace),
+                relPath,
+                requireExistingFile = true,
+            )
             targetFile.readText(Charsets.UTF_8)
         }
     }
@@ -2118,16 +2115,12 @@ object LinuxRuntimeManager {
 
     fun deleteWorkspaceFile(workspace: String, relPath: String): Boolean {
         return try {
-            val wsDir = getWorkspaceDir(workspace).canonicalFile
-            val targetFile = File(wsDir, relPath).canonicalFile
-            if (!targetFile.path.startsWith(wsDir.path)) {
-                return false
-            }
-            if (targetFile.exists() && targetFile.isFile) {
-                targetFile.delete()
-            } else {
-                false
-            }
+            val targetFile = resolveWorkspaceFilePath(
+                getWorkspaceDir(workspace),
+                relPath,
+                requireExistingFile = true,
+            )
+            targetFile.delete()
         } catch (_: Exception) {
             false
         }
