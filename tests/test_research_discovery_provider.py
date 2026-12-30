@@ -136,8 +136,10 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         self.assertEqual(result["results"][0]["title"], "Example story")
         self.assertEqual(result["results"][0]["url"], "https://example.org/story")
 
+    @patch("engine.research_discovery._search_web")
     @patch("engine.research_discovery._get_json")
-    def test_auto_search_combines_public_information_indexes(self, get_json):
+    def test_auto_search_combines_public_information_indexes(self, get_json, search_web):
+        search_web.return_value = {"results": [{"url": "https://example.org/web", "title": "Web result"}]}
         get_json.side_effect = [
             {"query":{"search":[{"pageid":1,"title":"Wiki topic","snippet":"Wiki summary"}]}},
             {"message":{"items":[{"DOI":"10.1234/paper","title":["Research paper"],"publisher":"Journal"}]}},
@@ -146,8 +148,8 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         ]
         result = search_public_sources("creator economy", provider="auto", limit=3)
         self.assertEqual(result["provider"], "multi-index")
-        self.assertEqual(set(result["providers"]), {"wikipedia","crossref","openalex"})
-        self.assertEqual(len(result["results"]), 3)
+        self.assertEqual(set(result["providers"]), {"web","wikipedia","crossref","openalex"})
+        self.assertEqual(len(result["results"]), 4)
 
     def test_unknown_provider_and_invalid_limits_are_rejected(self):
         with self.assertRaises(WorkspaceError):
