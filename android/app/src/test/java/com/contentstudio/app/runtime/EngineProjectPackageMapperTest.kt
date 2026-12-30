@@ -108,6 +108,7 @@ class EngineProjectPackageMapperTest {
             .getJSONObject("video_settings").getString("lens"))
         assertFalse(dna.has("core_dna"))
         assertFalse(dna.has("creative_dna"))
+        assertTrue(dna.toString().toByteArray(Charsets.UTF_8).size < 32 * 1024)
     }
 
     @Test
