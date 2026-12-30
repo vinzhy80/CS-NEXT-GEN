@@ -813,6 +813,8 @@ def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
                 continue
             names.add(name)
             allowed.append({"type": "function", "function": function})
+            if len(allowed) >= 24:
+                break
     except Exception as exc:
         print(f"[!] Warning MCP: {exc}", file=sys.stderr, flush=True)
     return allowed, names
