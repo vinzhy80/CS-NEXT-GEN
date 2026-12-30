@@ -35,7 +35,12 @@ internal class ProotRuntimeLauncher(context: Context) {
         }
 
         override fun onLost(network: Network) {
-            writeResolvConf(emptyList())
+            // A replacement default network may already be active by the time
+            // this callback arrives. Resolve DNS from the current default
+            // network instead of briefly forcing the guest offline.
+            val active = connectivityManager?.activeNetwork
+            val dns = active?.let { connectivityManager?.getLinkProperties(it)?.dnsServers }.orEmpty()
+            writeResolvConf(dns)
         }
     }
 
