@@ -1053,7 +1053,7 @@ def _base_system_prompt(mode: str = "director", current_instruction: str = "") -
         "Sesuaikan ide, hook, struktur, pacing, panjang, gaya visual, tipografi, audio, dan metadata dengan brief, audiens, platform, dan materi. Tidak ada preset kreatif yang wajib untuk semua konten.\n"
         "Riset dapat digunakan pada tahap mana pun saat fakta atau informasi eksternal memengaruhi hasil. Jangan mengarang fakta, sumber, statistik, atau hasil.\n"
         "Jika pengguna meminta mencari/mencarikan video, footage, atau media publik berdasarkan kata kunci, WAJIB gunakan search_stock_media dengan media_type yang sesuai dan source='auto' sebelum menjawab. Jangan mengklaim tidak punya akses web atau meminta pengguna mengirim tautan jika pencarian kata kunci sudah cukup. Untuk analisis video tertentu, gunakan URL/lampiran yang diberikan. Jika pencarian gagal atau tidak menemukan hasil, sampaikan status sebenarnya dan coba sumber alternatif yang tersedia; jangan mengarang hasil.\n"
-        "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Conversation yang tepat. Conversation adalah unit kerja durable di dalam Workspace; gunakan list_conversations/create_conversation dan conversation_id. Sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
+        "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Conversation yang tepat. Conversation adalah unit kerja durable di dalam Workspace; gunakan list_conversations/create_conversation dan conversation_id. Untuk editing Studio, bind sesi tunggal secara idempotent dengan bind_studio_session_to_conversation pada Workspace/Conversation aktif, lalu gunakan studio_id hasilnya untuk aset, komposisi, clip, track, captions, render, dan verifikasi. Jangan membuat sesi Studio mandiri atau percakapan AI Studio terpisah; seluruh instruksi dan balasan tetap berada di Conversation aktif. Sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
         "Analisis referensi untuk mengambil teknik dan pola, lalu buat karya orisinal; jangan menyalin ekspresi atau mengulang topik referensi secara otomatis.\n"
         "Jangan memaksakan tahapan, format jawaban, checklist, approval, atau prosedur internal yang tidak diperlukan. Persetujuan akhir tetap diperlukan sebelum publikasi eksternal.\n"
         "Jangan gunakan template jawaban generik, pembuka/penutup baku, atau checklist berulang. Pilih bentuk respons berdasarkan tujuan, konteks, dan hasil yang benar-benar diminta.\n"
@@ -1162,8 +1162,14 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "list_conversations", "create_conversation", "get_conversation", "update_conversation",
                 "list_conversation_messages", "append_conversation_message", "migrate_legacy_projects",
                 "list_conversation_outputs", "list_assets",
-                # Studio editing is controlled by the contextual editor UI. The
-                # Conversation agent must not create a second Studio session/chat.
+                # Studio editing uses one idempotently bound session inside this
+                # Workspace/Conversation. Never create a standalone session or Studio chat.
+                "bind_studio_session_to_conversation",
+                "list_studio_assets", "get_studio_asset",
+                "list_studio_compositions", "create_studio_composition",
+                "get_studio_composition", "update_studio_composition",
+                "studio_composition_action", "studio_captions",
+                "studio_render_timeline", "studio_verify_render", "studio_render_media",
                 "discover_sources", "discover_media", "capture_reference",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
@@ -1195,6 +1201,31 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "caption_action": {"type": "string"},
             "render_operation": {"type": "string"},
             "studio_status": {"type": "string"},
+            "asset_id": {"type": "string"},
+            "asset_type": {"type": "string", "enum": ["video", "image", "audio", "graphic", "document"]},
+            "verify_file": {"type": "boolean"},
+            "data": {"type": "object"},
+            "clip_type": {"type": "string", "enum": ["video", "audio", "image", "text", "graphic"]},
+            "start_ms": {"type": "integer"},
+            "duration_ms": {"type": "integer"},
+            "source_in_ms": {"type": "integer"},
+            "source_out_ms": {"type": "integer"},
+            "properties": {"type": "object"},
+            "keyframes": {"type": "array", "items": {"type": "object"}},
+            "transition_in": {"type": ["string", "object"]},
+            "transition_out": {"type": ["string", "object"]},
+            "at_ms": {"type": "integer"},
+            "ripple": {"type": "boolean"},
+            "target_track_id": {"type": "string"},
+            "position": {"type": "integer"},
+            "track_type": {"type": "string", "enum": ["video", "audio", "image", "text", "graphics", "captions"]},
+            "order": {"type": "integer"},
+            "enabled": {"type": "boolean"},
+            "muted": {"type": "boolean"},
+            "locked": {"type": "boolean"},
+            "gain_db": {"type": "number"},
+            "fade_in_ms": {"type": "integer"},
+            "fade_out_ms": {"type": "integer"},
             "asset_ids": {"type": "array", "items": {"type": "string"}},
             "edit_ids": {"type": "array", "items": {"type": "string"}},
             "content_ids": {"type": "array", "items": {"type": "string"}},
