@@ -50,7 +50,7 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
     """Load user-enabled remote MCP tools, excluding unsafe and unforwardable modalities."""
     try:
         from engine.mcp_client import get_all_mcp_tools
-        raw_tools = get_all_mcp_tools()
+        raw_tools = get_all_mcp_tools(include_annotations=True)
     except Exception:
         return {}
     blocked = (
