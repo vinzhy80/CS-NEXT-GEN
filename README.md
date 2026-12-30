@@ -17,7 +17,7 @@ The product supports many content types, genres, platforms and formats. No examp
 
 The primary deliverable is a native Kotlin/Jetpack Compose APK with an app-private ARM64 Linux userspace. The current implementation is built from the pinned Termux bootstrap and Termux packages; it is not a Debian root filesystem. The embedded Node bridge, Python engine and persistent render worker run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app. A true Debian rootfs remains a separate requirement if Debian itself is mandatory.
 
-The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Conversation screens, provider settings, Gallery and production screens are under `android/`. The current standalone Studio tab/session UI is legacy implementation that must be replaced by Workspace-contextual editing surfaces. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
+The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Conversation screens, provider settings, Gallery and production screens are under `android/`. Studio is opened from a selected Workspace Conversation. The Android editor binds to that Conversation's existing asset and composition storage; its separate assistant pane is hidden in integrated mode. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
 
 ## AI and provider policy
 
@@ -56,7 +56,7 @@ GitHub Actions:
 
 The repository combines:
 - Current CS provider hub, model registry, usage tracking, task router, local bridge CLI, media search/acquisition, asset workers and production runtime.
-- CS-next Workspace/Conversation and standalone Studio persistence, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, durable agent runs, render queue, QC, knowledge, account metadata and export packages.
+- CS-next Workspace/Conversation persistence, Conversation-bound editing-session metadata, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, durable agent runs, render queue, QC, knowledge, account metadata and export packages.
 - A CS-owned bounded agent orchestrator core with approval gates and durable run records. The current Android Chat execution path remains `llm_hub.py`/`studio_cli.py`; the standalone orchestrator is a separate backend component.
 
 Cybara is not a runtime dependency. Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.
@@ -71,6 +71,6 @@ Source integration and build automation are present, but do not infer a successf
 - Beranda is a real home surface with an integrated, readable assistant conversation, composer, active context and relevant content/preview surface.
 - A Workspace owns its durable Conversation, DNA, references, research context and production artifacts. Conversation must never become an isolated chat that loses Workspace context.
 - Research and Content Learning are backend capabilities. Their findings and evidence appear in the relevant Conversation/Workspace context, not as a separate Research page.
-- Studio remains a standalone editing/post-production workspace with its own editing conversation and visual controls.
+- Studio is a contextual editor opened from the active Workspace Conversation. It has visual editing controls and previews, but no separate Studio Chat or independent production context.
 - The target is a new CS-NEXT-GEN mobile creative workspace, not a restoration of the old CS UI or an earlier CS-NEXT-GEN UI. Old implementations are used only to identify lost capabilities and regressions.
 - Production is flexible and intent-driven; narration, subtitles, scripts, music, presenters and scenes are optional when the requested deliverable does not require them.
