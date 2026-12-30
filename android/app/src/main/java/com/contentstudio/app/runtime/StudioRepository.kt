@@ -259,6 +259,35 @@ object StudioRepository {
         response.optJSONObject("result")
     }
 
+    suspend fun importCsNextWorkspace(
+        name: String,
+        description: String,
+        dna: JSONObject,
+        conversationTitle: String,
+        brief: String,
+        context: JSONObject,
+        archiveBase64: String,
+        archiveSha256: String,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.postBlocking(
+            "/csnext/imports",
+            JSONObject()
+                .put("name", name)
+                .put("description", description)
+                .put("dna", dna)
+                .put("conversation_title", conversationTitle)
+                .put("brief", brief)
+                .put("context", context)
+                .put("archive_base64", archiveBase64)
+                .put("archive_sha256", archiveSha256),
+            timeoutMs = 90_000,
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshCsNextWorkspaces()
+        response.optJSONObject("result")
+            ?: throw IllegalStateException("Bridge tidak mengembalikan hasil impor Workspace")
+    }
+
     suspend fun getCsNextWorkspace(workspaceId: String): JSONObject? = withContext(Dispatchers.IO) {
         val response = StudioApiClient.getBlocking("/csnext/workspaces/${Uri.encode(workspaceId)}")
         if (!response.isOk) throw IllegalStateException(response.error)
