@@ -1,6 +1,6 @@
-# Android PRoot runtime build and acceptance
+# Legacy Termux PRoot build record — superseded target
 
-Status: **Android ARM64 binary build and ELF checks PASS; device execution not yet accepted**.
+Status: **REFERENCE/FALLBACK ONLY. Do not use this as the selected CS runtime.** The target decision changed to the pinned Mika PRoot 5.4.0 sandbox described in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md). The Termux-based artifact remains historical fallback evidence; its build success does not authorize app integration or runtime switching.
 
 ## Pinned build inputs
 
@@ -13,7 +13,7 @@ The Android ARM64 PRoot build is isolated from the CS app runtime and uses the T
 
 The build removes Termux's separately installed loader path and embeds the PRoot loader in the executable. The output is expected to use Android's `/system/bin/linker64`; only the PRoot binary and its two non-platform shared libraries are packaged. No Termux app, Termux prefix or Termux runtime is required at execution time.
 
-## Reproducible workflow
+## Historical reproducible workflow (not the selected target)
 
 Workflow: `.github/workflows/proot-android-runtime.yml`.
 
