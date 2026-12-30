@@ -2127,6 +2127,10 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
             }
 
         probe_error = ""
+        tool_call_verified = False
+        tool_call_probe_status = "not_tested"
+        tool_call_probe_error = ""
+        tool_call_probe_model = ""
         if effective_probe:
             default_ids = []
             for item in meta.get("default_models") or []:
