@@ -30,15 +30,15 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Run host unit and security tests
         working-directory: android/runtime-helper
-        run: cargo test --verbose
+        run: cargo test --locked --verbose
       - name: Check Android ARM64 compilation
         working-directory: android/runtime-helper
-        run: cargo check --target aarch64-linux-android --verbose
+        run: cargo check --locked --target aarch64-linux-android --verbose
       - name: Build Android ARM64 runtime helper
         working-directory: android/runtime-helper
         run: |
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
-          cargo build --release --target aarch64-linux-android --verbose
+          cargo build --locked --release --target aarch64-linux-android --verbose
           "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" target/aarch64-linux-android/release/cs-runtime
           readelf -h target/aarch64-linux-android/release/cs-runtime | grep -q "AArch64"
           readelf -l target/aarch64-linux-android/release/cs-runtime | grep -q "/system/bin/linker64"
