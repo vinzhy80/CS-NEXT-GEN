@@ -25,6 +25,7 @@ KNOWN_OPERATIONS = frozenset({
     "migrate_legacy_projects",
     "list_conversation_outputs",
     "list_assets",
+    "bind_studio_session_to_conversation",
     "list_studio_sessions",
     "create_studio_session",
     "get_studio_session",
