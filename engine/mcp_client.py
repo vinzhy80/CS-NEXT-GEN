@@ -147,7 +147,7 @@ def _send_jsonrpc(url: str, headers: Dict[str, str], method: str, params: Option
         except Exception:
             return {"error": {"code": -32700, "message": f"Invalid JSON response: {resp_text[:100]}"}}
 
-def get_server_tools(server_name: str, server_info: Dict[str, Any]) -> List[Dict[str, Any]]:
+def get_server_tools(server_name: str, server_info: Dict[str, Any], include_annotations: bool = False) -> List[Dict[str, Any]]:
     """
     Mengambil daftar tool dari suatu server MCP (tools/list)
     dan mengonversinya ke format skema OpenAI function dengan nama mcp__<server>__<tool>.
@@ -186,15 +186,17 @@ def get_server_tools(server_name: str, server_info: Dict[str, Any]) -> List[Dict
             desc = t.get("description") or f"MCP tool '{raw_name}' from server '{server_name}'"
             input_schema = t.get("inputSchema") or {"type": "object", "properties": {}}
 
-            converted_tools.append({
+            converted = {
                 "type": "function",
-                "annotations": t.get("annotations") if isinstance(t.get("annotations"), dict) else {},
                 "function": {
                     "name": scoped_name,
                     "description": f"[{server_name}] {desc}",
                     "parameters": input_schema
                 }
-            })
+            }
+            if include_annotations:
+                converted["annotations"] = t.get("annotations") if isinstance(t.get("annotations"), dict) else {}
+            converted_tools.append(converted)
 
         return converted_tools
 
@@ -205,7 +207,7 @@ def get_server_tools(server_name: str, server_info: Dict[str, Any]) -> List[Dict
         print(f"[!] Gagal mengambil tools dari MCP '{server_name}': {e}", file=sys.stderr)
         return []
 
-def get_all_mcp_tools() -> List[Dict[str, Any]]:
+def get_all_mcp_tools(include_annotations: bool = False) -> List[Dict[str, Any]]:
     """Mengumpulkan seluruh tools dari seluruh server MCP yang aktif (enabled=True)."""
     cfg = load_mcp_config()
     servers = cfg.get("servers", {})
@@ -214,7 +216,7 @@ def get_all_mcp_tools() -> List[Dict[str, Any]]:
     for name, s_info in servers.items():
         if not s_info.get("enabled", True):
             continue
-        s_tools = get_server_tools(name, s_info)
+        s_tools = get_server_tools(name, s_info, include_annotations=include_annotations)
         all_tools.extend(s_tools)
 
     return all_tools
