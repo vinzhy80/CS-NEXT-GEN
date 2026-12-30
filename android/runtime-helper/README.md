@@ -58,7 +58,11 @@ with an uncompressed footprint of 701,818,772 bytes. Its SHA-256 is
 It was produced by workflow
 [52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575)
 on source commit `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7`. The Actions
-artifact is temporary and is not a production download endpoint. Before the
-app can download this rootfs, publish a durable release asset and complete the
+artifact is temporary and is not a production download endpoint. **This
+specific artifact predates the copyright-notice preservation fix and must not
+be redistributed.** The rootfs builder now preserves per-package
+`/usr/share/doc/*/copyright` files and fails if none are present; rebuild and
+review the new package inventory before considering redistribution. Before
+the app can download a rootfs, publish a durable release asset and complete the
 Debian package redistribution/licence review; the installer must continue to
 require a checksum pinned in the signed APK/release metadata.
