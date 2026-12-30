@@ -56,8 +56,21 @@ compgen -G "$OUTPUT_DIR/lib/libandroid-shmem.so*" >/dev/null || {
   echo "libandroid-shmem runtime library is missing" >&2; exit 6;
 }
 
+command -v patchelf >/dev/null || {
+  echo "patchelf is required to remove the Termux-only RUNPATH" >&2; exit 10;
+}
+patchelf --set-rpath '$ORIGIN/../lib' "$OUTPUT_DIR/bin/proot"
+RUNPATH="$(patchelf --print-rpath "$OUTPUT_DIR/bin/proot")"
+if [[ "$RUNPATH" != '$ORIGIN/../lib' ]]; then
+  echo "Unexpected PRoot RUNPATH: $RUNPATH" >&2; exit 11;
+fi
+
 readelf -h "$OUTPUT_DIR/bin/proot" | grep -q 'AArch64'
 readelf -l "$OUTPUT_DIR/bin/proot" | grep -q '/system/bin/linker64'
+readelf -d "$OUTPUT_DIR/bin/proot" | grep -Fq 'Library runpath: [$ORIGIN/../lib]'
+if readelf -d "$OUTPUT_DIR/bin/proot" | grep -Fq '/data/data/com.termux/files/usr/lib'; then
+  echo "PRoot still contains a Termux-only library RUNPATH" >&2; exit 12;
+fi
 
 while IFS= read -r dependency; do
   case "$dependency" in
@@ -141,6 +154,8 @@ cat > "$OUTPUT_DIR/manifest.json" <<EOF
   "termux_packages_commit": "$SOURCE_COMMIT",
   "loader": "embedded",
   "system_linker": "/system/bin/linker64",
+  "runpath": "$ORIGIN/../lib",
+  "patchelf_version": "$(patchelf --version)",
   "termux_app_dependency": false,
   "runtime_libraries": [
     "libtalloc.so",
