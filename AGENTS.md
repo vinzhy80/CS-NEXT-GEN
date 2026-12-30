@@ -57,6 +57,7 @@
 ## Security and reliability
 - Enforce Workspace/Conversation isolation, input validation, bounded payloads/timeouts, atomic persistence, cancellation, retries and recoverable job states.
 - Tool execution is allowlisted. Never expose arbitrary shell execution or unrestricted filesystem access to a model.
+- Configured remote MCP tools may enter durable agent runs only when their server explicitly marks them read-only; mutation tools remain unavailable until an in-app user-approval flow exists. Never flatten image/audio MCP payloads into base64 text and claim semantic inspection.
 - Destructive actions, publishing and external account mutations require approval originating from a user-initiated UI action; never trust a model-supplied boolean as consent.
 - Preserve provenance and rights metadata. Do not bypass DRM, paywalls, authentication, CAPTCHA or technical access controls; do not collect private personal data without authorization.
 - Bridge binds only to 127.0.0.1, never 0.0.0.0. Never put bridge tokens in logs.
