@@ -200,7 +200,13 @@ fun StudioScreen(
                     onClick = {
                         scope.launch {
                             try {
-                                StudioRepository.createStudioSession(createTitle.trim(), createDescription.trim())
+                                val created = StudioRepository.createStudioSession(createTitle.trim(), createDescription.trim())
+                                val createdId = created?.optString("id").orEmpty()
+                                val refreshed = StudioRepository.refreshStudioSessions()
+                                selected = refreshed.firstOrNull { it.id == createdId }
+                                if (selected == null) {
+                                    error = "Sesi berhasil dibuat, tetapi belum dapat dibuka. Pilih sesi dari daftar."
+                                }
                                 createTitle = ""
                                 createDescription = ""
                                 showCreate = false
@@ -688,6 +694,7 @@ private fun StudioSessionDetail(
             OutlinedTextField(
                 value = chatInput,
                 onValueChange = { chatInput = it },
+                enabled = !sending,
                 label = { Text("Instruksi editing") },
                 minLines = 2,
                 maxLines = 4,
@@ -701,10 +708,10 @@ private fun StudioSessionDetail(
                     sending = true
                     error = null
                     status = null
-                    chatInput = ""
                     scope.launch {
                         try {
                             val turn = StudioRepository.sendStudioChatTurn(session.id, text)
+                            if (chatInput == text) chatInput = ""
                             val executed = turn?.optJSONArray("tool_steps")?.length() ?: 0
                             status = if (executed > 0) "$executed operasi Studio tercatat." else "Balasan editing tersimpan."
                             refresh()
