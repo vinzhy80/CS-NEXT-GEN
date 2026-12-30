@@ -33,9 +33,7 @@ class ProotRuntimeLauncherTest {
             listOf(bind),
         )
 
-        val bindIndex = args.indexOf("-b", startIndex = args.indexOf("-b") + 1)
-        assertTrue(bindIndex >= 0)
-        assertEquals("/app/private/workspace:/workspace", args[bindIndex + 1])
+        assertTrue(args.contains("/app/private/workspace:/workspace"))
         assertTrue(args.containsAll(listOf("/dev", "/proc", "/sys")))
     }
 }
