@@ -14,7 +14,7 @@ permissions:
 jobs:
   runtime-helper:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust toolchain and Android target
@@ -22,9 +22,34 @@ jobs:
           rustup toolchain install 1.82.0 --profile minimal
           rustup default 1.82.0
           rustup target add aarch64-linux-android
-      - name: Run host unit tests
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+      - name: Install pinned NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Run host unit and security tests
         working-directory: android/runtime-helper
         run: cargo test --verbose
       - name: Check Android ARM64 compilation
         working-directory: android/runtime-helper
         run: cargo check --target aarch64-linux-android --verbose
+      - name: Build Android ARM64 runtime helper
+        working-directory: android/runtime-helper
+        run: |
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          cargo build --release --target aarch64-linux-android --verbose
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" target/aarch64-linux-android/release/cs-runtime
+          readelf -h target/aarch64-linux-android/release/cs-runtime | grep -q "AArch64"
+          readelf -l target/aarch64-linux-android/release/cs-runtime | grep -q "/system/bin/linker64"
+          mkdir -p build
+          cp target/aarch64-linux-android/release/cs-runtime build/cs-runtime-android-arm64
+          sha256sum build/cs-runtime-android-arm64 > build/SHA256SUMS
+          file build/cs-runtime-android-arm64
+      - name: Upload Android ARM64 runtime helper
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-runtime-helper-android-arm64
+          path: android/runtime-helper/build/*
+          if-no-files-found: error
+          retention-days: 14
