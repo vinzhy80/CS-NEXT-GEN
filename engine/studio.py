@@ -88,7 +88,9 @@ def _atomic_write_json(path: Path, payload: Any, prefix: str) -> None:
                 pass
 
 
-def _read_json(path: Path, label: str) -> dict[str, Any]:
+def _read_json(
+    path: Path, label: str, *, supported_versions: tuple[int, ...] = (1,),
+) -> dict[str, Any]:
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
         with os.fdopen(fd, "r", encoding="utf-8") as stream:
@@ -97,7 +99,7 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
         raise WorkspaceError(f"{label} tidak ditemukan") from exc
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise WorkspaceError(f"{label} rusak atau tidak dapat dibaca") from exc
-    if not isinstance(record, dict) or record.get("schema_version") != 1:
+    if not isinstance(record, dict) or record.get("schema_version") not in supported_versions:
         raise WorkspaceError(f"Versi data {label} tidak didukung")
     return record
 
@@ -145,7 +147,9 @@ def _is_uuid(value: str) -> bool:
 
 
 def _read_session(directory: Path) -> dict[str, Any]:
-    return _read_json(directory / "session.json", "Sesi Studio")
+    return _read_json(
+        directory / "session.json", "Sesi Studio", supported_versions=(1, 2),
+    )
 
 
 def _write_session(directory: Path, record: dict[str, Any]) -> None:
