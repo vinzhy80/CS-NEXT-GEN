@@ -475,6 +475,14 @@ class HubModelAdapter:
         last_error: Exception | None = None
         for route_index, (candidate_provider, candidate_model) in enumerate(self.routes):
             try:
+                if has_image_payload or has_audio_payload:
+                    image_ok, audio_ok = _provider_media_capabilities(candidate_provider, candidate_model, self.cfg)
+                    if has_image_payload and not image_ok:
+                        raise ValueError(f"Provider/model {candidate_provider}/{candidate_model} tidak memiliki dukungan gambar multimodal terverifikasi; payload tidak diturunkan menjadi teks.")
+                    if has_audio_payload and not audio_ok:
+                        raise ValueError(f"Provider/model {candidate_provider}/{candidate_model} tidak memiliki dukungan audio multimodal terverifikasi; payload tidak diturunkan menjadi teks.")
+                    if candidate_provider != "gemini" and has_audio_payload and any(block.get("type") == "audio" and block.get("mimeType") not in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav"} for item in conversation if isinstance(item.get("content"), list) for block in item["content"]):
+                        raise ValueError("Endpoint OpenAI-compatible hanya menerima audio MP3/WAV untuk inspeksi ini.")
                 if candidate_provider == "gemini":
                     payload: dict[str, Any] = {
                         "systemInstruction": {"parts": [{"text": system}]},
