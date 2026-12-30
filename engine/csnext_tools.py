@@ -55,6 +55,12 @@ KNOWN_OPERATIONS = frozenset({
     "create_project",
     "get_project",
     "get_agent_context",
+    "start_agent_run",
+    "list_agent_runs",
+    "get_agent_run",
+    "resume_agent_run",
+    "approve_agent_run",
+    "cancel_agent_run",
     "update_project",
     "list_references",
     "create_reference",
@@ -148,6 +154,20 @@ def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
     )
 
 
+def _scoped_agent_run(args: dict[str, Any], active_workspace: str) -> dict[str, Any]:
+    workspace_id = _resolve_workspace_id(args, active_workspace)
+    run_id = _required_text(args, "run_id")
+    from engine.agent_service import get_agent_run
+
+    run = get_agent_run(run_id)
+    if str(run.get("workspace_id") or "") != workspace_id:
+        raise PermissionError("Agent run tidak berada di Workspace aktif.")
+    conversation_id = str(args.get("conversation_id") or args.get("project_id") or "").strip()
+    if conversation_id and str(run.get("project_id") or "") != conversation_id:
+        raise PermissionError("Agent run tidak berada di Conversation aktif.")
+    return run
+
+
 def _safe_result(value: Any, *, max_chars: int = MAX_RESULT_CHARS) -> str:
     root = os.environ.get("CONTENTSTUDIO_ROOT", "")
     text = json.dumps(value, ensure_ascii=False, default=str)
@@ -194,6 +214,56 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     if operation == "list_workspaces":
         from engine.workspaces import list_workspaces
         return _safe_result({"workspaces": list_workspaces()})
+
+    if operation == "start_agent_run":
+        from engine.agent_service import start_agent_run
+
+        workspace_id = _resolve_workspace_id(args, active_workspace)
+        conversation_id = _resolve_project_id(workspace_id, args)
+        run = start_agent_run(
+            workspace_id,
+            _required_text(args, "prompt"),
+            conversation_id,
+            provider=str(args.get("provider") or ""),
+            model=str(args.get("model") or ""),
+        )
+        return _safe_result({"run": run})
+
+    if operation == "list_agent_runs":
+        from engine.agent_service import list_agent_runs
+
+        workspace_id = _resolve_workspace_id(args, active_workspace)
+        try:
+            limit = int(args.get("limit") or 50)
+        except (TypeError, ValueError):
+            raise ValueError("limit harus berupa integer")
+        if not 1 <= limit <= 100:
+            raise ValueError("limit harus berada pada rentang 1-100")
+        return _safe_result({"runs": list_agent_runs(workspace_id, limit=limit)})
+
+    if operation == "get_agent_run":
+        return _safe_result({"run": _scoped_agent_run(args, active_workspace)})
+
+    if operation == "resume_agent_run":
+        from engine.agent_service import resume_agent_run
+
+        _scoped_agent_run(args, active_workspace)
+        return _safe_result({"run": resume_agent_run(_required_text(args, "run_id"))})
+
+    if operation == "approve_agent_run":
+        from engine.agent_service import approve_agent_run
+
+        _scoped_agent_run(args, active_workspace)
+        approved = args.get("approved")
+        if not isinstance(approved, bool):
+            raise ValueError("approved harus berupa boolean")
+        return _safe_result({"run": approve_agent_run(_required_text(args, "run_id"), approved)})
+
+    if operation == "cancel_agent_run":
+        from engine.agent_service import cancel_agent_run
+
+        _scoped_agent_run(args, active_workspace)
+        return _safe_result({"run": cancel_agent_run(_required_text(args, "run_id"))})
 
     if operation == "create_workspace":
         from engine.workspaces import create_workspace
