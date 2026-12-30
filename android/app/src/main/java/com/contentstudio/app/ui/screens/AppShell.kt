@@ -129,8 +129,8 @@ fun AppShell(
     fun selectTab(tab: StudioTab) {
         when (tab) {
             StudioTab.HOME -> goRoot(StudioRoute.Home)
-            StudioTab.INBOX -> goRoot(StudioRoute.Inbox)
-            StudioTab.EXPLORE -> goRoot(StudioRoute.Explore)
+            StudioTab.WORKSPACE -> goRoot(StudioRoute.WorkspaceList)
+            StudioTab.STUDIO -> goRoot(StudioRoute.Studio)
         }
     }
 
@@ -186,8 +186,6 @@ fun AppShell(
 
     val showBottomBar = !isImeVisible && when (route) {
         is StudioRoute.Home,
-        is StudioRoute.Inbox,
-        is StudioRoute.Explore,
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
@@ -394,13 +392,11 @@ fun AppShell(
             StudioBottomBar(
                 activeTab = when (route) {
                     is StudioRoute.Home -> StudioTab.HOME
-                    is StudioRoute.Inbox -> StudioTab.INBOX
-                    is StudioRoute.Explore,
-                    is StudioRoute.Gallery,
                     is StudioRoute.Workspace,
                     is StudioRoute.WorkspaceList,
-                    is StudioRoute.CsNextWorkspace,
-                    is StudioRoute.Studio -> StudioTab.EXPLORE
+                    is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
+                    is StudioRoute.Studio,
+                    is StudioRoute.Gallery -> StudioTab.STUDIO
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },
