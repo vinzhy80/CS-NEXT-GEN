@@ -682,6 +682,13 @@ def _validate_tool_call_arguments(
         if not isinstance(rule, dict):
             continue
         expected = rule.get("type")
+        allowed = rule.get("enum")
+        if allowed is not None and value not in allowed:
+            raise HubError(
+                502,
+                f"{provider} mengirim nilai parameter {key} yang tidak diizinkan untuk tool {name}.",
+                provider,
+            )
         valid = True
         if expected == "string":
             valid = isinstance(value, str)

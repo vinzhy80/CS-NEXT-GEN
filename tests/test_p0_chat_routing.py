@@ -153,7 +153,11 @@ class StudioChatTurnTests(unittest.TestCase):
                 self.session["id"], "Potong klip pertama", provider="openrouter", model="free-model",
             )
         self.assertEqual(result["reply"], "Potong klip 1 di detik 2.")
-        self.assertFalse(direct.call_args.kwargs["tools"])
+        self.assertTrue(direct.call_args.kwargs["tools"])
+        self.assertEqual(
+            direct.call_args.kwargs["tool_schemas"],
+            __import__("engine.llm_hub", fromlist=["STUDIO_TOOL_SCHEMAS"]).STUDIO_TOOL_SCHEMAS,
+        )
         messages = studio.list_studio_messages(self.session["id"])["messages"]
         self.assertEqual([m["role"] for m in messages], ["user", "assistant"])
         self.assertEqual(messages[1]["metadata"]["provider"], "openrouter")
