@@ -118,7 +118,7 @@ class AgentServiceTests(unittest.TestCase):
             ("groq", "qwen/qwen3.8-27b"),
         ])
 
-    def test_configured_mcp_tool_is_exposed_and_requires_user_approval(self):
+    def test_configured_read_only_mcp_tool_is_exposed_and_executed(self):
         schema = {
             "type": "function",
             "annotations": {"readOnlyHint": True},
@@ -143,15 +143,13 @@ class AgentServiceTests(unittest.TestCase):
                 self.workspace["id"], "Cari dokumentasi Studio",
                 provider="openrouter", model="free-model", opener=opener,
             )
-            self.assertEqual(run["status"], "awaiting_approval", run)
-            self.assertEqual(run["pending_approval"]["name"], "mcp__docs__search")
+            self.assertEqual(run["status"], "completed", run)
             self.assertIn(
                 "mcp__docs__search",
                 [item["function"]["name"] for item in self.requests[0]["tools"]],
             )
-            approved = agent_service.approve_agent_run(run["run_id"], True, opener=opener)
-        self.assertEqual(approved["status"], "completed", approved)
-        self.assertEqual(approved["messages"][1]["name"], "mcp__docs__search")
+        self.assertEqual(run["messages"][1]["name"], "mcp__docs__search")
+        self.assertIn("Hasil dokumentasi", run["messages"][1]["content"])
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
     def test_remote_mcp_client_never_returns_image_audio_base64_as_text(self):
