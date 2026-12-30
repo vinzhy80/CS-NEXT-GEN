@@ -72,12 +72,15 @@ fun StudioScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialSessionId) {
         loading = true
         error = null
         try {
             val refreshed = StudioRepository.refreshStudioSessions()
-            if (!initialSessionResolved && !initialSessionId.isNullOrBlank()) {
+            if (initialSessionId.isNullOrBlank()) {
+                selected = null
+                initialSessionResolved = true
+            } else {
                 selected = refreshed.firstOrNull { it.id == initialSessionId }
                 if (selected == null) error = "Sesi Studio hasil transfer tidak ditemukan. Perbarui daftar Studio."
                 initialSessionResolved = true
