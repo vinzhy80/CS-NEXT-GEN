@@ -45,6 +45,47 @@ def _tool_schema() -> dict[str, Any]:
     return _tool_schemas()["csnext_workspace"]
 
 
+def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
+    """Load user-enabled remote MCP tools, excluding unsafe and unforwardable modalities."""
+    try:
+        from engine.mcp_client import get_all_mcp_tools
+        raw_tools = get_all_mcp_tools()
+    except Exception:
+        return {}
+    blocked = (
+        "shell", "terminal", "filesystem", "file_system", "run_command",
+        "execute_command", "run_code", "powershell", "bash", "python_exec",
+        "inspect_reference_media", "save_reference_media_analysis",
+    )
+    result: dict[str, dict[str, Any]] = {}
+    for item in raw_tools if isinstance(raw_tools, list) else []:
+        function = item.get("function") if isinstance(item, dict) else None
+        if not isinstance(function, dict):
+            continue
+        name = function.get("name")
+        parameters = function.get("parameters")
+        if not isinstance(name, str) or not name.startswith("mcp__"):
+            continue
+        if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", name):
+            continue
+        lowered = name.casefold()
+        if any(marker in lowered for marker in blocked):
+            continue
+        if not isinstance(parameters, dict) or parameters.get("type") != "object":
+            continue
+        try:
+            if len(json.dumps(parameters, ensure_ascii=False)) > 16_000:
+                continue
+        except (TypeError, ValueError):
+            continue
+        result[name] = {
+            "name": name,
+            "description": str(function.get("description") or name)[:2_000],
+            "parameters": parameters,
+        }
+    return result
+
+
 def _required_media_search_type(messages: list[dict[str, Any]]) -> str:
     """Return the requested searchable asset family, or empty when no media search is explicit."""
     if any(
@@ -105,12 +146,14 @@ class HubModelAdapter:
         self, provider: str = "", model: str = "",
         opener: Callable[..., Any] | None = None,
         fallbacks: list[dict[str, Any]] | None = None,
+        mcp_tool_schemas: dict[str, dict[str, Any]] | None = None,
     ) -> None:
         from engine import provider_config as pc
 
         self.pc = pc
         self.cfg = pc.load_config()
         self.opener = opener
+        self.mcp_tool_schemas = dict(mcp_tool_schemas or {})
         selected_provider = (provider or "").strip().lower()
         selected_model = (model or "").strip()
         auto_fallbacks: list[dict[str, Any]] = []
@@ -189,6 +232,11 @@ class HubModelAdapter:
             schemas[name] for name in ("csnext_workspace", "search_stock_media", "search_public_sources")
             if name in requested_names and name in schemas
         ]
+        active_schemas.extend(
+            self.mcp_tool_schemas[name]
+            for name in sorted(requested_names)
+            if name in self.mcp_tool_schemas
+        )
         if not active_schemas:
             raise AgentError("No registered tools are available to the durable agent")
         force_media_search = _requires_media_search(messages)
@@ -317,7 +365,10 @@ class HubModelAdapter:
         raise AgentError("Tidak ada provider tool-calling yang berhasil")
 
 
-def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
+def _build_tools(
+    workspace_id: str, project_id: str,
+    mcp_tool_schemas: dict[str, dict[str, Any]] | None = None,
+) -> list[ToolSpec]:
     schema = _tool_schema()
 
     def handler(args: dict[str, Any]) -> Any:
@@ -369,7 +420,7 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
         from engine import llm_hub
         return llm_hub._execute_tool("search_public_sources", args, workspace_id)
 
-    return [
+    tools = [
         ToolSpec(
             name=schema["name"],
             handler=handler,
@@ -386,6 +437,19 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
             description=str(research_schema.get("description") or "Search public information and research sources"),
         ),
     ]
+    from engine.mcp_client import call_mcp_tool
+    for remote_name, remote_schema in (mcp_tool_schemas or {}).items():
+        def remote_handler(args: dict[str, Any], scoped_name: str = remote_name) -> Any:
+            if not isinstance(args, dict):
+                raise ValueError("Argumen MCP harus berupa objek JSON")
+            return call_mcp_tool(scoped_name, args)
+        tools.append(ToolSpec(
+            name=remote_name,
+            handler=remote_handler,
+            description=str(remote_schema.get("description") or remote_name),
+            requires_approval=True,
+        ))
+    return tools
 
 
 def _validate_scope(workspace_id: Any, project_id: Any) -> tuple[str, str]:
@@ -407,8 +471,9 @@ def _validate_scope(workspace_id: Any, project_id: Any) -> tuple[str, str]:
 def _orchestrator(
     store: JsonRunStore, workspace_id: str, project_id: str | None,
     model: Callable[..., Mapping[str, Any]],
+    mcp_tool_schemas: dict[str, dict[str, Any]] | None = None,
 ) -> AgentOrchestrator:
-    tools = _build_tools(workspace_id, project_id) if workspace_id else []
+    tools = _build_tools(workspace_id, project_id, mcp_tool_schemas) if workspace_id else []
     return AgentOrchestrator(store=store, model=model, tools=tools)
 
 
@@ -419,9 +484,13 @@ def start_agent_run(
     fallbacks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     ws_id, conversation = _validate_scope(workspace_id, conversation_id)
-    adapter = HubModelAdapter(provider=provider, model=model, opener=opener, fallbacks=fallbacks)
+    mcp_tool_schemas = _configured_mcp_tool_schemas()
+    adapter = HubModelAdapter(
+        provider=provider, model=model, opener=opener, fallbacks=fallbacks,
+        mcp_tool_schemas=mcp_tool_schemas,
+    )
     store = JsonRunStore(_agent_root())
-    orchestrator = _orchestrator(store, ws_id, conversation, adapter)
+    orchestrator = _orchestrator(store, ws_id, conversation, adapter, mcp_tool_schemas)
     run = orchestrator.start(ws_id, prompt, conversation)
     run = store.get(run.run_id)
     run.provider = adapter.provider
@@ -439,8 +508,12 @@ def _resume_orchestrator(run_id: str, opener: Callable[..., Any] | None) -> tupl
     fallbacks = llm_hub._fallback_chain_for(
         {"provider": run.provider, "model": run.model}, cfg, profile,
     )
-    adapter = HubModelAdapter(provider=run.provider, model=run.model, opener=opener, fallbacks=fallbacks)
-    return _orchestrator(store, run.workspace_id, run.project_id, adapter), store
+    mcp_tool_schemas = _configured_mcp_tool_schemas()
+    adapter = HubModelAdapter(
+        provider=run.provider, model=run.model, opener=opener, fallbacks=fallbacks,
+        mcp_tool_schemas=mcp_tool_schemas,
+    )
+    return _orchestrator(store, run.workspace_id, run.project_id, adapter, mcp_tool_schemas), store
 
 
 def resume_agent_run(run_id: str, *, opener: Callable[..., Any] | None = None) -> dict[str, Any]:
