@@ -205,7 +205,6 @@ fun AppShell(
     }
 
     val showBottomBar = !isImeVisible && when (route) {
-        is StudioRoute.Chat,
         is StudioRoute.Home,
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
@@ -267,9 +266,13 @@ fun AppShell(
             when (route) {
                 // Beranda is the single Chat workspace: transcript, active session,
                 // session history, attachments, model selection and composer stay together.
-                is StudioRoute.Home -> ChatScreen(
-                    onOpenWorkspace = { id -> push(StudioRoute.CsNextWorkspace(id)) },
-                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
+                is StudioRoute.Home -> HomeScreen(
+                    onOpenChat = { push(StudioRoute.Chat) },
+                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
+                    onOpenConversation = { workspaceId, conversationId ->
+                        ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
+                        push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
+                    },
                     onOpenSettings = { push(StudioRoute.Settings) },
                 )
 
