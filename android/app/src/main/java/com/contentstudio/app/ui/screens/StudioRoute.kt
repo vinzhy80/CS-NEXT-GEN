@@ -17,8 +17,6 @@ enum class StudioTab(val title: String, val icon: ImageVector) {
 
 sealed interface StudioRoute {
     object Home : StudioRoute
-    object Inbox : StudioRoute
-    object Explore : StudioRoute
     object WorkspaceList : StudioRoute
     data class Workspace(val name: String) : StudioRoute
     data class CsNextWorkspace(val id: String) : StudioRoute
