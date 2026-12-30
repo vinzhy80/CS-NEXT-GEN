@@ -1,6 +1,6 @@
 # Android PRoot runtime build and acceptance
 
-Status: **build pipeline added; binary and device execution not yet accepted**.
+Status: **Android ARM64 binary build and ELF checks PASS; device execution not yet accepted**.
 
 ## Pinned build inputs
 
@@ -49,4 +49,4 @@ A successful package build is not proof that PRoot works on Android devices. Bef
 - Keep the existing Termux-based runtime intact as rollback until the new runtime passes device acceptance. Do not migrate or delete user data during the initial installation.
 - Only then make Debian+PRoot the active runtime and consider APK packaging.
 
-**Current product state:** the Debian rootfs has an exact-commit CI build artifact. The Android PRoot workflow has been added but its current run must pass. PRoot installation, secure extraction, runtime command adapter, migration/rollback and physical-device acceptance remain incomplete. No APK build is authorized by this document.
+**Current product state:** the Debian rootfs has an exact-commit CI build artifact. The Android PRoot workflow passed on exact code commit `b6744a5c3c4958488596debbbd1660451a2c4255`; artifact `cs-proot-android-arm64` (ID `18270556570`, ZIP SHA-256 `240b9240d8fe51eafb91d0029174f1a623598eead3e644fb31a2fb4aa0c5c840`) contains the PRoot executable, runtime libraries, manifest, checksums and source-compliance bundle. PRoot installation, secure extraction, runtime command adapter, migration/rollback and physical-device acceptance remain incomplete. No APK build is authorized by this document.
