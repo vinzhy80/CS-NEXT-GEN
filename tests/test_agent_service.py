@@ -118,6 +118,52 @@ class AgentServiceTests(unittest.TestCase):
             ("groq", "qwen/qwen3.8-27b"),
         ])
 
+    def test_configured_mcp_tool_is_exposed_and_requires_user_approval(self):
+        schema = {
+            "type": "function",
+            "function": {
+                "name": "mcp__docs__search",
+                "description": "Search connected documentation",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
+                    "additionalProperties": False,
+                },
+            },
+        }
+        opener = self._opener([
+            _openai_reply(tool_name="mcp__docs__search", arguments={"query": "Studio editing"}),
+            _openai_reply(content="Dokumentasi ditemukan."),
+        ])
+        with patch("engine.mcp_client.get_all_mcp_tools", return_value=[schema]), \\
+             patch("engine.mcp_client.call_mcp_tool", return_value="Hasil dokumentasi") as remote_call:
+            run = agent_service.start_agent_run(
+                self.workspace["id"], "Cari dokumentasi Studio",
+                provider="openrouter", model="free-model", opener=opener,
+            )
+            self.assertEqual(run["status"], "awaiting_approval", run)
+            self.assertEqual(run["pending_approval"]["name"], "mcp__docs__search")
+            self.assertIn(
+                "mcp__docs__search",
+                [item["function"]["name"] for item in self.requests[0]["tools"]],
+            )
+            approved = agent_service.approve_agent_run(run["run_id"], True, opener=opener)
+        self.assertEqual(approved["status"], "completed", approved)
+        self.assertEqual(approved["messages"][1]["name"], "mcp__docs__search")
+        remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
+
+    def test_mcp_tool_catalog_excludes_shell_and_unforwardable_multimodal_tools(self):
+        from engine.agent_service import _configured_mcp_tool_schemas
+        tools = [
+            {"type": "function", "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
+        ]
+        with patch("engine.mcp_client.get_all_mcp_tools", return_value=tools):
+            selected = _configured_mcp_tool_schemas()
+        self.assertEqual(set(selected), {"mcp__demo__search"})
+
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
         opener = self._opener([
             _openai_reply(tool_name="csnext_workspace", arguments={
