@@ -56,6 +56,7 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
         "shell", "terminal", "filesystem", "file_system", "run_command",
         "execute_command", "run_code", "powershell", "bash", "python_exec",
         "inspect_reference_media", "save_reference_media_analysis",
+        "arbitrary command", "execute command", "run arbitrary code",
     )
     result: dict[str, dict[str, Any]] = {}
     for item in raw_tools if isinstance(raw_tools, list) else []:
@@ -68,7 +69,7 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
             continue
         if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", name):
             continue
-        lowered = name.casefold()
+        lowered = (name + " " + str(function.get("description") or "")).casefold()
         if any(marker in lowered for marker in blocked):
             continue
         if not isinstance(parameters, dict) or parameters.get("type") != "object":
