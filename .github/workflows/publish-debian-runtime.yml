@@ -70,6 +70,7 @@ jobs:
           test "$(jq -r .architecture debian-trixie-arm64.tar.gz.manifest.json)" = "arm64"
           test "$(jq -r .sha256 debian-trixie-arm64.tar.gz.manifest.json)" = "$(awk '{print $1}' debian-trixie-arm64.tar.gz.sha256)"
           test -s debian-trixie-arm64.packages.txt
+          test -s debian-trixie-arm64.sources.txt
           test -s debian-trixie-arm64.copyright-files.txt
       - name: Create or update the runtime release
         env:
@@ -81,6 +82,7 @@ jobs:
             dist/debian-rootfs/debian-trixie-arm64.tar.gz.sha256
             dist/debian-rootfs/debian-trixie-arm64.tar.gz.manifest.json
             dist/debian-rootfs/debian-trixie-arm64.packages.txt
+            dist/debian-rootfs/debian-trixie-arm64.sources.txt
             dist/debian-rootfs/debian-trixie-arm64.copyright-files.txt
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -90,4 +92,4 @@ jobs:
           gh release create "$RELEASE_TAG" "${files[@]}" \
             --target main \
             --title "Debian Trixie ARM64 runtime" \
-            --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and package/copyright inventories are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
+            --notes "App-managed Debian Trixie ARM64 rootfs for CS-NEXT-GEN. SHA-256 and binary/source-package/copyright inventories are attached. This asset is separate from the PRoot binary and does not imply Android device acceptance."
