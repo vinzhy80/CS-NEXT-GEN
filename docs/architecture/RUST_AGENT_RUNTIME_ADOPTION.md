@@ -97,4 +97,4 @@ Pin `rig-core = 0.47.2` and all transitive dependencies in Cargo.lock for the fi
 
 ## Current repository facts
 
-At the decision checkpoint, CS-NEXT-GEN has no Rust `.rs` files or Cargo workspace. Its agent path is Python (`engine/agent_orchestrator.py`, `engine/agent_service.py`, `engine/llm_hub.py`), Android uses Kotlin, and the MCP server is Python. Therefore this decision is **not an implementation or a claim that Rust is already used by CS**.
+Current state (2026-12-31): `android/runtime-helper` now contains a small Rust rootfs verification/installation utility (`cs-runtime`). It is not the Rust agent worker and does not implement `rig-core`, Tokio provider routing or MCP. The agent path remains Python (`engine/agent_orchestrator.py`, `engine/agent_service.py`, `engine/llm_hub.py`), Android uses Kotlin, and the MCP server is Python. The Rust agent-runtime adoption remains an architecture decision, not an implemented production agent runtime.
