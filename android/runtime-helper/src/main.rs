@@ -3,8 +3,8 @@ use flate2::read::GzDecoder;
 use sha2::{Digest, Sha256};
 use std::env;
 use std::fs;
-use std::io::{self, Read};
-use std::path::{Component, Path, PathBuf};
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use tar::Archive;
 use tempfile::Builder;
 
@@ -21,6 +21,7 @@ fn sha256_file(path: &Path) -> Result<String> {
 }
 
 fn validate_guest_root(root: &Path) -> Result<()> {
+    let canonical_root = root.canonicalize()?;
     for required in ["bin/sh", "etc/os-release", "usr", "var/lib/dpkg/status"] {
         let path = root.join(required);
         if !path.exists() {
@@ -28,7 +29,7 @@ fn validate_guest_root(root: &Path) -> Result<()> {
         }
         let canonical = path.canonicalize()
             .with_context(|| format!("resolve required rootfs path {}", required))?;
-        if !canonical.starts_with(root) {
+        if !canonical.starts_with(&canonical_root) {
             bail!("rootfs path escapes staging directory: {}", required);
         }
     }
@@ -94,7 +95,7 @@ fn install(archive_path: &Path, expected_sha: &str, destination: &Path) -> Resul
 
 fn run() -> Result<()> {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 4 || args[1] != "install" {
+    if args.len() != 5 || args[1] != "install" {
         bail!("usage: cs-runtime install <rootfs.tar.gz> <expected-sha256> <destination>");
     }
     let destination = install(Path::new(&args[2]), &args[3], Path::new(&args[4]))?;
