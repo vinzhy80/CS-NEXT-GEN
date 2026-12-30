@@ -1,12 +1,10 @@
 package com.contentstudio.app.runtime
 
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.Path
 
 /**
  * Resolves a workspace-relative file without allowing traversal, sibling-prefix
- * confusion, or symlink redirection. The returned path remains below the root.
+ * confusion, or symlink redirection. Uses java.io.File APIs for minSdk 24.
  */
 internal fun resolveWorkspaceFilePath(
     workspaceRoot: File,
@@ -14,33 +12,23 @@ internal fun resolveWorkspaceFilePath(
     requireExistingFile: Boolean = true,
 ): File {
     require(relativePath.isNotBlank()) { "Path file workspace kosong" }
-    val root = workspaceRoot.canonicalFile.toPath()
-    val relative = Path.of(relativePath)
-    require(!relative.isAbsolute) { "Path absolut tidak diizinkan" }
-    require(relative.nameCount > 0) { "Path file workspace tidak valid" }
-    for (index in 0 until relative.nameCount) {
-        val segment = relative.getName(index).toString()
-        require(segment.isNotBlank() && segment != "." && segment != "..") {
-            "Path traversal tidak diizinkan"
-        }
-    }
+    require(!File(relativePath).isAbsolute) { "Path absolut tidak diizinkan" }
 
-    val candidate = root.resolve(relative).normalize()
-    require(candidate != root && candidate.startsWith(root)) {
+    val segments = relativePath.split(Regex("[/\\\\]"))
+    require(segments.isNotEmpty() && segments.all { segment ->
+        segment.isNotBlank() && segment != "." && segment != ".." && !segment.contains(':')
+    }) { "Path traversal atau format path tidak diizinkan" }
+
+    val root = workspaceRoot.canonicalFile
+    val lexical = File(root, segments.joinToString(File.separator)).absoluteFile
+    val canonical = lexical.canonicalFile
+    val rootPrefix = root.path.trimEnd(File.separatorChar) + File.separator
+
+    require(canonical.path.startsWith(rootPrefix)) {
         "Akses file di luar workspace dilarang"
     }
-
-    var current = root
-    for (index in 0 until relative.nameCount) {
-        current = current.resolve(relative.getName(index))
-        require(!Files.isSymbolicLink(current)) {
-            "Akses melalui symbolic link workspace ditolak"
-        }
-    }
-
-    val canonical = candidate.toFile().canonicalFile
-    require(canonical.toPath().startsWith(root)) {
-        "Akses file di luar workspace dilarang"
+    require(canonical.path == lexical.path) {
+        "Akses melalui symbolic link workspace ditolak"
     }
     if (requireExistingFile) {
         require(canonical.isFile) { "File tidak ditemukan" }
