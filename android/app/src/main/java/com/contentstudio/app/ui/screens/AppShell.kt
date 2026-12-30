@@ -70,6 +70,7 @@ fun AppShell(
     val appScope = rememberCoroutineScope()
     val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Home) }
     var stickyWorkspace by remember { mutableStateOf<String?>(null) }
+    var studioNavigationInFlight by remember { mutableStateOf(false) }
     var exitArmedAt by remember { mutableLongStateOf(0L) }
 
     val route = stack.lastOrNull() ?: StudioRoute.Home
@@ -134,12 +135,14 @@ fun AppShell(
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.WORKSPACE -> goRoot(StudioRoute.WorkspaceList)
             StudioTab.STUDIO -> {
+                if (route is StudioRoute.WorkspaceStudio || studioNavigationInFlight) return
                 val workspaceId = activeCsNextWorkspaceId.trim()
                 val conversationId = activeCsNextConversationId.trim()
                 if (workspaceId.isBlank() || conversationId.isBlank()) {
                     goRoot(StudioRoute.WorkspaceList)
                     Toast.makeText(context, "Pilih Workspace dan Conversation terlebih dahulu.", Toast.LENGTH_SHORT).show()
                 } else {
+                    studioNavigationInFlight = true
                     appScope.launch {
                         try {
                             val session = StudioRepository.bindStudioToConversation(workspaceId, conversationId)
@@ -148,6 +151,8 @@ fun AppShell(
                             push(StudioRoute.WorkspaceStudio(sessionId))
                         } catch (error: Exception) {
                             Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+                        } finally {
+                            studioNavigationInFlight = false
                         }
                     }
                 }
@@ -302,15 +307,20 @@ fun AppShell(
                         push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty(), fromWorkspace = true))
                     },
                     onOpenStudio = { conversationId ->
-                        appScope.launch {
-                            try {
-                                ChatController.setCsNextWorkspaceContext(route.id, conversationId)
-                                val session = StudioRepository.bindStudioToConversation(route.id, conversationId)
-                                val sessionId = session?.optString("id").orEmpty()
-                                if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
-                                push(StudioRoute.WorkspaceStudio(sessionId))
-                            } catch (error: Exception) {
-                                Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+                        if (!studioNavigationInFlight && route !is StudioRoute.WorkspaceStudio) {
+                            studioNavigationInFlight = true
+                            appScope.launch {
+                                try {
+                                    ChatController.setCsNextWorkspaceContext(route.id, conversationId)
+                                    val session = StudioRepository.bindStudioToConversation(route.id, conversationId)
+                                    val sessionId = session?.optString("id").orEmpty()
+                                    if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                                    push(StudioRoute.WorkspaceStudio(sessionId))
+                                } catch (error: Exception) {
+                                    Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    studioNavigationInFlight = false
+                                }
                             }
                         }
                     },
