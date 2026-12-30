@@ -33,6 +33,7 @@ class MikaSandboxLauncherTest {
         assertTrue(args.contains(proot.absolutePath))
         assertTrue(args.containsAll(listOf("--kill-on-exit", "--link2symlink", "-0", "-r", rootfs.absolutePath)))
         assertTrue(args.contains("/app/files/home:/root"))
+        assertTrue(args.containsAll(listOf("/usr/bin/env", "-u", "PROOT_LOADER", "-u", "PROOT_TMP_DIR", "-u", "LD_LIBRARY_PATH", "-u", "LD_PRELOAD")))
         assertTrue(args.takeLast(2) == listOf("/usr/bin/node", "/root/studio-bridge.js"))
     }
 
@@ -90,7 +91,7 @@ class MikaSandboxLauncherTest {
     @Test
     fun guestBindPathRejectsTraversalAndHostDeviceOverrides() {
         assertTrue(MikaSandboxLauncher.isSafeGuestBindPath("/root"))
-        assertTrue(MikaSandboxLauncher.isSafeGuestBindPath("/etc/resolv.conf"))
+        assertFalse(MikaSandboxLauncher.isSafeGuestBindPath("/etc/resolv.conf"))
         assertTrue(MikaSandboxLauncher.isSafeGuestBindPath("/workspace/assets"))
         listOf("/", "/root/../etc", "/dev", "/dev/null", "/proc", "/sys", "/root//tmp", "/root:bad").forEach {
             assertFalse("Should reject $it", MikaSandboxLauncher.isSafeGuestBindPath(it))
