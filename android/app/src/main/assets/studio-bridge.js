@@ -4648,11 +4648,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   // ── CS-next Workspace / Project API ───────────────────────────────────────
-  async function runCsNextApi(payload) {
+  async function runCsNextApi(payload, timeoutMs = 30000) {
     return runStudioPythonWithStdin(
       ['engine/csnext_api.py'],
       JSON.stringify(payload || {}),
-      30000
+      timeoutMs
     );
   }
 
