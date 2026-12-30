@@ -150,6 +150,31 @@ mod tests {
     }
 
     #[test]
+    fn rejects_tar_path_traversal_before_activation() {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use tar::{Builder, Header};
+
+        let temp = tempfile::tempdir().unwrap();
+        let archive_path = temp.path().join("malicious.tar.gz");
+        let encoder = GzEncoder::new(fs::File::create(&archive_path).unwrap(), Compression::default());
+        let mut builder = Builder::new(encoder);
+        let mut header = Header::new_gnu();
+        header.set_size(3);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder.append_data(&mut header, "../escape.txt", &b"bad"[..]).unwrap();
+        let encoder = builder.into_inner().unwrap();
+        encoder.finish().unwrap();
+
+        let digest = sha256_file(&archive_path).unwrap();
+        let destination = temp.path().join("runtime");
+        assert!(install(&archive_path, &digest, &destination).is_err());
+        assert!(!temp.path().join("escape.txt").exists());
+        assert!(!destination.exists());
+    }
+
+    #[test]
     fn rejects_invalid_digest_shape() {
         assert!(install(Path::new("missing"), "bad", Path::new("/tmp/cs-rootfs-test")).is_err());
     }
