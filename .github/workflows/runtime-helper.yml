@@ -44,6 +44,7 @@ jobs:
           readelf -l target/aarch64-linux-android/release/cs-runtime | grep -q "/system/bin/linker64"
           mkdir -p build
           cp target/aarch64-linux-android/release/cs-runtime build/cs-runtime-android-arm64
+          cp Cargo.lock build/Cargo.lock
           sha256sum build/cs-runtime-android-arm64 > build/SHA256SUMS
           file build/cs-runtime-android-arm64
       - name: Upload Android ARM64 runtime helper
