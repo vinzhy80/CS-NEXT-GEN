@@ -41,7 +41,7 @@ class AgentContextTests(unittest.TestCase):
             self.workspace_id, "Project Utama", "Brief khusus project",
             creative_overrides={"voice": "lebih santai", "format": "vertical"},
         )
-        self.project_id = conversation["id"]
+        self.conversation_id = conversation["id"]
         self.reference = create_reference(
             self.workspace_id, self.project_id, "Sumber primer",
             source_url="https://example.org/report", source_type="article",
@@ -160,7 +160,7 @@ class AgentContextTests(unittest.TestCase):
             [
                 "safety_and_platform_constraints",
                 "current_explicit_user_instruction",
-                "conversation_brief_and_conversation_creative_overrides",
+                "workspace_core_dna_and_conversation_brief",
                 "workspace_dna_defaults",
             ],
         )

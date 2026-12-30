@@ -530,14 +530,16 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
 
     if operation == "create_conversation":
         from engine.conversations import create_conversation
-        brief = args.get("brief", "")
-        if not isinstance(brief, str):
+        if "creative_overrides" in args:
+            raise ValueError(
+                "Creative DNA belongs to Workspace DNA, not Conversation. "
+                "Propose Workspace DNA changes and require explicit user approval."
+            )
+        brief = args.get("brief")
+        if brief is not None and not isinstance(brief, str):
             raise ValueError("brief harus berupa teks")
-        overrides = args.get("creative_overrides")
-        if overrides is not None and not isinstance(overrides, dict):
-            raise ValueError("creative_overrides harus berupa objek JSON")
         return _safe_result(create_conversation(
-            workspace_id, _required_text(args, "title"), brief, creative_overrides=overrides,
+            workspace_id, _required_text(args, "title"), brief,
         ))
 
     if operation == "get_conversation":
@@ -678,19 +680,6 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         # duplicate the full context object in the tool result.
         context.pop("context", None)
         return _safe_result(context, max_chars=64_000)
-
-    if operation == "update_conversation":
-        from engine.conversations import update_conversation
-        conversation_id = _resolve_project_id(workspace_id, args)
-        context = args.get("context")
-        return _safe_result(update_conversation(
-            workspace_id,
-            conversation_id,
-            title=args.get("title"),
-            brief=args.get("brief"),
-            status=args.get("conversation_status"),
-            context=context if isinstance(context, dict) else None,
-        ))
 
     project_id = _resolve_project_id(workspace_id, args)
 

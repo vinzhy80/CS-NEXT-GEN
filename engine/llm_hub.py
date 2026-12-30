@@ -1249,7 +1249,6 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "current_instruction": {"type": "string"},
             "title": {"type": "string"},
             "brief": {"type": "string"},
-            "creative_overrides": {"type": "object"},
             "conversation_status": {"type": "string"},
             "source_url": {"type": "string"},
             "reference_id": {"type": "string"},

@@ -58,6 +58,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
         self.assertNotIn("project_id", properties)
         self.assertNotIn("project_title", properties)
         self.assertIn("conversation_id", properties)
+        self.assertNotIn("creative_overrides", properties)
 
     def test_legacy_project_operation_alias_creates_a_conversation(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": root}):
@@ -175,7 +176,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                         "project_id": other_project["id"],
                     })
 
-    def test_workspace_and_conversation_creation_reject_malformed_objects(self):
+    def test_workspace_and_conversation_creation_rejects_workspace_dna_override(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
         ):

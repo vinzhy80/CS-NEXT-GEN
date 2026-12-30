@@ -160,10 +160,9 @@ def build_agent_context(
     query_material = " ".join((
         current_instruction,
         " ".join(item["content"] for item in conversation_messages),
-        conversation.get("title", ""), project.get("brief", ""),
+        conversation.get("title", ""), conversation.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
-        json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
-    ))
+            ))
     query_terms = _tokens(query_material)
     performance_terms = {
         "performance", "performa", "views", "view", "reach", "engagement",
@@ -487,19 +486,20 @@ def build_agent_context(
         "conversation_history_total": transcript_total,
         "conversation": {
             "id": conversation["id"],
-            "title": project["title"],
-            "brief": project.get("brief", ""),
-            "creative_overrides": project.get("creative_overrides", {}),
-            "status": project.get("status", "draft"),
+            "title": conversation["title"],
+            "brief": conversation.get("brief", ""),
+            "context": conversation.get("context", {}),
+            "status": conversation.get("status", "draft"),
         },
         "creative_precedence": [
             "safety_and_platform_constraints",
-            "current_explicit_user_instruction",
-            "conversation_brief_and_conversation_creative_overrides",
-            "workspace_dna_defaults",
+            "explicit_current_user_instruction",
+            "workspace_core_dna_identity_and_boundaries",
+            "conversation_brief_and_task_requirements",
+            "workspace_creative_dna_style_defaults",
         ],
         "dna_mutation_policy": "never mutates Workspace DNA",
-        "metadata_update_policy": "Workspace DNA is read-only to the agent; propose changes and require the user to save them in Workspace UI. Conversation creative overrides may be changed only through explicit Conversation-scoped update tools.",
+        "metadata_update_policy": "Workspace Core and Creative DNA are read-only to agent tools; propose changes and require explicit user approval before saving. Conversation context is scoped to the active Conversation.",
         "references": selected_references,
         "research_semantics": {
             "current_capability": "public_index_discovery_candidate_registry_source_capture_claim_evidence_and_human_review",
@@ -611,6 +611,7 @@ def build_agent_context(
         "Do not claim an edit is rendered, QC-passed, or export-ready unless the relevant operation returned that exact result. "
         "Keep data isolated to the selected Workspace and Conversation. Preserve existing records, do not create duplicates, and do not perform external publishing without explicit user approval."
     )
+    context = publicize_conversation_scope(context)
     context = publicize_conversation_scope(context)
     encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     prompt = rules + "\n\nACTIVE WORKSPACE CONTEXT (JSON):\n" + encoded
