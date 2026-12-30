@@ -157,6 +157,9 @@ private fun prettyModelName(raw: String): String {
 @Composable
 fun ChatScreen(
     modifier: Modifier = Modifier,
+    workspaceId: String? = null,
+    conversationId: String? = null,
+    bindConversationContext: Boolean = false,
     onOpenWorkspace: (String) -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onOpenSettings: () -> Unit = {}
@@ -280,6 +283,16 @@ fun ChatScreen(
                     }
                 }
             }
+        }
+    }
+
+    // Workspace Conversation routes carry their own durable scope. Do not rely
+    // on whichever global context happened to be selected before navigation.
+    LaunchedEffect(bindConversationContext, workspaceId, conversationId) {
+        if (bindConversationContext) {
+            require(!workspaceId.isNullOrBlank()) { "Workspace ID wajib untuk Conversation terikat." }
+            require(!conversationId.isNullOrBlank()) { "Conversation ID wajib untuk rute Workspace." }
+            ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
         }
     }
 

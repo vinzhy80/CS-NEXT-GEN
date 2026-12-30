@@ -319,11 +319,15 @@ fun AppShell(
                 )
 
                 is StudioRoute.WorkspaceConversation -> ChatScreen(
-                    onOpenWorkspace = { id ->
-                        if (stack.size > 1 && stack[stack.lastIndex - 1] is StudioRoute.CsNextWorkspace) {
+                    workspaceId = route.workspaceId,
+                    conversationId = route.conversationId,
+                    bindConversationContext = true,
+                    onOpenWorkspace = { workspaceId ->
+                        if (stack.lastOrNull() is StudioRoute.WorkspaceConversation) {
                             stack.removeAt(stack.lastIndex)
-                        } else {
-                            push(StudioRoute.CsNextWorkspace(id))
+                        }
+                        if (stack.lastOrNull() !is StudioRoute.CsNextWorkspace) {
+                            push(StudioRoute.CsNextWorkspace(workspaceId))
                         }
                     },
                     onNavigateToExtensions = { push(StudioRoute.Extensions) },
