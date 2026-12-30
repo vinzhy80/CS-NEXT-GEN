@@ -166,9 +166,10 @@ cat > "$OUTPUT_DIR/manifest.json" <<EOF
 }
 EOF
 
-sha256sum "$OUTPUT_DIR/bin/proot" "$OUTPUT_DIR/lib/"* \
-  "$OUTPUT_DIR/source/"* "$OUTPUT_DIR/proot-android-source-compliance.tar.gz" \
-  "$OUTPUT_DIR/manifest.json" > "$OUTPUT_DIR/SHA256SUMS"
+(
+  cd "$OUTPUT_DIR"
+  sha256sum bin/proot lib/* source/* proot-android-source-compliance.tar.gz manifest.json > SHA256SUMS
+)
 
 echo "Android ARM64 PRoot package extraction and ELF checks PASS"
 echo "Device execution and production acceptance remain separate gates."
