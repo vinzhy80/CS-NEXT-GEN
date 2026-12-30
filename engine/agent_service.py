@@ -180,16 +180,19 @@ class HubModelAdapter:
             if isinstance(item, dict) and item.get("name")
         }
         active_schemas = [
-            schemas[name] for name in ("csnext_workspace", "search_stock_media")
+            schemas[name] for name in ("csnext_workspace", "search_stock_media", "search_public_sources")
             if name in requested_names and name in schemas
         ]
         if not active_schemas:
             raise AgentError("No registered tools are available to the durable agent")
         force_media_search = _requires_media_search(messages)
+        force_research_search = _required_research_search(messages)
         system_parts = [str(item.get("content") or "") for item in messages if item.get("role") == "system"]
         system = "\n\n".join(part for part in system_parts if part.strip())
         if not system:
             system = hub._base_system_prompt("director")
+        if force_research_search:
+            system += "\nPENCARIAN INFORMASI WAJIB: panggil search_public_sources sebelum menjawab. Gunakan provider auto untuk menggabungkan Wikipedia, Crossref, dan OpenAlex. Sertakan URL dan metadata sumber; hasil indeks bukan verifikasi final."
         conversation = []
         for item in messages:
             role = item.get("role")
@@ -229,11 +232,11 @@ class HubModelAdapter:
                             ],
                         }],
                     }
-                    if force_media_search:
+                    if force_media_search or force_research_search:
                         payload["toolConfig"] = {
                             "functionCallingConfig": {
                                 "mode": "ANY",
-                                "allowedFunctionNames": ["search_stock_media"],
+                                "allowedFunctionNames": (["search_stock_media"] if force_media_search else ["search_public_sources"]),
                             }
                         }
                 else:
@@ -247,7 +250,9 @@ class HubModelAdapter:
                         ],
                         "tool_choice": (
                             {"type": "function", "function": {"name": "search_stock_media"}}
-                            if force_media_search else "auto"
+                            if force_media_search else
+                            {"type": "function", "function": {"name": "search_public_sources"}}
+                            if force_research_search else "auto"
                         ),
                     }
                 url, headers = hub._endpoint(candidate_provider, candidate_model, self.cfg, stream=False)
@@ -266,6 +271,12 @@ class HubModelAdapter:
                     raise hub.HubError(
                         502,
                         "Provider tidak menjalankan tool search_stock_media yang diwajibkan untuk pencarian aset media.",
+                        candidate_provider,
+                    )
+                if force_research_search and not force_media_search and not calls:
+                    raise hub.HubError(
+                        502,
+                        "Provider tidak menjalankan tool search_public_sources yang diwajibkan untuk pencarian informasi.",
                         candidate_provider,
                     )
                 if calls:
