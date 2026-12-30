@@ -19,6 +19,10 @@ class OperatorSafetyTests(unittest.TestCase):
                 "parameters": {"type": "object", "properties": {}},
             }},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
+                "name": "mcp__docs__export_report", "description": "Export report",
+                "parameters": {"type": "object", "properties": {}},
+            }},
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
                 "name": "mcp__system__shell", "description": "Run shell command",
                 "parameters": {"type": "object", "properties": {}},
             }},
