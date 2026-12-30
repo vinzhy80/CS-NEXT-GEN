@@ -26,11 +26,11 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 
 ## Progress summary
 - WS1 audit/architecture: baseline full test suite PASS (597 tests), architecture correction ongoing (Conversation model implemented; Debian rootfs gap remains).
-- WS2 Workspace/Conversation: backend domain, bridge, Chat tool, JS routes and Android Conversation UI implemented. Android compile NOT VERIFIED locally.
+- WS2 Workspace/Conversation: backend domain, bridge, Chat tool, JS routes and Android Conversation UI implemented. Home and Workspace Conversation routes retain their originating bottom-navigation context; Android source compilation/JVM tests PASS in CI (run 52757020309, commit b59f35e; a label-only follow-up is being revalidated).
 - WS3 runtime/agent orchestration: PARTIAL — CS-next tool tasks in Android `llm_hub.py` invoke `agent_service.start_agent_run` and the durable `AgentOrchestrator`; ordinary chat remains direct-streaming, and unsupported provider/attachment paths use bounded fallback. Mocked-provider routing, tool handoff and durable persistence are covered by regression tests.
-- WS4 integrated Studio: PARTIAL — Android now exposes Studio from a selected Workspace Conversation; an authenticated API binds an editing session to that Conversation's existing backing project/assets/compositions, and integrated mode hides the duplicate editing Chat. Full timeline/media controls, render/QC lifecycle and end-to-end Android verification remain incomplete.
+- WS4 integrated Studio: PARTIAL — Studio tab and per-Conversation entry both bind to the selected Workspace/Conversation; no standalone session picker, transfer workflow or second editing Chat remains in the active UI. Authenticated API/bridge uses the Conversation's existing backing project/assets/compositions. Media picker uploads image/video/audio directly into that Conversation; media download path resolves against its Workspace storage. Python tests cover idempotent binding and media import. Full professional editor depth, render/QC lifecycle and device acceptance remain incomplete.
 - WS5/WS6: existing research/scraping/content-learning/production modules remain covered by existing tests; Conversation-scoped aliases connect them to the new model.
-- WS7: Python validation runs on pushes; Android source validation is compile-only (Kotlin + JVM unit tests, no APK). ARM64 APK build is manual-only and remains blocked until source acceptance; device/Debian runtime NOT VERIFIED.
+- WS7: Python validation run 52756794176 on commit fc2af98 PASS (668 tests, 1 skipped; compileall and Node syntax validation passed). Android source validation run 52757020309 on b59f35e PASS (Kotlin compile + JVM unit tests; no APK assembly); follow-up validation for fb7c2ce is pending. ARM64 APK build is manual-only and has not been dispatched. Physical device and Debian runtime NOT VERIFIED.
 
 ## Seven workstreams
 
