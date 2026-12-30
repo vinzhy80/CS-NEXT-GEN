@@ -262,7 +262,7 @@ def parse_mcp_tool_name(scoped_name: str) -> Tuple[str, str]:
         return parts[1], parts[2]
     return "", scoped_name
 
-def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> str:
+def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> Any:
     """Mengeksekusi tool MCP jarak jauh berdasarkan nama server dan nama tool (tools/call)."""
     if not server_name or not tool_name:
         return f"[ERR] Nama server/tool MCP tidak valid: server={server_name}, tool={tool_name}"
@@ -337,10 +337,10 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
                     "text": "\\n".join(text_items)[:100_000],
                     "isError": res_obj.get("isError") is True,
                 }
-                encoded = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
-                if len(encoded) > MAX_MCP_TOOL_OUTPUT_CHARS:
+                encoded_size = len(json.dumps(envelope, ensure_ascii=False, separators=(",", ":")))
+                if encoded_size > MAX_MCP_TOOL_OUTPUT_CHARS:
                     return "[ERR MCP] Multimodal tool output exceeds the bounded agent payload limit."
-                return encoded
+                return envelope
             joined = "\\n".join(text_items)
             if len(joined) > MAX_MCP_TOOL_OUTPUT_CHARS:
                 joined = joined[:MAX_MCP_TOOL_OUTPUT_CHARS] + "\\n[Output dipotong oleh adapter: batas ukuran hasil MCP tercapai.]"
@@ -356,7 +356,7 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
     except Exception as e:
         return f"[ERR MCP] Gagal mengeksekusi tool '{tool_name}': {e}"
 
-def call_mcp_tool(scoped_name: str, arguments: Dict[str, Any]) -> str:
+def call_mcp_tool(scoped_name: str, arguments: Dict[str, Any]) -> Any:
     """Mengeksekusi tool MCP jarak jauh (tools/call) dari nama ber-prefix mcp__<server>__<tool>."""
     server_name, actual_tool_name = parse_mcp_tool_name(scoped_name)
     if not server_name:
