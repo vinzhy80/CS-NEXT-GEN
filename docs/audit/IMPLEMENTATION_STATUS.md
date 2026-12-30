@@ -11,7 +11,7 @@
 **NOT READY** · **APK GATE BLOCKED**
 
 - Latest inspected application code commit: `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac`.
-- Latest documentation checkpoint: `6efc47b4f160bc5af86e8168136e6b09cf3b0782`.
+- Latest documentation checkpoint: `dcba5400af05ef102499412f6cac9ddc9ab35718`.
 - Python validation: [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683), **PASS** on exact engine commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. No Python engine changes have been made after that commit.
 - Android source/JVM validation: [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238), **PASS** on exact code commit `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac` (`BUILD SUCCESSFUL` in 2m 3s). It compiles Kotlin and runs JVM tests; it does not assemble an APK.
 - Android ARM64 PRoot build: [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861), **IN PROGRESS** on `b6744a5...`.
