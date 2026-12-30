@@ -68,10 +68,11 @@ Source integration and build automation are present, but do not infer a successf
 
 ## Approved interaction model
 
-- Bottom navigation is **Beranda → Workspace → Studio → Galeri**. Chat is integrated into Beranda and into the active Workspace workflow; it is not a separate top-level destination.
-- Beranda is a real home surface with an integrated, readable assistant conversation, composer, active context and relevant content/preview surface.
+- Primary navigation is a **collapsible left-side drawer**: Beranda, Workspace, contextual Studio, Galeri and Pengaturan. Do not retain bottom navigation as a competing primary navigation.
+- Beranda is the product home with a readable integrated assistant conversation, active Workspace context, useful recent work/continuation and relevant content previews. Chat is not a separate top-level destination.
 - A Workspace owns its durable Conversation, DNA, references, research context and production artifacts. Conversation must never become an isolated chat that loses Workspace context.
 - Research and Content Learning are backend capabilities. Their findings and evidence appear in the relevant Conversation/Workspace context, not as a separate Research page.
-- Studio is a contextual editor opened from the active Workspace Conversation. Its Conversation tab reuses the shared ChatScreen/thread; visual editing controls, media and previews remain bound to that Conversation, with no separate Studio chat history or independent production context.
+- Studio is a contextual editor opened from the active Workspace Conversation. Its Conversation view reuses the shared ChatScreen/thread; visual editing controls, media and previews remain bound to that Conversation, with no separate Studio chat history or independent production context.
+- Child screens expose a visible toolbar Back control. Android system Back dismisses transient UI first, then navigates the in-app route stack; it exits only from the true root.
 - The target is a new CS-NEXT-GEN mobile creative workspace, not a restoration of the old CS UI or an earlier CS-NEXT-GEN UI. Old implementations are used only to identify lost capabilities and regressions.
 - Production is flexible and intent-driven; narration, subtitles, scripts, music, presenters and scenes are optional when the requested deliverable does not require them.
