@@ -92,6 +92,33 @@ Source: [idwts/Crayotter](https://github.com/idwts/Crayotter), [AACL 2026 paper]
 - The repository is licensed PolyForm Noncommercial and its documented releases target Windows and Apple Silicon Mac. CS's purpose includes monetizable content, so do not reuse its code without separate permission/licensing.
 - **Disposition: ARCHITECTURE REFERENCE ONLY.** Reuse the general ideas of evidence-backed plans, traceable intermediate artifacts, checkpoints and localized re-execution, not its source code.
 
+### 7. Debian ARM64 + PRoot — selected runtime replacement path, not yet integrated
+
+Sources:
+- [termux/proot](https://github.com/termux/proot) — Android-oriented patches to PRoot.
+- [termux/proot-distro](https://github.com/termux/proot-distro) — rootless rootfs/container management reference.
+- [Debian debootstrap manual](https://manpages.debian.org/bookworm/debootstrap/debootstrap.8.en.html) — official method to create a minimal Debian system in a target directory.
+- [PRoot upstream manual](https://github.com/proot-me/proot/blob/master/doc/proot/manual.rst).
+
+**Technical findings**
+- PRoot provides a chroot-like user space using ptrace and does not require device root. PRoot-Distro supports importing local rootfs tarballs/OCI images, but its documented Android installation path is Termux plus the PRoot package. Bundling PRoot-Distro as-is would therefore retain an unwanted Termux dependency.
+- Termux's PRoot fork contains Android-specific patches. Its current package recipe pins PRoot `5.1.107.105` and declares `libandroid-shmem` and `libtalloc` dependencies. The standalone app must package a self-contained Android ARM64 PRoot executable plus its loader/dependencies, or build one statically; it must not rely on another Termux app or hard-coded `/data/data/com.termux` paths.
+- Debian `debootstrap` is the official base-system builder. CS can build the rootfs on a native ARM64 CI runner, then package it as a verified tar.gz with preserved symlinks, file modes and numeric ownership.
+- The target is Debian 13 Trixie ARM64. The rootfs is not an Android APK asset: it will be downloaded during the existing pre-main SetupScreen flow, checksum-verified, extracted transactionally to app-private storage and launched through the bundled PRoot process.
+- Preserve `files/home`, Workspace/Conversation data, assets and the authenticated Bridge token across migration. Install the new rootfs to a staging directory, smoke-test it, then atomically switch runtime paths; retain the old Termux prefix temporarily for rollback until the new runtime passes device acceptance.
+- PRoot must bind only required Android paths (`/dev`, `/proc`, `/sys`, app-private files and explicitly granted media paths), inject Android DNS safely, run with bounded process ownership and shutdown, and never expose a new unauthenticated listening port.
+
+**Current CS implementation**
+- The current `BootstrapInstaller.kt` and `LinuxRuntimeManager.kt` do not use PRoot. They unpack a Termux bootstrap into `files/usr`, relocate Termux symlinks, set `TERMUX_PREFIX`/`LD_PRELOAD`, and directly execute Termux Node/Python/FFmpeg binaries with `ProcessBuilder`.
+- SetupScreen already blocks entry to AppShell until `LinuxRuntimeManager.isReady`; the missing piece is replacing the underlying runtime, not inventing another setup gate.
+- A native ARM64 Debian Trixie rootfs builder has now been added at `android/scripts/build-debian-rootfs.sh`, with targeted workflow `.github/workflows/debian-rootfs.yml`. The initial CI run is [#52812769214](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52812769214); it was IN PROGRESS at the time of this document update. No rootfs build PASS is claimed yet.
+- PRoot Android binary build, secure tar extraction in Kotlin, release-asset hosting/checksum manifest, runtime command adapter, rollback and physical-device acceptance are still NOT IMPLEMENTED.
+
+**Disposition**
+- **SELECTED AS THE REQUIRED RUNTIME DIRECTION; BUILD/INTEGRATION NOT ACCEPTED.**
+- Do not use Termux's full bootstrap or install the Termux app. Reuse only the Android-compatible PRoot component and its required open-source dependencies, subject to GPL notices/source obligations.
+- Do not migrate or delete the existing runtime until the new Debian+PRoot path can pass all bridge, provider, media, recovery and device tests.
+
 ## Existing provider status
 
 The current CS provider registry/configuration already contains OpenRouter and NVIDIA NIM entries, alongside Gemini, Groq, Cerebras, Kilo, AI Horde, Ollama and custom endpoints. Presence in the registry is not a live connection.
