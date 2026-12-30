@@ -32,6 +32,7 @@ class CSMCPServerTests(unittest.TestCase):
         self.workspace_id = workspace["id"]
         project = create_conversation(self.workspace_id, "Conversation Test", "Test brief")
         self.conversation_id = project["id"]
+        self.project_id = self.conversation_id
         self.scopes = {(self.workspace_id, self.project_id)}
 
     def test_public_tools_use_conversation_scope(self):

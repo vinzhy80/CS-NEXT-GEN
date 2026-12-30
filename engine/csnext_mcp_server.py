@@ -34,7 +34,7 @@ from engine.research import (
     list_research_items, create_research_item, capture_research_source,
     add_claim_evidence,
 )
-from engine.conversations import get_conversation
+from engine.conversations import get_conversation, list_conversations
 from engine.editing import (
     archive_edit_project, compare_edit_revisions, create_edit_project, get_edit_project,
     list_edit_projects, list_edit_revisions, plan_adaptive_edit, restore_edit_revision,
@@ -155,6 +155,7 @@ def _scope(args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> tuple[
     if (workspace_id, conversation_id) not in allowed_scopes:
         raise MCPError("Requested Workspace/Conversation is outside this MCP server allowlist")
     get_workspace(workspace_id)
+    list_conversations(workspace_id)  # migrate legacy Project records before resolving Conversation scope
     get_conversation(workspace_id, conversation_id)
     return workspace_id, conversation_id
 

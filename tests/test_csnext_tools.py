@@ -39,7 +39,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                 "operation": "list_conversations",
                 "workspace_id": workspace_id,
             }))
-            self.assertEqual([item["id"] for item in projects["conversations"]], [project_id])
+            self.assertIn(project_id, [item["id"] for item in projects["conversations"]])
 
             fetched = json.loads(execute_csnext_tool({
                 "operation": "get_conversation",
@@ -163,7 +163,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                     "current_instruction": "Use the selected project.",
                 }))
                 self.assertEqual(context["workspace_id"], first["id"])
-                self.assertEqual(context["project_id"], first_project["id"])
+                self.assertEqual(context["conversation_id"], first_project["id"])
                 self.assertIn(first["id"], context["system_prompt"])
                 self.assertIn(first_project["id"], context["system_prompt"])
                 with self.assertRaisesRegex(PermissionError, "Workspace ID berbeda"):

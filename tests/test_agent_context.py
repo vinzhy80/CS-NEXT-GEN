@@ -155,14 +155,15 @@ class AgentContextTests(unittest.TestCase):
             "Buat konsep baru tanpa menyalin topik referensi.",
         )
         self.assertEqual(result["context"]["workspace"]["dna"]["custom_rule"], "DNA_MARKER_CONTEXT_42")
-        self.assertEqual(result["context"]["conversation"]["creative_overrides"]["voice"], "lebih santai")
+        self.assertNotIn("creative_overrides", result["context"]["conversation"])
         self.assertEqual(
             result["context"]["creative_precedence"],
             [
                 "safety_and_platform_constraints",
-                "current_explicit_user_instruction",
-                "workspace_core_dna_and_conversation_brief",
-                "workspace_dna_defaults",
+                "explicit_current_user_instruction",
+                "workspace_core_dna_identity_and_boundaries",
+                "conversation_brief_and_task_requirements",
+                "workspace_creative_dna_style_defaults",
             ],
         )
         self.assertIn("never mutates Workspace DNA", result["context"]["dna_mutation_policy"])
