@@ -47,6 +47,35 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             }))
             self.assertEqual(fetched["title"], "Launch Short")
 
+    def test_conversation_message_tool_forwards_tail_pagination(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(
+            os.environ, {"CSNEXT_WORKSPACES_DIR": root}
+        ):
+            workspace = json.loads(execute_csnext_tool({
+                "operation": "create_workspace", "name": "Transcript Preview"
+            }))
+            conversation = json.loads(execute_csnext_tool({
+                "operation": "create_conversation",
+                "workspace_id": workspace["id"],
+                "title": "Latest messages",
+            }))
+            for content in ("Pesan awal", "Balasan AI", "Pesan terbaru"):
+                execute_csnext_tool({
+                    "operation": "append_conversation_message",
+                    "workspace_id": workspace["id"],
+                    "conversation_id": conversation["id"],
+                    "role": "user",
+                    "content": content,
+                })
+            latest = json.loads(execute_csnext_tool({
+                "operation": "list_conversation_messages",
+                "workspace_id": workspace["id"],
+                "conversation_id": conversation["id"],
+                "limit": 1,
+                "tail": True,
+            }))
+            self.assertEqual([item["content"] for item in latest["messages"]], ["Pesan terbaru"])
+
     def test_active_workspace_name_resolves_without_exposing_paths(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root, "CONTENTSTUDIO_ROOT": root}
