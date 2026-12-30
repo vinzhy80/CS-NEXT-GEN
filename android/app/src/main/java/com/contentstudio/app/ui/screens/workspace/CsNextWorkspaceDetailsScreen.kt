@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -421,13 +422,93 @@ fun CsNextWorkspaceDetailsScreen(
                         Text(transferError.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
                     }
                     transferOutputs?.let { outputs ->
-                        Text("Aset: ${selectedAssetIds.size}", fontSize = 11.sp, color = colors.textPrimary)
-                        Text("Komposisi: ${selectedEditIds.size}", fontSize = 11.sp, color = colors.textPrimary)
-                        Text("Konten: ${selectedContentIds.size}", fontSize = 11.sp, color = colors.textPrimary)
                         val total = selectedAssetIds.size + selectedEditIds.size + selectedContentIds.size
-                        if (total == 0) {
+                        Text(
+                            "$total item dipilih · Aset ${selectedAssetIds.size} · Komposisi ${selectedEditIds.size} · Konten ${selectedContentIds.size}",
+                            fontSize = 11.sp,
+                            color = colors.textPrimary,
+                        )
+                        outputs.optJSONArray("assets")?.let { rows ->
+                            if (rows.length() > 0) {
+                                Text("ASET", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                                for (index in 0 until rows.length()) {
+                                    rows.optJSONObject(index)?.let { item ->
+                                        val id = item.optString("id")
+                                        if (id.isNotBlank()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = id in selectedAssetIds,
+                                                    onCheckedChange = { checked ->
+                                                        if (checked && id !in selectedAssetIds) selectedAssetIds.add(id)
+                                                        else if (!checked) selectedAssetIds.remove(id)
+                                                    },
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(item.optString("title").ifBlank { "Aset" }, fontSize = 11.sp, color = colors.textPrimary)
+                                                    Text(item.optString("asset_type").ifBlank { "Media" }, fontSize = 9.sp, color = colors.textSecondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        outputs.optJSONArray("compositions")?.let { rows ->
+                            if (rows.length() > 0) {
+                                Text("KOMPOSISI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                                for (index in 0 until rows.length()) {
+                                    rows.optJSONObject(index)?.let { item ->
+                                        val id = item.optString("id")
+                                        if (id.isNotBlank()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = id in selectedEditIds,
+                                                    onCheckedChange = { checked ->
+                                                        if (checked && id !in selectedEditIds) selectedEditIds.add(id)
+                                                        else if (!checked) selectedEditIds.remove(id)
+                                                    },
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(item.optString("title").ifBlank { "Komposisi" }, fontSize = 11.sp, color = colors.textPrimary)
+                                                    Text("Revisi ${item.optInt("revision", 1)}", fontSize = 9.sp, color = colors.textSecondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        outputs.optJSONArray("content")?.let { rows ->
+                            if (rows.length() > 0) {
+                                Text("KONTEN", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                                for (index in 0 until rows.length()) {
+                                    rows.optJSONObject(index)?.let { item ->
+                                        val id = item.optString("id")
+                                        if (id.isNotBlank()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = id in selectedContentIds,
+                                                    onCheckedChange = { checked ->
+                                                        if (checked && id !in selectedContentIds) selectedContentIds.add(id)
+                                                        else if (!checked) selectedContentIds.remove(id)
+                                                    },
+                                                )
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(item.optString("title").ifBlank { "Konten" }, fontSize = 11.sp, color = colors.textPrimary)
+                                                    Text(item.optString("content_type").ifBlank { "Dokumen" }, fontSize = 9.sp, color = colors.textSecondary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (total == 0 && outputs.optJSONArray("assets")?.length() == 0 &&
+                            outputs.optJSONArray("compositions")?.length() == 0 &&
+                            outputs.optJSONArray("content")?.length() == 0
+                        ) {
                             Text(
-                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Tambahkan lewat Chat terlebih dahulu.",
+                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Tambahkan output lewat Chat terlebih dahulu.",
                                 fontSize = 11.sp,
                                 color = colors.textSecondary,
                             )
