@@ -21,6 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -72,6 +79,7 @@ fun AppShell(
     var stickyWorkspace by remember { mutableStateOf<String?>(null) }
     var studioNavigationInFlight by remember { mutableStateOf(false) }
     var exitArmedAt by remember { mutableLongStateOf(0L) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     val route = stack.lastOrNull() ?: StudioRoute.Home
     val isImeVisible = WindowInsets.isImeVisible
@@ -175,7 +183,11 @@ fun AppShell(
         }
     }
 
-    BackHandler {
+    BackHandler(enabled = drawerState.isOpen) {
+        appScope.launch { drawerState.close() }
+    }
+
+    BackHandler(enabled = !drawerState.isOpen) {
         when (route) {
             is StudioRoute.Workspace, is StudioRoute.CsNextWorkspace -> {
                 stack.removeAt(stack.lastIndex)
@@ -206,18 +218,61 @@ fun AppShell(
         }
     }
 
-    val showBottomBar = !isImeVisible && when (route) {
-        is StudioRoute.Home,
-        is StudioRoute.WorkspaceList,
+    val activeTab = when (route) {
+        is StudioRoute.Home -> StudioTab.HOME
         is StudioRoute.Workspace,
-        is StudioRoute.CsNextWorkspace,
-        is StudioRoute.WorkspaceConversation,
-        is StudioRoute.WorkspaceStudio,
-        is StudioRoute.Gallery -> true
-
-        else -> false
+        is StudioRoute.WorkspaceList,
+        is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
+        is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
+        is StudioRoute.WorkspaceConversation -> if (route.fromWorkspace) StudioTab.WORKSPACE else StudioTab.HOME
+        is StudioRoute.Gallery -> StudioTab.GALLERY
+        else -> StudioTab.HOME
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "CONTENT STUDIO",
+                        color = colors.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 14.dp, bottom = 10.dp),
+                    )
+                    StudioTab.entries.forEach { item ->
+                        NavigationDrawerItem(
+                            label = { Text(item.title) },
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            selected = activeTab == item,
+                            onClick = {
+                                appScope.launch { drawerState.close() }
+                                selectTab(item)
+                            },
+                        )
+                    }
+                    Box(
+                        Modifier.fillMaxWidth().height(1.dp).background(colors.border)
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Pengaturan") },
+                        icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                        selected = route is StudioRoute.Settings ||
+                            route is StudioRoute.AiKeys ||
+                            route is StudioRoute.RuntimeSettings,
+                        onClick = {
+                            appScope.launch { drawerState.close() }
+                            push(StudioRoute.Settings)
+                        },
+                    )
+                }
+            }
+        },
+    ) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -269,6 +324,7 @@ fun AppShell(
             when (route) {
                 // Beranda stays a real home surface; its composer opens a durable Workspace Conversation.
                 is StudioRoute.Home -> HomeScreen(
+                    onOpenNavigation = { appScope.launch { drawerState.open() } },
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
                     onOpenConversation = { workspaceId, conversationId, initialPrompt ->
                         // Context changes clear stale attachments. Preserve the files the
@@ -410,92 +466,13 @@ fun AppShell(
             }
         }
 
-        if (showBottomBar) {
-            StudioBottomBar(
-                activeTab = when (route) {
-                    is StudioRoute.Home -> StudioTab.HOME
-                    is StudioRoute.Workspace,
-                    is StudioRoute.WorkspaceList,
-                    is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
-                    is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
-                    is StudioRoute.WorkspaceConversation -> if (route.fromWorkspace) StudioTab.WORKSPACE else StudioTab.HOME
-                    is StudioRoute.Gallery -> StudioTab.GALLERY
-                    else -> StudioTab.HOME
-                },
-                onSelectTab = { selectTab(it) },
-            )
-        }
+    }
+
     }
 
     // Menjaga preferensi runtime tetap sinkron dengan status berhenti manual.
     LaunchedEffect(Unit) {
         StudioSettings.initialize(context)
-    }
-}
-
-@Composable
-private fun StudioBottomBar(
-    activeTab: StudioTab,
-    onSelectTab: (StudioTab) -> Unit,
-) {
-    val colors = StudioPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.bg)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.border)
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(58.dp)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            StudioTab.entries.forEach { item ->
-                val isActive = activeTab == item
-                val tint = if (isActive) colors.textPrimary else colors.textMuted
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onSelectTab(item) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isActive) colors.pill else colors.bg)
-                            .padding(horizontal = 14.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.title,
-                            tint = tint,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Text(
-                        text = item.title,
-                        fontSize = 11.sp,
-                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                        color = tint
-                    )
-                }
-            }
-        }
     }
 }
 
