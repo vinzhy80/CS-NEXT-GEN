@@ -54,7 +54,6 @@ import com.contentstudio.app.ui.screens.gallery.GalleryScreen
 import com.contentstudio.app.ui.screens.studio.StudioScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
-import com.contentstudio.app.ui.screens.workspace.WorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.CsNextWorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceListScreen
 import com.contentstudio.app.ui.theme.StudioDesignSystem
@@ -135,13 +134,6 @@ fun AppShell(
         stack.clear()
         stack.add(StudioRoute.Home)
         if (next !== StudioRoute.Home) stack.add(next)
-    }
-
-    fun openWorkspace(name: String) {
-        if (name.isBlank()) return
-        stickyWorkspace = name
-        LinuxRuntimeManager.setActiveWorkspace(name)
-        push(StudioRoute.Workspace(name))
     }
 
     fun selectTab(tab: StudioTab) {
@@ -405,19 +397,6 @@ fun AppShell(
                     },
                 )
 
-                is StudioRoute.Workspace -> WorkspaceDetailsScreen(
-                    workspaceName = route.name,
-                    onBack = {
-                        stack.removeAt(stack.lastIndex)
-                        if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
-                            stack.add(StudioRoute.WorkspaceList)
-                        }
-                    },
-                    onOpenBoard = { push(StudioRoute.Board(route.name)) },
-                    onOpenVoice = { push(StudioRoute.Voice(route.name)) },
-                    onOpenChat = { goRoot(StudioRoute.Home) },
-                )
-
                 is StudioRoute.WorkspaceStudio -> StudioScreen(
                     initialSessionId = route.sessionId,
                     onOpenWorkspace = { requestedWorkspaceId ->
@@ -458,24 +437,6 @@ fun AppShell(
                     },
                     onNavigateToExtensions = { push(StudioRoute.Extensions) },
                     onOpenSettings = { push(StudioRoute.Settings) },
-                )
-
-                is StudioRoute.Board -> ProjectBoardScreen(
-                    workspaceName = route.name,
-                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
-                    onNavigateToVoice = { push(StudioRoute.Voice(route.name)) },
-                    onNavigateToAgent = {
-                        if (route.name.isNotBlank()) {
-                            stickyWorkspace = route.name
-                            LinuxRuntimeManager.setActiveWorkspace(route.name)
-                            push(StudioRoute.Home)
-                        }
-                    },
-                )
-
-                is StudioRoute.Voice -> VoiceoverScreen(
-                    targetWorkspace = route.name,
-                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
                 is StudioRoute.AiKeys -> SettingsApiKeysScreen(
