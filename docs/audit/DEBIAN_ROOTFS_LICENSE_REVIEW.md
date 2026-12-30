@@ -6,25 +6,25 @@ This is a technical inventory of the corrected rootfs artifact. It is not a lega
 
 ## Exact build evidence
 
-- Workflow: [Build Debian ARM64 runtime rootfs #52827448589](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827448589)
-- Workflow commit: `46dd06a59fad1ac03bc458523dce25af90aee03f`
+- Workflow: [Build Debian ARM64 runtime rootfs #52830318259](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827448589)
+- Workflow commit: `825139a40de391aac3328b31484d0faf10480e7c`
 - Builder change: `7321c246fb70cdf44020fd3c3528b49ad9680c4f`
-- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18272287038`
-- Artifact ZIP size: 247,589,183 bytes; expires 2027-01-13.
-- Rootfs archive size: 249,900,414 bytes.
-- Uncompressed rootfs footprint: 706,031,094 bytes.
-- Rootfs archive SHA-256: `2295ceb161e49dd03e20a2d67a98ca6164d5c95e020214ced16c5278345426fc`
+- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18274032936`
+- Artifact ZIP size: 280,794,921 bytes; expires 2027-01-13.
+- Rootfs archive size: 283,473,391 bytes.
+- Uncompressed rootfs footprint: 804,961,083 bytes.
+- Rootfs archive SHA-256: `708aed7391e1abfb0fffc62e6210ae8936d73ce3effce6bbfe112a664d08be4d`
 - Suite / architecture: Debian Trixie / ARM64.
 - Smoke tests: native ARM64 chroot succeeded; Python 3.13, pip, Git and FFmpeg/ffprobe checks passed.
 - Artifact includes the rootfs archive, SHA-256 sidecar, JSON manifest, package/version inventory and copyright-file path inventory.
 
 ## Package and notice inventory
 
-- Installed binary packages: **333**.
-- Retained regular per-package copyright notice files: **325**.
-- Distinct `License:` field expressions found across those notices: **461**. These are field expressions, not 461 independently classified SPDX licences; many are file-specific alternatives, exceptions or custom text.
+- Installed binary packages: **346**.
+- Retained regular per-package copyright notice files: **338**.
+- Distinct `License:` field expressions found across those notices: **484**. These are field expressions, not 461 independently classified SPDX licences; many are file-specific alternatives, exceptions or custom text.
 - Common expressions include GPL and LGPL variants, BSD variants, Expat/MIT, Apache-2.0, ISC, OpenLDAP, zlib, public domain, Unicode, FTL and other project-specific terms.
-- The rootfs includes FFmpeg `7.1.5-0+deb13u1`, Git `2.47.3-0+deb13u1`, Python `3.13.5` and their dependencies. Codec/patent obligations are separate from source-code copyright licences.
+- The rootfs includes Node.js `20.19.2+dfsg-1+deb13u3`, FFmpeg `7.1.5-0+deb13u1`, Git `2.47.3-0+deb13u1`, Python `3.13.5` and their dependencies. The build smoke test verified Node's built-in `http`, `crypto` and `child_process` modules required by the existing Bridge. Codec/patent obligations are separate from source-code copyright licences.
 
 Nine binary packages do not have their own `/usr/share/doc/<binary-package>/copyright` file in this rootfs. Their Debian source-package notices are present under the corresponding source-package documentation:
 
