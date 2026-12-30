@@ -1152,6 +1152,15 @@ object LinuxRuntimeManager {
         return !isProcessAlive(proc)
     }
 
+    private fun hasMikaDebianRuntime(context: Context): Boolean {
+        val rootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+        return rootfs.isDirectory && File(rootfs, "etc/os-release").isFile &&
+            listOf("libmikarun.so", "libproot.so", "libproot_loader.so").all { name ->
+                File(nativeDir, name).let { it.isFile && it.canExecute() }
+            }
+    }
+
     private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
         val env = buildEnvironment(paths, context, includeBridgeToken = true)
         val nodeBin = "${paths.prefixDir}/bin/node"
@@ -1175,14 +1184,24 @@ object LinuxRuntimeManager {
 
         if (!isProcessAlive(bridgeProcess)) {
             isIntentionalShutdown = false
-            val pbBridge = ProcessBuilder(nodeBin, "${paths.homeDir}/studio-bridge.js")
-            pbBridge.environment().clear()
-            pbBridge.environment().putAll(env)
-            pbBridge.directory(File(paths.homeDir))
-            pbBridge.redirectErrorStream(true)
             val processGeneration = ++bridgeGeneration
             val proc = try {
-                pbBridge.start()
+                val debianRootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
+                if (hasMikaDebianRuntime(context)) {
+                    appendLog("[runtime] Starting the authenticated Bridge inside Debian through Mika mikarun/PRoot.")
+                    DebianBridgeRuntime(context, MikaSandboxLauncher(context)).start(
+                        rootfs = debianRootfs,
+                        persistentHome = File(paths.homeDir),
+                        bridgeToken = bridgeAuthToken(context),
+                    )
+                } else {
+                    val pbBridge = ProcessBuilder(nodeBin, "${paths.homeDir}/studio-bridge.js")
+                    pbBridge.environment().clear()
+                    pbBridge.environment().putAll(env)
+                    pbBridge.directory(File(paths.homeDir))
+                    pbBridge.redirectErrorStream(true)
+                    pbBridge.start()
+                }
             } catch (e: Exception) {
                 _isServerRunning.value = false
                 appendLog("[ERR] Proses Bridge gagal dimulai; runtime tetap tidak siap: ${e.message}")
