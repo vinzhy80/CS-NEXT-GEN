@@ -211,6 +211,15 @@ class AgentServiceTests(unittest.TestCase):
         self.assertTrue(result.startswith("[ERR MCP]"), result)
         self.assertIn("Invalid scoped arguments", result)
 
+    def test_remote_mcp_catalog_is_bounded_across_servers(self):
+        from engine.mcp_client import MAX_MCP_TOOLS_TOTAL, get_all_mcp_tools
+        server_tools = [{"type": "function", "function": {"name": f"tool_{i}"}} for i in range(64)]
+        with patch("engine.mcp_client.load_mcp_config", return_value={
+            "servers": {"one": {"enabled": True}, "two": {"enabled": True}, "three": {"enabled": True}}
+        }), patch("engine.mcp_client.get_server_tools", return_value=server_tools):
+            tools = get_all_mcp_tools()
+        self.assertEqual(len(tools), MAX_MCP_TOOLS_TOTAL)
+
     def test_remote_mcp_tool_output_is_bounded(self):
         from engine.mcp_client import MAX_MCP_TOOL_OUTPUT_CHARS, call_tool
         response = {"result": {"content": [{"type": "text", "text": "x" * (MAX_MCP_TOOL_OUTPUT_CHARS + 500)}]}}
