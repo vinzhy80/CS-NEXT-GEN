@@ -1727,6 +1727,40 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                 free_router["billing_tier_status"] = "free_router"
                 models.append(free_router)
 
+        elif provider == "nvidia":
+            # NVIDIA NIM exposes an OpenAI-compatible model catalogue. Discover
+            # account-visible model IDs, but do not infer price or capabilities.
+            models_url = "https://integrate.api.nvidia.com/v1/models"
+            req = urllib.request.Request(
+                models_url,
+                headers={
+                    "Authorization": f"Bearer {key}",
+                    "Accept": "application/json",
+                    "User-Agent": "ContentStudio/3.9",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            raw_models = data.get("data") or data.get("models") or []
+            discard = ("embedding", "rerank", "guard", "safety", "tts", "whisper")
+            for item in raw_models:
+                if not isinstance(item, dict):
+                    continue
+                mid = str(item.get("id") or item.get("name") or "").strip()
+                if not mid or any(token in mid.lower() for token in discard):
+                    continue
+                label = str(item.get("name") or mid)
+                context_window = item.get("context_length") or item.get("max_model_len")
+                model = _model(mid, label, _caps(), context_window, free=False)
+                model["auto_free"] = False
+                model["billing_tier_status"] = "trial"
+                model["billing_note"] = (
+                    "NVIDIA NIM hosted API: status trial/berkuota bergantung akun dan model. "
+                    "Tidak otomatis gratis dan tidak masuk Auto Router. Kapabilitas tool, "
+                    "vision, serta audio belum dianggap tersedia sebelum diuji."
+                )
+                models.append(model)
+
         elif provider == "custom":
             b_url = (base_url or resolve_base_url("custom", cfg)).strip().rstrip("/")
             m_id = (model_id or (cfg.get("custom") or {}).get("model_id") or "").strip()
