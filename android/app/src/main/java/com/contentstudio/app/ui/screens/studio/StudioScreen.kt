@@ -163,6 +163,15 @@ fun StudioScreen(
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (session.sourceTitle.isNotBlank()) {
+                        Text(
+                            "Dari Conversation · " + session.sourceTitle,
+                            fontSize = 10.sp,
+                            color = colors.action,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(session.status.uppercase(), fontSize = 9.sp, color = colors.textSecondary)
                 }
             }
@@ -286,7 +295,10 @@ private fun StudioSessionDetail(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(session.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Studio · chat editing", fontSize = 10.sp, color = colors.textSecondary)
+                Text(
+                    if (session.sourceTitle.isNotBlank()) "Dari Conversation · " + session.sourceTitle else "Studio · post-production",
+                    fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
             }
             TextButton(onClick = { refresh() }) { Text("Muat ulang") }
         }

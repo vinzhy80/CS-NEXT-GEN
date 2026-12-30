@@ -125,6 +125,9 @@ data class StudioSessionSummary(
     val description: String,
     val status: String,
     val updatedAt: String,
+    val sourceTitle: String = "",
+    val sourceWorkspaceId: String = "",
+    val sourceConversationId: String = "",
 )
 
 /**
@@ -402,6 +405,9 @@ object StudioRepository {
                     description = row.optString("description"),
                     status = row.optString("status", "active"),
                     updatedAt = row.optString("updated_at", row.optString("created_at")),
+                    sourceTitle = row.optString("source_title"),
+                    sourceWorkspaceId = row.optString("source_workspace_id"),
+                    sourceConversationId = row.optString("source_conversation_id"),
                 )
             }
         }
