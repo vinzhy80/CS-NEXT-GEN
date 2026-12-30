@@ -60,6 +60,7 @@ Redistribution remains NOT CLEARED. The temporary Actions artifact is not a prod
 The v2 artifact was downloaded and its package/copyright inventory was inspected directly:
 
 - Binary packages: **356**.
+- Distinct source package/version entries: **251**, recorded in `debian-trixie-arm64.sources.txt`.
 - Retained regular copyright notice files: **348**.
 - Distinct literal `License:` field expressions across the notices: **509**. These are expressions, not 509 independent SPDX licences; Debian notices contain alternatives, exceptions and custom identifiers.
 - Nine binary packages have no same-named documentation notice directory. Their source-package notices are retained as follows:
