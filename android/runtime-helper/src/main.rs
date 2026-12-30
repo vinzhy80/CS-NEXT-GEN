@@ -167,6 +167,17 @@ fn validate_guest_root(root: &Path) -> Result<()> {
     if !release.lines().any(|line| line.trim() == "ID=debian") {
         bail!("rootfs identity is not Debian");
     }
+    let documentation = root.join("usr/share/doc");
+    let has_copyright_notice = if documentation.is_dir() {
+        fs::read_dir(&documentation)?.filter_map(std::result::Result::ok).any(|entry| {
+            entry.path().join("copyright").is_file()
+        })
+    } else {
+        false
+    };
+    if !has_copyright_notice {
+        bail!("rootfs is missing Debian package copyright/licence notices");
+    }
     Ok(())
 }
 
@@ -373,8 +384,9 @@ mod tests {
     fn make_root(root: &Path, marker: &str) {
         fs::create_dir_all(root.join("bin")).unwrap();
         fs::create_dir_all(root.join("etc")).unwrap();
-        fs::create_dir_all(root.join("usr")).unwrap();
+        fs::create_dir_all(root.join("usr/share/doc/cs-runtime")).unwrap();
         fs::create_dir_all(root.join("var/lib/dpkg")).unwrap();
+        fs::write(root.join("usr/share/doc/cs-runtime/copyright"), b"MIT").unwrap();
         fs::write(root.join("bin/sh"), b"shell").unwrap();
         fs::write(root.join("etc/os-release"), "ID=debian\n").unwrap();
         fs::write(root.join("var/lib/dpkg/status"), b"").unwrap();
@@ -542,6 +554,20 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         make_root(temp.path(), "valid");
         assert!(validate_guest_root(temp.path()).is_ok());
+    }
+
+    #[test]
+    fn rejects_rootfs_without_package_copyright_notices() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(root.join("etc")).unwrap();
+        fs::create_dir_all(root.join("usr")).unwrap();
+        fs::create_dir_all(root.join("var/lib/dpkg")).unwrap();
+        fs::write(root.join("bin/sh"), b"shell").unwrap();
+        fs::write(root.join("etc/os-release"), "ID=debian\\n").unwrap();
+        fs::write(root.join("var/lib/dpkg/status"), b"").unwrap();
+        assert!(validate_guest_root(root).is_err());
     }
 
     #[test]
