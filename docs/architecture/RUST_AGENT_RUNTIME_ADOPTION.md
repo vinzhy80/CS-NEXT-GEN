@@ -6,14 +6,14 @@ Scope: CS-NEXT-GEN only.
 
 ## Decision
 
-Adopt a Rust-first core runtime for agent execution and provider integration, using **Rig v0.47.2 (pinned, pre-1.0)** as the primary LLM/agent integration candidate, Tokio for async execution, and the official Rust MCP SDK (`rmcp`) only where a Rust MCP client/server is actually needed.
+Adopt a Rust-first core runtime for agent execution and provider integration, using **`rig-core = 0.47.2` (pinned, pre-1.0)** as the provider/model abstraction candidate; do not bundle the full `rig` CLI or its Bevy coding-agent harness, Tokio for async execution, and the official Rust MCP SDK (`rmcp`) only where a Rust MCP client/server is actually needed.
 
-This is a selective migration, not a rewrite of CS. Keep Kotlin/Jetpack Compose for Android UI. Keep existing Python domain modules and the CS-owned Workspace/Conversation/DNA/Research/Content Learning/asset/render APIs during migration. Preserve CS-owned approval, cost policy, tool allowlists, run lifecycle, persistence, cancellation, and recovery semantics. Rig must not become a second competing orchestrator.
+This is a selective migration, not a rewrite of CS. Keep Kotlin/Jetpack Compose for Android UI. Keep existing Python domain modules and the CS-owned Workspace/Conversation/DNA/Research/Content Learning/asset/render APIs during migration. Preserve CS-owned approval, cost policy, tool allowlists, run lifecycle, persistence, cancellation, and recovery semantics. `rig-core` must not become a second competing orchestrator.
 
 ## Why this selection
 
-- Rig supplies typed model/provider interfaces, agent/tool abstractions, streaming, structured output and provider integrations. Its cassette-backed provider tests give repeatable offline coverage of real recorded HTTP interactions.
-- Rig is actively maintained and has a published v0.47.2 release, but remains pre-1.0 and may introduce breaking changes. Pin the exact version and Cargo.lock; upgrades require explicit compatibility tests.
+- `rig-core` supplies provider-neutral model/completion/tool contracts, streaming, structured output and provider integrations. CS's existing `AgentOrchestrator` owns lifecycle and tool policy; do not add a second agent loop. Rig's cassette-backed provider tests can give repeatable offline coverage of recorded HTTP interactions.
+- `rig-core` 0.47.2 is published and actively documented, but remains pre-1.0 and may introduce breaking changes. Pin the exact crate version and Cargo.lock; upgrades require explicit compatibility tests.
 - `rmcp` is the official Rust SDK for MCP. It is an optional protocol adapter, not a reason to port all current MCP tools immediately.
 - Tokio is a mature async runtime suitable for concurrent network I/O and cancellation.
 - Avoid adding a mandatory PostgreSQL/Redis service to the Android-local runtime. Use a local durable store (existing store during the first migration stage; SQLite/event records may be evaluated for the Rust worker) and keep the worker embedded/managed by CS.
@@ -24,14 +24,14 @@ Rust is a strong choice for predictable memory use, native ARM64 execution, low-
 
 ## Target boundary
 
-Android Kotlin UI -> existing authenticated CS bridge -> managed Rust worker (newline-delimited JSON over stdio; no new unauthenticated listening port) -> Rig provider adapter + CS-owned run state machine -> allowlisted CS domain operations through a narrow adapter to existing Python modules and/or approved MCP tools.
+Android Kotlin UI -> existing authenticated CS bridge -> managed Rust worker (newline-delimited JSON over stdio; no new unauthenticated listening port) -> `rig-core` provider adapter + CS-owned run state machine -> allowlisted CS domain operations through a narrow adapter to existing Python modules and/or approved MCP tools.
 
 The worker must be built and tested for the actual Android ARM64 Debian/PRoot target. Do not introduce JNI solely to call Rust if the managed worker boundary is simpler and safer. Do not claim Android compatibility based only on a desktop build.
 
 ## Ownership rules
 
 1. CS remains the source of truth for provider catalogue, credentials, explicit free/paid selection, model capability verification, user consent, Workspace/Conversation scope and tool authorization.
-2. No silent paid fallback. Rig must not bypass CS provider policy or pick a provider/model that CS has not verified for the task.
+2. No silent paid fallback. `rig-core` must not bypass CS provider policy or pick a provider/model that CS has not verified for the task.
 3. Provider secrets are injected only for the duration of a request and must never enter run records, logs, traces, crash reports or tool outputs.
 4. CS owns approval gates for destructive, publishing or consequential actions. A model response is never evidence of user consent.
 5. Every tool has a fixed schema, scope validation, bounded input/output, timeout, cancellation behavior and idempotency policy where side effects exist.
@@ -50,9 +50,9 @@ The worker must be built and tested for the actual Android ARM64 Debian/PRoot ta
 
 ## Minimal dependency policy
 
-Start with only the Rig components/features needed for provider requests, tool calls and streaming; use the smallest compatible HTTP transport feature set. Add `rmcp` only when the Rust worker needs to speak MCP directly. Do not add vector databases, local model runtimes, workflow servers, heavyweight actor frameworks or multiple overlapping agent frameworks without a demonstrated requirement.
+Start with `rig-core` only, enabling the smallest feature set needed for provider requests and streaming. Do not pull in the full `rig` CLI/coding-agent harness, Bevy, vector stores or unrelated provider/model components. Add `rmcp` only when the Rust worker needs to speak MCP directly. Do not add vector databases, local model runtimes, workflow servers, heavyweight actor frameworks or multiple overlapping agent frameworks without a demonstrated requirement.
 
-Pin Rig v0.47.2 and all transitive dependencies in Cargo.lock for the first spike. Do not auto-upgrade pre-1.0 dependencies.
+Pin `rig-core = 0.47.2` and all transitive dependencies in Cargo.lock for the first spike. Do not auto-upgrade pre-1.0 dependencies.
 
 ## Migration stages and gates
 
@@ -62,8 +62,8 @@ Pin Rig v0.47.2 and all transitive dependencies in Cargo.lock for the first spik
 - Record current Android bridge process ownership and startup/shutdown lifecycle.
 
 ### Stage 1 — isolated Rust spike
-- Add a small ARM64-targeted Rust worker using Tokio and pinned Rig.
-- Implement one provider adapter path (OpenAI-compatible/OpenRouter) plus one non-OpenAI provider only if needed to prove Rig's abstraction.
+- Add a small ARM64-targeted Rust worker using Tokio and pinned `rig-core`.
+- Implement one provider adapter path (OpenAI-compatible/OpenRouter) plus one non-OpenAI provider only if needed to prove `rig-core`'s provider abstraction.
 - Exchange bounded JSONL messages with the existing Python service; do not alter Android UI or replace Python domain tools.
 - Prove clean shutdown, cancellation, timeout, redacted diagnostics, and no credential persistence.
 - Build and run on the actual Android ARM64 Debian/PRoot environment; measure resident memory, startup time and binary size.
