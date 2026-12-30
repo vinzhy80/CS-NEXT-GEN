@@ -143,6 +143,7 @@ private fun StudioSessionDetail(
             scope.launch {
                 importingMedia = true
                 error = null
+                status = null
                 try {
                     val imported = StudioRepository.importConversationMedia(context, uri, session)
                     status = "Media ditambahkan: ${imported.optString("title").ifBlank { "Aset baru" }}"
@@ -297,7 +298,7 @@ private fun StudioSessionDetail(
                         Text("${assets.size} aset tersimpan", fontSize = 10.sp, color = colors.textMuted)
                     }
                     TextButton(
-                        enabled = !importingMedia,
+                        enabled = !studioBusy,
                         onClick = { mediaPicker.launch(arrayOf("image/*", "video/*", "audio/*")) },
                     ) { Text(if (importingMedia) "Mengimpor…" else "+ Tambah media") }
                 }
