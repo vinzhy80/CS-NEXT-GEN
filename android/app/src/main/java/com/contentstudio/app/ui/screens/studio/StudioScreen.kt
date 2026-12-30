@@ -44,6 +44,7 @@ import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.runtime.StudioSessionSummary
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
@@ -208,6 +209,8 @@ private fun StudioSessionDetail(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var renderingId by remember { mutableStateOf<String?>(null) }
+    var creatingComposition by remember { mutableStateOf(false) }
+    var compositionActionBusy by remember { mutableStateOf(false) }
 
     fun refresh() {
         scope.launch {
@@ -262,33 +265,59 @@ private fun StudioSessionDetail(
                     fontSize = 11.sp, color = colors.textPrimary,
                 )
             }
-            Text("KOMPOSISI (${compositions.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("TIMELINE & KOMPOSISI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                TextButton(
+                    enabled = !creatingComposition,
+                    onClick = {
+                        scope.launch {
+                            creatingComposition = true
+                            error = null
+                            try {
+                                StudioRepository.createStudioComposition(session.id, "Komposisi ${compositions.size + 1}")
+                                status = "Komposisi baru siap diedit."
+                                refresh()
+                            } catch (e: Exception) {
+                                error = e.message ?: "Komposisi tidak dapat dibuat."
+                            } finally {
+                                creatingComposition = false
+                            }
+                        }
+                    },
+                ) { Text(if (creatingComposition) "Membuat..." else "+ Komposisi") }
+            }
             if (compositions.isEmpty()) {
                 Text("Belum ada komposisi.", fontSize = 11.sp, color = colors.textSecondary)
             }
             compositions.forEach { composition ->
-                val id = composition.optString("id")
+                val compositionId = composition.optString("id")
+                val data = composition.optJSONObject("data") ?: JSONObject()
+                val tracks = data.optJSONArray("tracks") ?: JSONArray()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(composition.optString("title").ifBlank { "Komposisi" }, fontSize = 12.sp, color = colors.textPrimary)
+                        Text(composition.optString("title").ifBlank { "Komposisi" }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                         Text(
-                            "revisi ${composition.optInt("revision", 1)} · ${composition.optJSONObject("data")?.optString("deliverable_type", "video")}",
+                            "Revisi ${composition.optInt("revision", 1)} · ${data.optString("deliverable_type", "video")} · ${tracks.length()} track",
                             fontSize = 10.sp, color = colors.textSecondary,
                         )
                     }
                     TextButton(
-                        enabled = renderingId.isNullOrBlank(),
+                        enabled = renderingId.isNullOrBlank() && tracks.length() > 0,
                         onClick = {
                             scope.launch {
-                                renderingId = id
+                                renderingId = compositionId
                                 status = null
                                 error = null
                                 try {
-                                    val rendered = StudioRepository.renderStudioComposition(session.id, id)
+                                    val rendered = StudioRepository.renderStudioComposition(session.id, compositionId)
                                     val assetId = rendered?.optJSONObject("output")?.optString("asset_id").orEmpty()
                                     status = if (assetId.isNotBlank()) "Render selesai: aset $assetId" else "Render selesai."
                                     refresh()
@@ -299,7 +328,116 @@ private fun StudioSessionDetail(
                                 }
                             }
                         },
-                    ) { Text(if (renderingId == id) "Merender..." else "Render") }
+                    ) { Text(if (renderingId == compositionId) "Merender..." else "Render") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("video", "audio", "image", "text", "graphics").forEach { type ->
+                        TextButton(
+                            enabled = !compositionActionBusy,
+                            onClick = {
+                                scope.launch {
+                                    compositionActionBusy = true
+                                    error = null
+                                    try {
+                                        StudioRepository.studioCompositionAction(
+                                            session.id, compositionId,
+                                            JSONObject().put("studio_action", "track.add")
+                                                .put("name", type.replaceFirstChar { it.uppercase() })
+                                                .put("track_type", type),
+                                        )
+                                        status = "Track $type ditambahkan."
+                                        refresh()
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Track tidak dapat ditambahkan."
+                                    } finally {
+                                        compositionActionBusy = false
+                                    }
+                                }
+                            },
+                        ) { Text("+ ${type.replaceFirstChar { it.uppercase() }}") }
+                    }
+                }
+                if (tracks.length() == 0) {
+                    Text("Timeline masih kosong. Tambahkan track, lalu masukkan aset.", fontSize = 11.sp, color = colors.textSecondary)
+                }
+                for (trackIndex in 0 until tracks.length()) {
+                    val track = tracks.optJSONObject(trackIndex) ?: continue
+                    val trackId = track.optString("id")
+                    val trackType = track.optString("track_type")
+                    val clips = track.optJSONArray("clips") ?: JSONArray()
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp)).background(colors.surface)
+                            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                            .padding(9.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("${track.optString("name")} · $trackType", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            Text("${clips.length()} clip", fontSize = 10.sp, color = colors.textSecondary)
+                        }
+                        if (clips.length() == 0) {
+                            Text("Track kosong", fontSize = 10.sp, color = colors.textSecondary)
+                        } else {
+                            for (clipIndex in 0 until clips.length()) {
+                                val clip = clips.optJSONObject(clipIndex) ?: continue
+                                val start = clip.optLong("start_ms")
+                                val duration = clip.optLong("duration_ms")
+                                Text(
+                                    "${clip.optString("title").ifBlank { clip.optString("clip_type") }}  ·  ${start / 1000.0}s  /  ${duration / 1000.0}s",
+                                    fontSize = 10.sp, color = colors.textPrimary,
+                                )
+                            }
+                        }
+                        assets.filter { asset ->
+                            val kind = asset.optString("asset_type").lowercase()
+                            when (trackType) {
+                                "video" -> kind == "video" || kind == "image" || kind == "graphic"
+                                "audio" -> kind == "audio"
+                                "image" -> kind == "image" || kind == "graphic"
+                                "text", "captions" -> false
+                                "graphics" -> kind == "image" || kind == "graphic"
+                                else -> false
+                            }
+                        }.forEach { asset ->
+                            TextButton(
+                                enabled = !compositionActionBusy,
+                                onClick = {
+                                    scope.launch {
+                                        compositionActionBusy = true
+                                        error = null
+                                        try {
+                                            val kind = asset.optString("asset_type").lowercase()
+                                            val clipType = if (kind == "graphic") "graphic" else kind
+                                            val startAt = (0 until clips.length()).mapNotNull { idx ->
+                                                clips.optJSONObject(idx)?.let { it.optLong("start_ms") + it.optLong("duration_ms") }
+                                            }.maxOrNull() ?: 0L
+                                            StudioRepository.studioCompositionAction(
+                                                session.id, compositionId,
+                                                JSONObject().put("studio_action", "clip.add")
+                                                    .put("track_id", trackId)
+                                                    .put("clip_type", clipType)
+                                                    .put("asset_id", asset.optString("id"))
+                                                    .put("title", asset.optString("title").ifBlank { "Aset" })
+                                                    .put("start_ms", startAt)
+                                                    .put("duration_ms", asset.optLong("duration_ms").takeIf { it > 0 } ?: 5000L),
+                                            )
+                                            status = "Aset ditambahkan ke timeline."
+                                            refresh()
+                                        } catch (e: Exception) {
+                                            error = e.message ?: "Aset tidak dapat dimasukkan ke timeline."
+                                        } finally {
+                                            compositionActionBusy = false
+                                        }
+                                    }
+                                },
+                            ) { Text("+ ${asset.optString("title").ifBlank { "Aset" }}") }
+                        }
+                    }
                 }
             }
             Text("CHAT EDITING (${messages.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
