@@ -202,18 +202,31 @@ fun HomeScreen(
     var activeMessages by remember(activeWorkspaceId, activeConversationId) {
         mutableStateOf<List<JSONObject>>(emptyList())
     }
+    var activeMessagesLoading by remember(activeWorkspaceId, activeConversationId) {
+        mutableStateOf(false)
+    }
+    var activeMessagesError by remember(activeWorkspaceId, activeConversationId) {
+        mutableStateOf<String?>(null)
+    }
     LaunchedEffect(activeWorkspaceId, activeConversationId) {
         if (activeWorkspaceId.isBlank() || activeConversationId.isBlank()) {
             activeMessages = emptyList()
+            activeMessagesError = null
+            activeMessagesLoading = false
         } else {
+            activeMessagesLoading = true
+            activeMessagesError = null
             try {
                 activeMessages = StudioRepository.listCsNextConversationMessages(
                     activeWorkspaceId, activeConversationId, limit = 12,
                 )
             } catch (cancel: CancellationException) {
                 throw cancel
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 activeMessages = emptyList()
+                activeMessagesError = error.message ?: "Pratinjau Conversation tidak dapat dimuat."
+            } finally {
+                activeMessagesLoading = false
             }
         }
     }
@@ -358,14 +371,23 @@ fun HomeScreen(
                     val visibleMessages = activeMessages.filter {
                         it.optString("role") == "user" || it.optString("role") == "assistant"
                     }.takeLast(3)
-                    if (visibleMessages.isEmpty()) {
-                        Text(
+                    when {
+                        activeMessagesLoading -> Text(
+                            "Memuat percakapan…",
+                            color = colors.textMuted,
+                            fontSize = 11.sp,
+                        )
+                        !activeMessagesError.isNullOrBlank() -> Text(
+                            "Pratinjau tidak dapat dimuat. Buka Conversation untuk mencoba lagi.",
+                            color = colors.textMuted,
+                            fontSize = 11.sp,
+                        )
+                        visibleMessages.isEmpty() -> Text(
                             "Belum ada pesan. Mulai dari kolom instruksi di bawah.",
                             color = colors.textMuted,
                             fontSize = 11.sp,
                         )
-                    } else {
-                        visibleMessages.forEach { message ->
+                        else -> visibleMessages.forEach { message ->
                             val isUser = message.optString("role") == "user"
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
