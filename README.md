@@ -33,25 +33,18 @@ The policy is **free-first, paid-capable**:
 
 See [provider routing and billing policy](docs/architecture/FREE_MODELS.md).
 
-## Build an ARM64 debug APK
+## APK packaging gate
 
-Requirements: JDK 17 or 21, Python 3, curl, SHA-256 utility, Android SDK Platform 34 and Build Tools 34.0.0.
+**APK packaging is BLOCKED until the product acceptance gate passes.** The
+existing `android/scripts/build-apk-local.sh` still packages the legacy
+Termux bootstrap and is not an approved candidate-build path. Do not use it
+to produce a candidate APK.
 
-```bash
-bash android/scripts/build-apk-local.sh
-```
-
-The build script downloads the pinned ARM64 Termux bootstrap, packages the current `AGENTS.md` and `engine/` into `studio-core.zip`, builds the APK, verifies APK/ZIP structure and signing, then writes:
-
-- `dist/ContentStudio-arm64-debug.apk`
-- `dist/ContentStudio-arm64-debug.apk.sha256`
-
-A debug APK is suitable for personal installation. Official release signing/keystore is not a completion requirement for this private-use target.
-
-GitHub Actions:
-- `Python validation` runs on pushes and pull requests.
-- `Android source validation` compiles Kotlin and runs JVM unit tests without assembling an APK.
-- `Android APK Build (ARM64)` is manual-only and should be dispatched once source-level acceptance is complete.
+The approved runtime direction is an app-managed Debian Trixie ARM64 rootfs
+under a bundled Android ARM64 PRoot executable. The rootfs build has passed
+its isolated CI check; the PRoot binary pipeline and app integration are
+still in progress. APK build/signing must wait for runtime, Bridge, recovery,
+media, provider and target-device acceptance on one exact commit.
 
 ## Engine modules
 
