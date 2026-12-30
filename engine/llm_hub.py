@@ -1262,102 +1262,6 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         }, "required": ["operation"], "additionalProperties": False}}},
 ]
 
-# Standalone Studio receives only Studio-domain operations. This is intentionally
-# separate from the broader Workspace tool surface so editing chat cannot mutate
-# Workspace DNA, Conversations, research, or publication state.
-STUDIO_TOOL_OPERATIONS = [
-    "get_studio_session", "update_studio_session",
-    "list_studio_messages", "append_studio_message",
-    "list_studio_assets", "get_studio_asset",
-    "list_studio_compositions", "create_studio_composition",
-    "get_studio_composition", "update_studio_composition",
-    "studio_composition_action", "studio_captions",
-    "studio_render_timeline", "studio_verify_render", "studio_render_media",
-]
-
-_STUDIO_TOOL_PROPERTIES: Dict[str, Dict[str, Any]] = {
-    "operation": {"type": "string", "enum": STUDIO_TOOL_OPERATIONS},
-    "studio_id": {"type": "string", "description": "Exact active Studio session ID supplied in the system context."},
-    "studio_status": {"type": "string", "enum": ["active", "archived"]},
-    "title": {"type": "string"},
-    "description": {"type": "string"},
-    "data": {"type": "object"},
-    "composition_id": {"type": "string"},
-    "asset_id": {"type": "string"},
-    "asset_type": {"type": "string", "enum": ["image", "audio", "video", "graphic"]},
-    "render_id": {"type": "string"},
-    "verify_file": {"type": "boolean"},
-    "limit": {"type": "integer"},
-    "since_seq": {"type": "integer"},
-    "role": {"type": "string", "enum": ["user", "assistant"]},
-    "content": {"type": "string"},
-    "metadata": {"type": "object"},
-    "studio_action": {"type": "string", "enum": [
-        "clip.add", "clip.update", "clip.split", "clip.trim", "clip.move", "clip.remove",
-        "track.add", "track.update",
-    ]},
-    "track_id": {"type": "string"},
-    "clip_id": {"type": "string"},
-    "track_type": {"type": "string", "enum": ["video", "audio", "image", "text", "graphics", "captions"]},
-    "clip_type": {"type": "string", "enum": ["video", "audio", "image", "text", "graphic", "caption"]},
-    "name": {"type": "string"},
-    "order": {"type": "integer"},
-    "start_ms": {"type": "integer"},
-    "duration_ms": {"type": "integer"},
-    "source_in_ms": {"type": "integer"},
-    "source_out_ms": {"type": "integer"},
-    "at_ms": {"type": "integer"},
-    "ripple": {"type": "boolean"},
-    "target_track_id": {"type": "string"},
-    "position": {"type": "integer"},
-    "gain_db": {"type": "number"},
-    "fade_in_ms": {"type": "integer"},
-    "fade_out_ms": {"type": "integer"},
-    "enabled": {"type": "boolean"},
-    "muted": {"type": "boolean"},
-    "locked": {"type": "boolean"},
-    "properties": {"type": "object"},
-    "notes": {"type": "string"},
-    "keyframes": {"type": "array", "items": {"type": "object"}},
-    "transition_in": {"type": "object"},
-    "transition_out": {"type": "object"},
-    "caption_action": {"type": "string", "enum": ["list", "generate", "export_srt"]},
-    "chars_per_second": {"type": "number"},
-    "min_duration_ms": {"type": "integer"},
-    "max_chars": {"type": "integer"},
-    "replace_existing": {"type": "boolean"},
-    "width": {"type": "integer"},
-    "height": {"type": "integer"},
-    "preview": {"type": "boolean"},
-    "preview_duration_ms": {"type": "integer"},
-    "still_time_ms": {"type": "integer"},
-    "render_operation": {"type": "string", "enum": [
-        "image_scale", "image_crop", "video_trim", "video_speed", "video_crop",
-    ]},
-    "options": {"type": "object"},
-}
-
-STUDIO_TOOL_SCHEMAS: List[Dict[str, Any]] = [{
-    "type": "function",
-    "function": {
-        "name": "studio_workspace",
-        "description": (
-            "Operasikan hanya Studio session yang sedang terbuka. Gunakan operasi Studio "
-            "untuk membaca aset/komposisi, membuat atau memperbarui timeline, mengelola "
-            "track dan clip, membuat caption, mengedit media gambar/video, melakukan preview "
-            "atau render, serta memverifikasi hasil. Tidak dapat mengubah Workspace, DNA, "
-            "Conversation, Research, atau menerbitkan konten."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": _STUDIO_TOOL_PROPERTIES,
-            "required": ["operation", "studio_id"],
-            "additionalProperties": False,
-        },
-    },
-}]
-
-
 def _gemini_schema_compat(value: Any) -> Any:
     """Translate our JSON-schema subset to the Gemini GenerateContent Schema dialect."""
     if isinstance(value, list):
@@ -1626,10 +1530,9 @@ def _execute_tool(name: str, args: Dict[str, Any], workspace: str = "") -> str:
                 return f"[ERR] Probe media gagal: {data.get('error')}"
             return json.dumps(data, ensure_ascii=False)[:4000]
 
-        if name in {"csnext_workspace", "studio_workspace"}:
+        if name == "csnext_workspace":
             from engine.csnext_tools import execute_csnext_tool
-            surface = "Studio" if name == "studio_workspace" else "Workspace"
-            _emit_step(f"CS-NEXT-GEN {surface} operation: {str(args.get('operation') or '')}")
+            _emit_step(f"CS-NEXT-GEN Workspace operation: {str(args.get('operation') or '')}")
             active_csnext_workspace = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
             return execute_csnext_tool(args, active_csnext_workspace or workspace)
 
