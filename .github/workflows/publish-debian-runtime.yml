@@ -6,12 +6,12 @@ on:
       rootfs_run_id:
         description: Successful Debian rootfs workflow run ID
         required: true
-        default: "52833706559"
+        default: "52863470264"
         type: string
       release_tag:
         description: Immutable runtime release tag
         required: true
-        default: "cs-debian-trixie-arm64-v1"
+        default: "cs-debian-trixie-arm64-v2"
         type: string
       redistribution_reviewed:
         description: Confirm Debian package redistribution/licence review is complete
