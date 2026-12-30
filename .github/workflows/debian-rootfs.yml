@@ -37,5 +37,6 @@ jobs:
             build/runtime/debian-trixie-arm64.tar.gz.sha256
             build/runtime/debian-trixie-arm64.tar.gz.manifest.json
             build/runtime/debian-trixie-arm64.packages.txt
+            build/runtime/debian-trixie-arm64.copyright-files.txt
           if-no-files-found: error
           retention-days: 14
