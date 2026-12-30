@@ -136,7 +136,7 @@ class AgentServiceTests(unittest.TestCase):
             _openai_reply(tool_name="mcp__docs__search", arguments={"query": "Studio editing"}),
             _openai_reply(content="Dokumentasi ditemukan."),
         ])
-        with patch("engine.mcp_client.get_all_mcp_tools", return_value=[schema]), \\
+        with patch("engine.mcp_client.get_all_mcp_tools", return_value=[schema]), \
              patch("engine.mcp_client.call_mcp_tool", return_value="Hasil dokumentasi") as remote_call:
             run = agent_service.start_agent_run(
                 self.workspace["id"], "Cari dokumentasi Studio",
