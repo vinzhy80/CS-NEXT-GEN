@@ -483,12 +483,13 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
             "label": task_profile.get("label") or TASK_LABELS.get(task_type),
             "profile": task_profile,
             "no_provider_reason": (
-                ("Belum ada model AI gratis dengan status kuota dan kemampuan tool calling "
-                 "yang terverifikasi untuk tugas ini. Perbarui katalog/provider atau pilih "
-                 "model yang mendukung tools secara manual." if task_profile.get("requires_tools") else
-                 "Belum ada model AI gratis dengan status kuota yang terverifikasi tersedia. "
-                 "Perbarui katalog dan status kuota provider, lalu coba lagi. Groq/Cerebras "
-                 "hanya tersedia melalui pemilihan manual.")
+                ("Auto Router tidak menemukan provider gratis yang terkonfigurasi dengan kuota tersedia "
+                 "dan kemampuan tool calling yang terverifikasi. Buka Pengaturan AI untuk menghubungkan "
+                 "provider/API key yang memiliki free tier dan dukungan tools, atau pilih model manual. "
+                 "Model berbayar tidak akan dipilih otomatis." if task_profile.get("requires_tools") else
+                 "Auto Router tidak menemukan provider gratis yang terkonfigurasi dengan kuota tersedia. "
+                 "Hubungkan provider/API key di Pengaturan AI atau pilih model manual. "
+                 "Model berbayar tidak akan dipilih otomatis.")
             ),
         }
 
