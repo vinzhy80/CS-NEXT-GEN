@@ -564,7 +564,7 @@ def build_agent_context(
         "do not force concept, script, narration, subtitle, presenter, music, or scene records onto a deliverable that does not need them. "
         "Call validate_plan only when an actual plan exists and the requested edit operation requires its validation. "
         "Do not claim an edit is rendered, QC-passed, or export-ready unless the relevant operation returned that exact result. "
-        "Keep data isolated to the selected Workspace and Project. Preserve existing records, do not create duplicates, and do not perform external publishing without explicit user approval."
+        "Keep data isolated to the selected Workspace and Conversation. Preserve existing records, do not create duplicates, and do not perform external publishing without explicit user approval."
     )
     encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     prompt = rules + "\n\nACTIVE WORKSPACE CONTEXT (JSON):\n" + encoded
