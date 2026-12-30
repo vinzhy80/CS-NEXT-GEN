@@ -121,6 +121,7 @@ class AgentServiceTests(unittest.TestCase):
     def test_configured_mcp_tool_is_exposed_and_requires_user_approval(self):
         schema = {
             "type": "function",
+            "annotations": {"readOnlyHint": True},
             "function": {
                 "name": "mcp__docs__search",
                 "description": "Search connected documentation",
@@ -174,9 +175,10 @@ class AgentServiceTests(unittest.TestCase):
     def test_mcp_tool_catalog_excludes_shell_and_unforwardable_multimodal_tools(self):
         from engine.agent_service import _configured_mcp_tool_schemas
         tools = [
-            {"type": "function", "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
-            {"type": "function", "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
-            {"type": "function", "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "function": {"name": "mcp__demo__unannotated", "parameters": {"type": "object", "properties": {}}}},
         ]
         with patch("engine.mcp_client.get_all_mcp_tools", return_value=tools):
             selected = _configured_mcp_tool_schemas()
