@@ -1,0 +1,111 @@
+package com.contentstudio.app.runtime
+
+import android.content.Context
+import android.system.Os
+import android.system.OsConstants
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * Runs the existing authenticated Node Bridge inside Debian while binding the
+ * current app-private home directory to /root. This preserves workspaces,
+ * sessions and library data without copying them into a second home tree.
+ */
+internal class DebianBridgeRuntime(
+    context: Context,
+    private val proot: ProotRuntimeLauncher,
+) {
+    private val appContext = context.applicationContext
+
+    fun start(
+        rootfs: File,
+        persistentHome: File,
+        bridgeToken: String,
+        logFile: File? = null,
+    ): Process {
+        require(bridgeToken.matches(Regex("[A-Za-z0-9_-]{43}"))) {
+            "Token Bridge tidak valid"
+        }
+        val home = requirePrivateHome(persistentHome)
+        prepareBridgeAssets(home)
+
+        val binds = listOf(
+            ProotRuntimeLauncher.BindMount(home, "/root"),
+        )
+        val guestEnvironment = mapOf(
+            "PREFIX" to "/usr",
+            "PORT" to BRIDGE_PORT.toString(),
+            "CONTENT_STUDIO_BRIDGE_TOKEN" to bridgeToken,
+            "CSNEXT_IMPORT_DIR" to "/root/.cs-next/incoming",
+            "PYTHONUNBUFFERED" to "1",
+        )
+        return proot.start(
+            rootfs = rootfs,
+            guestCommand = "exec node /root/studio-bridge.js",
+            binds = binds,
+            guestEnvironment = guestEnvironment,
+            logFile = logFile,
+        )
+    }
+
+    private fun requirePrivateHome(home: File): File {
+        val canonical = home.canonicalFile
+        val roots = listOf(
+            appContext.noBackupFilesDir.canonicalFile,
+            appContext.filesDir.canonicalFile,
+            appContext.cacheDir.canonicalFile,
+        )
+        require(roots.any { root ->
+            canonical.path == root.path ||
+                canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }) { "Home Bridge harus berada di penyimpanan privat aplikasi" }
+        if (!canonical.exists() && !canonical.mkdirs()) {
+            error("Tidak dapat membuat home Bridge privat")
+        }
+        return canonical
+    }
+
+    private fun prepareBridgeAssets(home: File) {
+        BRIDGE_ASSETS.forEach { (assetName, executable) ->
+            val target = File(home, assetName)
+            val temporary = File(home, "$assetName.tmp")
+            try {
+                appContext.assets.open(assetName).use { input ->
+                    FileOutputStream(temporary).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
+                }
+                Os.chmod(
+                    temporary.absolutePath,
+                    if (executable) {
+                        OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IXUSR
+                    } else {
+                        OsConstants.S_IRUSR or OsConstants.S_IWUSR
+                    },
+                )
+                Os.rename(temporary.absolutePath, target.absolutePath)
+            } catch (error: Exception) {
+                temporary.delete()
+                throw IllegalStateException("Aset Bridge gagal disiapkan: $assetName", error)
+            }
+        }
+        check(File(home, "studio-bridge.js").isFile)
+        check(File(home, "bridge-auth.js").isFile)
+        check(File(home, "media-path.js").isFile)
+        check(File(home, "render-job-store.js").isFile)
+        check(File(home, "pty-bridge.py").isFile)
+    }
+
+    private companion object {
+        const val BRIDGE_PORT = 18950
+        val BRIDGE_ASSETS = listOf(
+            "bionic-compat.js" to false,
+            "bridge-auth.js" to false,
+            "media-path.js" to false,
+            "render-job-store.js" to false,
+            "studio-bridge.js" to false,
+            "pty-bridge.py" to true,
+        )
+    }
+}
