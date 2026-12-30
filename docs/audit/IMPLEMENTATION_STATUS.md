@@ -27,7 +27,7 @@
 - Public MCP tool names and Conversation scope now align with validation and backend dispatch. Python CI passed 699 tests, including yt-dlp package/cache fallback coverage.
 - Old Project/Board/Voice route types and their AppShell branches have been removed. Old screen source files remain in the repository but are no longer reachable from AppShell; persisted legacy records are retained.
 - Debian Trixie ARM64 rootfs builder and native chroot smoke test are present; rootfs v2 includes yt-dlp 2025.04.30-1, authenticated Node Bridge and Python Agent Hub checks. Package/source/copyright inventories are generated for release review.
-- The selected Mika-based sandbox build is CI-verified. The active Bridge process selector uses MikaSandboxLauncher + DebianBridgeRuntime when a verified Debian rootfs and native libraries exist; it preserves the authenticated Node Bridge and persistent home. Android source/JVM validation passed; this backend remains unavailable on a fresh install until the Debian release/download/setup path is connected.
+- The selected Mika-based sandbox build is CI-verified. The active Bridge process selector uses MikaSandboxLauncher + DebianBridgeRuntime and preserves the authenticated Node Bridge and persistent home. Android source/JVM validation passed; Debian-first setup now downloads the pinned rootfs, verifies it, starts the Bridge and retains rollback until health succeeds. Fresh install remains blocked only because the immutable Debian v2 release has not been published pending redistribution review.
 
 ## Incomplete / NOT VERIFIED
 
