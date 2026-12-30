@@ -6,7 +6,6 @@ import android.net.LinkProperties
 import android.net.Network
 import java.io.File
 import java.io.FileOutputStream
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -223,7 +222,7 @@ internal class MikaSandboxLauncher(context: Context) {
             val addresses = servers.asSequence()
                 .filterNot {
                     it.isAnyLocalAddress || it.isMulticastAddress ||
-                        (it is Inet6Address && it.isLinkLocalAddress)
+                        it.isLinkLocalAddress
                 }
                 .mapNotNull { it.hostAddress?.substringBefore('%')?.takeIf(String::isNotBlank) }
                 .distinct()
