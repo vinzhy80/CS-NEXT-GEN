@@ -1,0 +1,30 @@
+name: Rust runtime helper validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/runtime-helper/**"
+      - ".github/workflows/runtime-helper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime-helper:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain and Android target
+        run: |
+          rustup toolchain install 1.82.0 --profile minimal
+          rustup default 1.82.0
+          rustup target add aarch64-linux-android
+      - name: Run host unit tests
+        working-directory: android/runtime-helper
+        run: cargo test --verbose
+      - name: Check Android ARM64 compilation
+        working-directory: android/runtime-helper
+        run: cargo check --target aarch64-linux-android --verbose
