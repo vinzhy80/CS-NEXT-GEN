@@ -582,7 +582,7 @@ private fun StudioSessionDetail(
                                                         JSONObject().put("studio_action", "clip.split")
                                                             .put("track_id", trackId)
                                                             .put("clip_id", clipId)
-                                                            .put("at_ms", start + duration / 2L),
+                                                            .put("at_ms", duration / 2L),
                                                     )
                                                     status = "Clip berhasil dipisah."
                                                     refresh()
