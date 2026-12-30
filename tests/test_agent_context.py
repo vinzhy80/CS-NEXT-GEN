@@ -10,6 +10,7 @@ from pathlib import Path
 
 from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
+from engine.conversations import create_conversation, append_conversation_message
 from engine.projects import create_project
 from engine.references import create_reference, update_reference
 from engine.research import create_research_item, update_research_item, record_research_discovery
@@ -94,6 +95,29 @@ class AgentContextTests(unittest.TestCase):
         else:
             os.environ["CSNEXT_WORKSPACES_DIR"] = self.previous_data_dir
         self.temp.cleanup()
+
+    def test_context_includes_latest_conversation_transcript(self):
+        conversation = create_conversation(
+            self.workspace_id, "Percakapan Aktif", "Brief percakapan",
+        )
+        append_conversation_message(
+            self.workspace_id, conversation["id"], "user",
+            "Keputusan pengguna: video tanpa narasi dan tanpa subtitle.",
+        )
+        append_conversation_message(
+            self.workspace_id, conversation["id"], "assistant",
+            "Saya akan menjaga format tanpa narasi dan subtitle.",
+        )
+        result = build_agent_context(
+            self.workspace_id, conversation["id"],
+            current_instruction="Lanjutkan pekerjaan sebelumnya.",
+            agent_interface="studio",
+        )
+        history = result["context"]["conversation_history"]
+        self.assertEqual([item["role"] for item in history], ["user", "assistant"])
+        self.assertIn("tanpa narasi dan tanpa subtitle", history[0]["content"])
+        self.assertIn("tanpa narasi dan subtitle", result["system_prompt"])
+        self.assertEqual(result["context"]["conversation_history_total"], 2)
 
     def test_context_contains_dna_brief_sources_and_separate_user_instruction(self):
         result = build_agent_context(
