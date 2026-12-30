@@ -38,7 +38,7 @@ class AgentContextTests(unittest.TestCase):
         )
         self.workspace_id = workspace["id"]
         conversation = create_conversation(
-            self.workspace_id, "Project Utama", "Brief khusus project",
+            self.workspace_id, "Project Utama", "Brief khusus Conversation",
             creative_overrides={"voice": "lebih santai", "format": "vertical"},
         )
         self.conversation_id = conversation["id"]
@@ -130,7 +130,7 @@ class AgentContextTests(unittest.TestCase):
         self.assertIn("DNA_MARKER_CONTEXT_42", result["system_prompt"])
         self.assertIn("cs.inspect_reference_media", result["system_prompt"])
         self.assertIn("extracted files alone are not analysis", result["system_prompt"])
-        self.assertIn("Brief khusus project", result["system_prompt"])
+        self.assertIn("Brief khusus Conversation", result["system_prompt"])
         self.assertIn("Sumber primer", result["system_prompt"])
         self.assertIn("Klaim yang diuji", result["system_prompt"])
         self.assertEqual(
