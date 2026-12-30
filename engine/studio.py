@@ -436,7 +436,7 @@ def studio_chat_turn(
                 max_chars=24_000,
                 agent_interface="studio",
             )
-            system += "\\n\\n" + str(scoped_context.get("system_prompt") or "")
+            system += "\n\n" + str(scoped_context.get("system_prompt") or "")
         except Exception as exc:
             raise WorkspaceError(
                 "Konteks Workspace/Conversation sumber Studio tidak dapat dimuat. "
@@ -444,7 +444,7 @@ def studio_chat_turn(
             ) from exc
     else:
         system += (
-            "\\n\\nStudio belum terhubung ke Workspace/Conversation sumber. "
+            "\n\nStudio belum terhubung ke Workspace/Conversation sumber. "
             "Jangan mengarang DNA, brief, referensi, atau konteks Workspace."
         )
 
