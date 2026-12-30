@@ -40,14 +40,15 @@ Nine binary packages do not have their own `/usr/share/doc/<binary-package>/copy
 The build script now removes bulky manpages and non-licence documentation but retains `/usr/share/doc/*/copyright`; it fails closed if no copyright files are found. The workflow also uploads `debian-trixie-arm64.copyright-files.txt` so the notice inventory can be reviewed without unpacking the rootfs.
 
 
-## Latest Node-enabled rootfs build
+## Latest yt-dlp-enabled rootfs build (v2)
 
-- Workflow: [Build Debian ARM64 runtime rootfs #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52833706559)
-- Exact commit: `f7f68f91c978805f472967178057d3ee4d81ff4f`
-- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18275116425`, ZIP size 280,748,503 bytes, artifact SHA-256 `775b4b34f9f86ff0aea94d61935e5f709c49e907a523d0764cb9c78cde179870`, expires 2027-01-13.
-- Rootfs archive: 283,435,999 bytes; uncompressed tree: 804,753,935 bytes; archive SHA-256 `f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a`.
+- Workflow: [Build Debian ARM64 runtime rootfs #52863470264](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863470264)
+- Exact commit: `39c1a9bf67a2bf172fde6c08e5e717b6145d8bab`
+- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18286843914`, ZIP size 285,474,938 bytes, artifact SHA-256 `228ff0e50ede9cc0ca9f3892445f8d390971a2622d7c60e81f7bcdb6de68e719`, expires 2027-01-13.
+- Rootfs archive: 288,181,710 bytes; uncompressed tree: 824,992,420 bytes; archive SHA-256 `86356e3ebbdcd2da77268acfaa35a11497ff68323573f90eff4fa6fc71e791d3`.
+- Installed media acquisition package: `yt-dlp 2025.04.30-1`; its version command passed during native ARM64 smoke validation.
 - Native ARM64 smoke checks: Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI passed.
-- This is a newer package set than the earlier inventory above. Review the exact `debian-trixie-arm64.packages.txt` and `debian-trixie-arm64.copyright-files.txt` attached to artifact `18275116425`; do not assume the earlier package count applies.
+- Review the exact `debian-trixie-arm64.packages.txt` and `debian-trixie-arm64.copyright-files.txt` attached to artifact `18286843914`. The package list differs from v1; all source-package mappings and notices must be reviewed again.
 
 Redistribution remains NOT CLEARED. The temporary Actions artifact is not a production endpoint.
 
