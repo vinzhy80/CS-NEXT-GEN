@@ -304,9 +304,11 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
                     f"[MCP mengembalikan {multimodal_count} blok multimodal; payload tidak diteruskan oleh adapter teks ini. "
                     "Gunakan klien MCP yang mendukung image/audio untuk inspeksi multimodal.]"
                 )
-            return "\n".join(texts)
+            joined = "\n".join(texts)
+            return ("[ERR MCP] " if res_obj.get("isError") is True else "") + joined
 
-        return json.dumps(res_obj, ensure_ascii=False)
+        encoded = json.dumps(res_obj, ensure_ascii=False)
+        return "[ERR MCP] " + encoded if res_obj.get("isError") is True else encoded
 
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         return f"[ERR MCP] Server '{server_name}' offline atau timeout (batas 8 detik): {e}"
