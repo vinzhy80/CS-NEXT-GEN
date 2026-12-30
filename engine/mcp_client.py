@@ -28,8 +28,8 @@ import urllib.error
 from typing import Dict, Any, List, Optional, Tuple
 from engine.runtime import get_root_dir
 
-MAX_MCP_RESPONSE_BYTES = 1_000_000
-MAX_MCP_TOOL_OUTPUT_CHARS = 32_000
+MAX_MCP_RESPONSE_BYTES = 8_000_000
+MAX_MCP_TOOL_OUTPUT_CHARS = 7_500_000
 MAX_MCP_TOOLS_PER_SERVER = 64
 MAX_MCP_TOOLS_TOTAL = 128
 _MCP_TOOL_NAME_MAP: Dict[str, Tuple[str, str]] = {}
@@ -294,30 +294,56 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
         res_obj = rpc_resp.get("result", {})
         content_items = res_obj.get("content", [])
         if content_items:
-            texts = []
-            multimodal_count = 0
+            # Preserve real MCP image/audio blocks as a bounded structured envelope.
+            # The durable agent adapter converts these blocks into provider-native
+            # multimodal parts; never flatten binary payloads into pretend text.
+            media_items = []
+            text_items = []
+            media_bytes = 0
             for item in content_items:
-                if isinstance(item, dict):
-                    item_type = item.get("type")
-                    if item_type == "text":
-                        texts.append(str(item.get("text", "")))
-                    elif item_type in {"image", "audio", "resource"}:
-                        # This text-only remote adapter cannot forward MCP media blocks
-                        # into the provider's multimodal request. Never stringify base64
-                        # payloads and pretend the model inspected them.
-                        multimodal_count += 1
-                    else:
-                        texts.append(json.dumps({key: value for key, value in item.items() if key not in {"data", "blob"}}))
+                if not isinstance(item, dict):
+                    text_items.append(str(item))
+                    continue
+                item_type = item.get("type")
+                if item_type == "text":
+                    text_items.append(str(item.get("text", ""))[:100_000])
+                    continue
+                if item_type in {"image", "audio"}:
+                    data = item.get("data")
+                    mime = str(item.get("mimeType") or "").lower()
+                    allowed_mimes = (
+                        {"image/jpeg", "image/png", "image/webp", "image/gif"}
+                        if item_type == "image"
+                        else {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4"}
+                    )
+                    max_encoded = 500_000 if item_type == "image" else 5_600_000
+                    if not isinstance(data, str) or not data or len(data) > max_encoded or mime not in allowed_mimes:
+                        text_items.append(f"[MCP {item_type} payload omitted: invalid MIME, empty data, or size limit exceeded.]")
+                        continue
+                    media_bytes += len(data)
+                    if media_bytes > 6_500_000:
+                        text_items.append("[MCP multimodal payload omitted: combined size limit exceeded.]")
+                        break
+                    media_items.append({"type": item_type, "mimeType": mime, "data": data})
+                elif item_type == "resource":
+                    resource = item.get("resource")
+                    if isinstance(resource, dict) and isinstance(resource.get("text"), str):
+                        text_items.append(resource["text"][:100_000])
                 else:
-                    texts.append(str(item))
-            if multimodal_count:
-                texts.append(
-                    f"[MCP mengembalikan {multimodal_count} blok multimodal; payload tidak diteruskan oleh adapter teks ini. "
-                    "Gunakan klien MCP yang mendukung image/audio untuk inspeksi multimodal.]"
-                )
-            joined = "\n".join(texts)
+                    text_items.append(json.dumps({key: value for key, value in item.items() if key not in {"data", "blob"}})[:10_000])
+            if media_items:
+                envelope = {
+                    "__cs_mcp_content__": media_items,
+                    "text": "\\n".join(text_items)[:100_000],
+                    "isError": res_obj.get("isError") is True,
+                }
+                encoded = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+                if len(encoded) > MAX_MCP_TOOL_OUTPUT_CHARS:
+                    return "[ERR MCP] Multimodal tool output exceeds the bounded agent payload limit."
+                return encoded
+            joined = "\\n".join(text_items)
             if len(joined) > MAX_MCP_TOOL_OUTPUT_CHARS:
-                joined = joined[:MAX_MCP_TOOL_OUTPUT_CHARS] + "\n[Output dipotong oleh adapter: batas ukuran hasil MCP tercapai.]"
+                joined = joined[:MAX_MCP_TOOL_OUTPUT_CHARS] + "\\n[Output dipotong oleh adapter: batas ukuran hasil MCP tercapai.]"
             return ("[ERR MCP] " if res_obj.get("isError") is True else "") + joined
 
         encoded = json.dumps(res_obj, ensure_ascii=False)
