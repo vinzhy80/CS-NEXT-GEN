@@ -1164,7 +1164,8 @@ object LinuxRuntimeManager {
     }
 
     private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
-        val env = buildEnvironment(paths, context, includeBridgeToken = true)
+        val useMikaDebian = hasMikaDebianRuntime(context)
+        val env = if (useMikaDebian) emptyMap() else buildEnvironment(paths, context, includeBridgeToken = true)
         val nodeBin = "${paths.prefixDir}/bin/node"
 
         try {
@@ -1189,7 +1190,7 @@ object LinuxRuntimeManager {
             val processGeneration = ++bridgeGeneration
             val proc = try {
                 val debianRootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
-                if (hasMikaDebianRuntime(context)) {
+                if (useMikaDebian) {
                     appendLog("[runtime] Starting the authenticated Bridge inside Debian through Mika mikarun/PRoot.")
                     val launcher = synchronized(mikaLauncherLock) {
                         mikaSandboxLauncher ?: MikaSandboxLauncher(context).also { mikaSandboxLauncher = it }
