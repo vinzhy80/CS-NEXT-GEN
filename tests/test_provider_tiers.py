@@ -304,5 +304,27 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNone(route)
 
 
+    def test_openrouter_free_router_does_not_claim_unverified_tool_or_vision_support(self):
+        cfg = pc.default_config()
+        cfg["keys"]["openrouter"] = "test-key"
+        cfg["verified_models"]["openrouter"] = []
+        models = pc.provider_models("openrouter", cfg)
+        free_router = next(item for item in models if item["id"] == "openrouter/free")
+        self.assertTrue(free_router["auto_free"])
+        self.assertFalse(free_router["capabilities"]["tools"])
+        self.assertFalse(free_router["capabilities"]["multimodal"])
+        provider = next(row for row in pc.list_providers(cfg) if row["id"] == "openrouter")
+        route = select_best_route(
+            {
+                "task_type": "pipeline_execution",
+                "requires_multimodal": False,
+                "requires_tools": True,
+                "requires_reasoning": False,
+            },
+            {"providers": [provider], "fallback_order": ["openrouter"]},
+        )
+        self.assertEqual(route["provider"], "")
+
+
 if __name__ == "__main__":
     unittest.main()
