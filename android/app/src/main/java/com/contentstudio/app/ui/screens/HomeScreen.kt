@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -272,20 +271,12 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    HomeIconAction(
-                        icon = Icons.Outlined.Add,
-                        label = "Conversation baru",
-                        colors = colors,
-                        onClick = { openWorkspaceConversation(createNew = true) },
-                    )
-                    HomeIconAction(
-                        icon = Icons.Outlined.Settings,
-                        label = "Pengaturan",
-                        colors = colors,
-                        onClick = onOpenSettings,
-                    )
-                }
+                HomeIconAction(
+                    icon = Icons.Outlined.Add,
+                    label = "Conversation baru",
+                    colors = colors,
+                    onClick = { openWorkspaceConversation(createNew = true) },
+                )
             }
 
             Column(
