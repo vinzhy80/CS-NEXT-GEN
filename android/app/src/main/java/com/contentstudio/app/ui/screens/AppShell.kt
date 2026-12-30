@@ -288,7 +288,7 @@ fun AppShell(
                         ChatController.setCsNextWorkspaceContext(route.id, conversationId)
                         // Workspace/Conversation scope is carried by the authenticated bridge,
                         // not injected as a fake user message. Existing history is resumed.
-                        push(StudioRoute.Chat)
+                        push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty()))
                     },
                 )
 
@@ -316,6 +316,18 @@ fun AppShell(
                     onOpenAiKeys = { push(StudioRoute.AiKeys) },
                     onOpenRuntime = { push(StudioRoute.RuntimeSettings) },
                     onOpenExtensions = { push(StudioRoute.Extensions) },
+                )
+
+                is StudioRoute.WorkspaceConversation -> ChatScreen(
+                    onOpenWorkspace = { id ->
+                        if (stack.size > 1 && stack[stack.lastIndex - 1] is StudioRoute.CsNextWorkspace) {
+                            stack.removeAt(stack.lastIndex)
+                        } else {
+                            push(StudioRoute.CsNextWorkspace(id))
+                        }
+                    },
+                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
+                    onOpenSettings = { push(StudioRoute.Settings) },
                 )
 
                 is StudioRoute.Chat -> ChatScreen(

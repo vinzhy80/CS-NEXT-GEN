@@ -4,13 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -40,8 +44,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.contentstudio.app.runtime.StudioMediaFile
 import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.runtime.StudioSessionSummary
+import com.contentstudio.app.ui.components.StudioMediaPlayerDialog
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -211,6 +217,38 @@ private fun StudioSessionDetail(
     var renderingId by remember { mutableStateOf<String?>(null) }
     var creatingComposition by remember { mutableStateOf(false) }
     var compositionActionBusy by remember { mutableStateOf(false) }
+    var activePane by remember(session.id) { mutableStateOf("editor") }
+    var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
+    var previewUrl by remember { mutableStateOf("") }
+    var previewingId by remember { mutableStateOf<String?>(null) }
+
+    fun openAssetPreview(asset: JSONObject) {
+        val assetId = asset.optString("id")
+        val type = asset.optString("asset_type").lowercase()
+        if (assetId.isBlank() || type !in setOf("video", "image", "audio")) {
+            error = "Pratinjau hanya tersedia untuk aset video, gambar, dan audio."
+            return
+        }
+        scope.launch {
+            try {
+                val url = StudioRepository.studioAssetDownloadUrl(session.id, assetId)
+                previewUrl = url
+                previewMedia = StudioMediaFile(
+                    id = assetId,
+                    name = asset.optString("title").ifBlank { "Aset Studio" },
+                    type = type,
+                    category = type,
+                    project = session.id,
+                    relativePath = asset.optString("relative_path"),
+                    sizeBytes = asset.optLong("size_bytes"),
+                    updatedAt = 0L,
+                    streamUrl = url,
+                )
+            } catch (e: Exception) {
+                error = e.message ?: "Aset tidak dapat dibuka."
+            }
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -255,16 +293,42 @@ private fun StudioSessionDetail(
             if (status != null) {
                 Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
             }
-            Text("ASET STUDIO (${assets.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(colors.pill).padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                listOf("editor" to "Editor", "media" to "Media", "chat" to "Chat").forEach { (key, label) ->
+                    Box(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                            .background(if (activePane == key) colors.surface else colors.pill)
+                            .clickable { activePane = key }.padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, fontSize = 11.sp, fontWeight = if (activePane == key) FontWeight.SemiBold else FontWeight.Normal, color = colors.textPrimary)
+                    }
+                }
+            }
+            if (activePane == "media") {
+                Text("ASET STUDIO (${assets.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
             if (assets.isEmpty()) {
                 Text("Belum ada aset. Transfer output dari Conversation Workspace untuk mulai mengedit.", fontSize = 11.sp, color = colors.textSecondary)
             }
             assets.forEach { asset ->
-                Text(
-                    "${asset.optString("title").ifBlank { "Aset" }} · ${asset.optString("asset_type")} · ${asset.optString("rights_state", "unknown")}",
-                    fontSize = 11.sp, color = colors.textPrimary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(asset.optString("title").ifBlank { "Aset" }, fontSize = 11.sp, color = colors.textPrimary)
+                        Text("${asset.optString("asset_type")} · ${asset.optString("rights_state", "unknown")}", fontSize = 9.sp, color = colors.textSecondary)
+                    }
+                    TextButton(onClick = { openAssetPreview(asset) }) { Text("Lihat") }
+                }
             }
+            }
+            if (activePane == "editor") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -309,11 +373,41 @@ private fun StudioSessionDetail(
                             fontSize = 10.sp, color = colors.textSecondary,
                         )
                     }
-                    TextButton(
-                        enabled = renderingId.isNullOrBlank() && tracks.length() > 0,
-                        onClick = {
-                            scope.launch {
-                                renderingId = compositionId
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            enabled = previewingId.isNullOrBlank() && tracks.length() > 0,
+                            onClick = {
+                                scope.launch {
+                                    previewingId = compositionId
+                                    status = null
+                                    error = null
+                                    try {
+                                        val rendered = StudioRepository.renderStudioComposition(
+                                            session.id, compositionId, preview = true, previewDurationMs = 8_000L,
+                                        )
+                                        val assetId = rendered?.optJSONObject("output")?.optString("asset_id").orEmpty()
+                                        val latestAssets = StudioRepository.listStudioAssets(session.id)
+                                        assets = latestAssets
+                                        val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
+                                        if (previewAsset != null) {
+                                            openAssetPreview(previewAsset)
+                                            status = "Preview siap diputar."
+                                        } else {
+                                            status = "Preview selesai dibuat, tetapi aset hasil tidak ditemukan."
+                                        }
+                                    } catch (e: Exception) {
+                                        error = e.message ?: "Preview Studio gagal."
+                                    } finally {
+                                        previewingId = null
+                                    }
+                                }
+                            },
+                        ) { Text(if (previewingId == compositionId) "Preview..." else "Preview") }
+                        TextButton(
+                            enabled = renderingId.isNullOrBlank() && tracks.length() > 0,
+                            onClick = {
+                                scope.launch {
+                                    renderingId = compositionId
                                 status = null
                                 error = null
                                 try {
@@ -329,6 +423,7 @@ private fun StudioSessionDetail(
                             }
                         },
                     ) { Text(if (renderingId == compositionId) "Merender..." else "Render") }
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("video", "audio", "image", "text", "graphics").forEach { type ->
@@ -378,19 +473,124 @@ private fun StudioSessionDetail(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("${track.optString("name")} · $trackType", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                            Text("${clips.length()} clip", fontSize = 10.sp, color = colors.textSecondary)
+                            TextButton(
+                                enabled = !compositionActionBusy,
+                                onClick = {
+                                    scope.launch {
+                                        compositionActionBusy = true
+                                        try {
+                                            StudioRepository.studioCompositionAction(
+                                                session.id, compositionId,
+                                                JSONObject().put("studio_action", "track.update")
+                                                    .put("track_id", trackId)
+                                                    .put("muted", !track.optBoolean("muted", false)),
+                                            )
+                                            status = if (track.optBoolean("muted", false)) "Track diaktifkan." else "Track dibisukan."
+                                            refresh()
+                                        } catch (e: Exception) {
+                                            error = e.message ?: "Track tidak dapat diperbarui."
+                                        } finally {
+                                            compositionActionBusy = false
+                                        }
+                                    }
+                                },
+                            ) { Text(if (track.optBoolean("muted", false)) "Aktifkan" else "Mute") }
                         }
                         if (clips.length() == 0) {
                             Text("Track kosong", fontSize = 10.sp, color = colors.textSecondary)
                         } else {
-                            for (clipIndex in 0 until clips.length()) {
-                                val clip = clips.optJSONObject(clipIndex) ?: continue
+                            val clipItems = (0 until clips.length()).mapNotNull { clips.optJSONObject(it) }
+                                .sortedBy { it.optLong("start_ms") }
+                            val timelineEnd = clipItems.maxOfOrNull {
+                                it.optLong("start_ms") + it.optLong("duration_ms")
+                            }?.coerceAtLeast(1L) ?: 1L
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(34.dp)
+                                    .clip(RoundedCornerShape(5.dp)).background(colors.pill),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                var cursorMs = 0L
+                                clipItems.forEach { clip ->
+                                    val startMs = clip.optLong("start_ms").coerceAtLeast(cursorMs)
+                                    val gapMs = (startMs - cursorMs).coerceAtLeast(0L)
+                                    if (gapMs > 0L) {
+                                        Spacer(Modifier.weight((gapMs.toFloat() / timelineEnd).coerceAtLeast(0.001f)))
+                                    }
+                                    val durationMs = clip.optLong("duration_ms").coerceAtLeast(1L)
+                                    Box(
+                                        modifier = Modifier.weight((durationMs.toFloat() / timelineEnd).coerceAtLeast(0.02f))
+                                            .fillMaxHeight().padding(horizontal = 1.dp)
+                                            .clip(RoundedCornerShape(4.dp)).background(colors.action),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            clip.optString("title").ifBlank { clip.optString("clip_type") },
+                                            fontSize = 8.sp, color = colors.onAction, maxLines = 1,
+                                        )
+                                    }
+                                    cursorMs = startMs + durationMs
+                                }
+                            }
+                            clipItems.forEach { clip ->
+                                val clipId = clip.optString("id")
                                 val start = clip.optLong("start_ms")
                                 val duration = clip.optLong("duration_ms")
-                                Text(
-                                    "${clip.optString("title").ifBlank { clip.optString("clip_type") }}  ·  ${start / 1000.0}s  /  ${duration / 1000.0}s",
-                                    fontSize = 10.sp, color = colors.textPrimary,
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${clip.optString("title").ifBlank { clip.optString("clip_type") }} · ${start / 1000.0}s / ${duration / 1000.0}s",
+                                        fontSize = 9.sp, color = colors.textPrimary,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        enabled = !compositionActionBusy && duration >= 2_000L,
+                                        onClick = {
+                                            scope.launch {
+                                                compositionActionBusy = true
+                                                try {
+                                                    StudioRepository.studioCompositionAction(
+                                                        session.id, compositionId,
+                                                        JSONObject().put("studio_action", "clip.split")
+                                                            .put("track_id", trackId)
+                                                            .put("clip_id", clipId)
+                                                            .put("at_ms", start + duration / 2L),
+                                                    )
+                                                    status = "Clip berhasil dipisah."
+                                                    refresh()
+                                                } catch (e: Exception) {
+                                                    error = e.message ?: "Clip tidak dapat dipisah."
+                                                } finally {
+                                                    compositionActionBusy = false
+                                                }
+                                            }
+                                        },
+                                    ) { Text("Pisah") }
+                                    TextButton(
+                                        enabled = !compositionActionBusy,
+                                        onClick = {
+                                            scope.launch {
+                                                compositionActionBusy = true
+                                                try {
+                                                    StudioRepository.studioCompositionAction(
+                                                        session.id, compositionId,
+                                                        JSONObject().put("studio_action", "clip.remove")
+                                                            .put("track_id", trackId)
+                                                            .put("clip_id", clipId)
+                                                            .put("ripple", true),
+                                                    )
+                                                    status = "Clip dihapus dari timeline."
+                                                    refresh()
+                                                } catch (e: Exception) {
+                                                    error = e.message ?: "Clip tidak dapat dihapus."
+                                                } finally {
+                                                    compositionActionBusy = false
+                                                }
+                                            }
+                                        },
+                                    ) { Text("Hapus") }
+                                }
                             }
                         }
                         assets.filter { asset ->
@@ -440,6 +640,8 @@ private fun StudioSessionDetail(
                     }
                 }
             }
+            }
+            if (activePane == "chat") {
             Text("CHAT EDITING (${messages.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
             if (messages.isEmpty()) {
                 Text("Belum ada pesan editing. Tulis instruksi editing di bawah.", fontSize = 11.sp, color = colors.textSecondary)
@@ -486,6 +688,15 @@ private fun StudioSessionDetail(
                     }
                 },
             ) { Text(if (sending) "Memproses..." else "Kirim") }
+            }
         }
+    }
+    val mediaToPreview = previewMedia
+    if (mediaToPreview != null) {
+        StudioMediaPlayerDialog(
+            media = mediaToPreview,
+            fullUrl = previewUrl,
+            onDismiss = { previewMedia = null; previewUrl = "" },
+        )
     }
 }

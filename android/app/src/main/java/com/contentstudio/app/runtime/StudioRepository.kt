@@ -509,16 +509,22 @@ object StudioRepository {
         response.optJSONObject("result")
     }
 
-    suspend fun renderStudioComposition(studioId: String, compositionId: String): JSONObject? =
-        withContext(Dispatchers.IO) {
-            val response = StudioApiClient.postBlocking(
-                "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions/${Uri.encode(compositionId)}/render",
-                JSONObject(),
-                120_000,
-            )
-            if (!response.isOk) throw IllegalStateException(response.error)
-            response.optJSONObject("result")
-        }
+    suspend fun renderStudioComposition(
+        studioId: String,
+        compositionId: String,
+        preview: Boolean = false,
+        previewDurationMs: Long = 8_000L,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("preview", preview)
+        if (preview) payload.put("preview_duration_ms", previewDurationMs)
+        val response = StudioApiClient.postBlocking(
+            "/csnext/studio/sessions/${Uri.encode(studioId)}/compositions/${Uri.encode(compositionId)}/render",
+            payload,
+            120_000,
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        response.optJSONObject("result")
+    }
 
     suspend fun studioAssetDownloadUrl(studioId: String, assetId: String): String =
         StudioApiClient.absoluteUrl(
