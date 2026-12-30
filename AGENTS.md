@@ -68,3 +68,13 @@
 - No orange accent/dominant color unless the owner explicitly selects it.
 - Avoid generic AI dashboards, giant cards, excessive rounded containers, decorative emoji, loud gradients, heavy shadows, subscription cards and meaningless statistics.
 - Keep one primary action per context, with truthful loading, empty, error, blocked and success states.
+
+## Current interaction model — overrides historical UI notes
+
+- Treat docs/architecture/PRODUCT_CONSTITUTION.md as the authoritative current product target. Historical checkpoint entries and old screen layouts are not design requirements.
+- Bottom navigation is Beranda, Workspace, Studio, Galeri. Beranda is the primary home and contains the integrated assistant surface; do not add a separate top-level Chat tab.
+- Workspace owns its durable Conversation, DNA, references, context and production artifacts. Never split Conversation into an unrelated standalone chat or make Workspace redundant.
+- Studio is a standalone editing/post-production workspace with its own editing conversation and visual controls.
+- Research and Content Learning are backend capabilities, not standalone frontend pages.
+- Build a new CS-NEXT-GEN mobile creative workspace. Do not restore the old CS UI or treat earlier CS-NEXT-GEN UI as the target. Historical implementations are only evidence for regression detection and reusable capabilities.
+- Keep production intent-led and flexible; optional stages must not become mandatory steps.
