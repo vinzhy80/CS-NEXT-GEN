@@ -28,6 +28,9 @@ internal class DebianBridgeRuntime(
         }
         val home = requirePrivateHome(persistentHome)
         prepareBridgeAssets(home)
+        check(File(home, "ContentStudio/engine/operator.py").isFile) {
+            "Python Agent Hub belum disiapkan di home privat"
+        }
 
         val binds = listOf(
             ProotRuntimeLauncher.BindMount(home, "/root"),
