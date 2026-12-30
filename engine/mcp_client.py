@@ -21,6 +21,7 @@ if _root_dir not in sys.path:
     sys.path.append(_root_dir)
 
 import json
+import hashlib
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -31,14 +32,14 @@ _MCP_TOOL_NAME_MAP: Dict[str, Tuple[str, str]] = {}
 
 
 def _safe_tool_component(value: str) -> str:
-    clean = re.sub(r"[^A-Za-z0-9_-]", lambda match: f"_x{ord(match.group(0)):02x}_", str(value))
-    if not clean or not clean[0].isalpha():
-        clean = "s_" + clean
-    return clean[:64]
+    clean = re.sub(r"[^A-Za-z0-9-]", "_", str(value)).lower()
+    return clean[:12] or "tool"
 
 
 def _scoped_tool_name(server_name: str, tool_name: str) -> str:
-    return f"mcp__{_safe_tool_component(server_name)}__{_safe_tool_component(tool_name)}"[:64]
+    identity = f"{server_name}\\0{tool_name}".encode("utf-8", errors="replace")
+    suffix = hashlib.sha256(identity).hexdigest()[:10]
+    return f"mcp__{_safe_tool_component(server_name)}__{_safe_tool_component(tool_name)}_{suffix}"[:64]
 
 def get_mcp_config_path() -> str:
     """Membaca path file mcp.json (memprioritaskan /sdcard/ContentStudio/mcp.json jika writable)."""
@@ -226,7 +227,6 @@ def get_all_mcp_tools(include_annotations: bool = False) -> List[Dict[str, Any]]
     """Mengumpulkan seluruh tools dari seluruh server MCP yang aktif (enabled=True)."""
     cfg = load_mcp_config()
     servers = cfg.get("servers", {})
-    _MCP_TOOL_NAME_MAP.clear()
     all_tools = []
 
     for name, s_info in servers.items():
