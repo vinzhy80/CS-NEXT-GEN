@@ -217,6 +217,10 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         raise PermissionError("Tool ditolak: alias Project berbeda dari Conversation aktif.")
     if legacy_id and not canonical_id:
         scoped_args["conversation_id"] = legacy_id
+    if "project_title" in scoped_args and "conversation_title" not in scoped_args:
+        scoped_args["conversation_title"] = scoped_args["project_title"]
+    if "project_status" in scoped_args and "conversation_status" not in scoped_args:
+        scoped_args["conversation_status"] = scoped_args["project_status"]
     if active_conversation_id:
         requested_conversation_id = str(scoped_args.get("conversation_id") or "").strip()
         if requested_conversation_id and requested_conversation_id != active_conversation_id:
@@ -675,13 +679,17 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         context.pop("context", None)
         return _safe_result(context, max_chars=64_000)
 
-    project_id = _resolve_project_id(workspace_id, args)
-        return _safe_result(update_project(
-            workspace_id, project_id,
+    if operation == "update_conversation":
+        from engine.conversations import update_conversation
+        conversation_id = _resolve_project_id(workspace_id, args)
+        context = args.get("context")
+        return _safe_result(update_conversation(
+            workspace_id,
+            conversation_id,
             title=args.get("title"),
             brief=args.get("brief"),
-            status=args.get("project_status"),
-            creative_overrides=args.get("creative_overrides"),
+            status=args.get("conversation_status"),
+            context=context if isinstance(context, dict) else None,
         ))
 
     project_id = _resolve_project_id(workspace_id, args)
