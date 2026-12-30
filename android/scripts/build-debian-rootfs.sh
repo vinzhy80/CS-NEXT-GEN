@@ -126,6 +126,18 @@ sudo rm -f "$ROOTFS/root/"{bionic-compat.js,bridge-auth.js,media-path.js,render-
 sudo rm -rf "$ROOTFS/root/.contentstudio" "$ROOTFS/root/.cs-next" "$ROOTFS/root/ContentStudio"
 echo "Authenticated Debian Bridge smoke test PASS"
 
+# Exercise the Python Agent Hub with the exact engine source that is bundled
+# into the Android APK. It is removed before packaging; runtime code is copied
+# from studio-core.zip into the persistent app-private home directory.
+sudo install -d "$ROOTFS/root/ContentStudio"
+sudo cp -a "$REPO_ROOT/engine" "$ROOTFS/root/ContentStudio/"
+sudo chroot "$ROOTFS" /usr/bin/python3 -m compileall -q /root/ContentStudio/engine
+sudo chroot "$ROOTFS" /usr/bin/python3 /root/ContentStudio/engine/operator.py --help \
+  > "$WORK_DIR/agent-hub-help.txt"
+grep -qi "usage:" "$WORK_DIR/agent-hub-help.txt"
+sudo rm -rf "$ROOTFS/root/ContentStudio"
+echo "Python Agent Hub import/CLI smoke test PASS"
+
 sudo chroot "$ROOTFS" apt-get clean
 sudo rm -rf "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/var/cache/apt/"*
 sudo rm -rf "$ROOTFS/var/log/apt/"* "$ROOTFS/var/log/dpkg.log"
