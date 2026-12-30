@@ -72,6 +72,7 @@ class HubModelAdapter:
     def __init__(
         self, provider: str = "", model: str = "",
         opener: Callable[..., Any] | None = None,
+        fallbacks: list[dict[str, Any]] | None = None,
     ) -> None:
         from engine import provider_config as pc
 
@@ -94,32 +95,47 @@ class HubModelAdapter:
             raise ValueError(
                 "Provider CLI tidak didukung untuk agent run non-streaming; pilih provider API."
             )
-        if selected_provider not in pc.PROVIDER_IDS:
-            raise ValueError("Provider AI tidak dikenal")
-        if selected_provider in pc.NO_AUTH_PROVIDERS or selected_provider in pc.LOCAL_PROVIDERS:
-            raise ValueError(
-                f"Provider {selected_provider} tidak memiliki tool calling terverifikasi untuk agent run. "
-                "Pilih provider API dengan model yang mendukung tools."
-            )
-        if not selected_model or selected_model == "smart-auto":
-            models = pc.provider_models(selected_provider, self.cfg)
-            if not models:
-                raise ValueError("Model provider tidak tersedia dalam katalog")
-            selected_model = str(models[0].get("id") or "")
-        model_info = pc.get_model(selected_provider, selected_model, self.cfg)
-        model_caps = (model_info or {}).get("capabilities") if isinstance(model_info, dict) else None
-        if isinstance(model_caps, dict) and model_caps.get("tools") is False:
-            raise ValueError(
-                f"Model {selected_provider}/{selected_model} tidak mendukung tool calling untuk agent run."
-            )
-        self.provider = selected_provider
-        self.model = selected_model
-        if not pc.is_configured(selected_provider, self.cfg):
-            raise ValueError(f"Provider {selected_provider} belum dikonfigurasi atau belum terverifikasi")
-        key = pc.resolve_key(selected_provider, self.cfg)
-        if not key and selected_provider not in pc.NO_AUTH_PROVIDERS and selected_provider not in pc.LOCAL_PROVIDERS:
-            raise ValueError(f"Kredensial provider {selected_provider} belum tersedia")
-        self.key = key
+        raw_candidates = [(selected_provider, selected_model)] + [
+            (str(item.get("provider") or "").strip().lower(), str(item.get("model") or "").strip())
+            for item in (fallbacks or []) if isinstance(item, dict)
+        ]
+        self.routes: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        route_errors: list[str] = []
+        for candidate_provider, candidate_model in raw_candidates:
+            key = (candidate_provider, candidate_model)
+            if key in seen:
+                continue
+            seen.add(key)
+            if candidate_provider not in pc.PROVIDER_IDS:
+                route_errors.append(f"Provider {candidate_provider or '(kosong)'} tidak dikenal")
+                continue
+            if candidate_provider in pc.CLI_PROVIDERS or candidate_provider in pc.NO_AUTH_PROVIDERS or candidate_provider in pc.LOCAL_PROVIDERS:
+                continue
+            if not candidate_model or candidate_model == "smart-auto":
+                models = pc.provider_models(candidate_provider, self.cfg)
+                candidate_model = str((models or [{}])[0].get("id") or "")
+            if not candidate_model:
+                route_errors.append(f"Model provider {candidate_provider} tidak tersedia")
+                continue
+            model_info = pc.get_model(candidate_provider, candidate_model, self.cfg)
+            model_caps = (model_info or {}).get("capabilities") if isinstance(model_info, dict) else None
+            if isinstance(model_caps, dict) and model_caps.get("tools") is False:
+                route_errors.append(f"Model {candidate_provider}/{candidate_model} tidak mendukung tool calling")
+                continue
+            if not pc.is_configured(candidate_provider, self.cfg):
+                route_errors.append(f"Provider {candidate_provider} belum dikonfigurasi")
+                continue
+            key_value = pc.resolve_key(candidate_provider, self.cfg)
+            if not key_value:
+                route_errors.append(f"Kredensial provider {candidate_provider} belum tersedia")
+                continue
+            self.routes.append((candidate_provider, candidate_model))
+        if not self.routes:
+            detail = route_errors[0] if route_errors else "Tidak ada provider API dengan tool calling yang siap"
+            raise ValueError(detail)
+        self.provider, self.model = self.routes[0]
+        self.key = pc.resolve_key(self.provider, self.cfg)
 
     def __call__(
         self, messages: list[dict[str, Any]], tools: list[dict[str, str]],
@@ -153,77 +169,103 @@ class HubModelAdapter:
             elif role == "tool":
                 conversation.append({
                     "role": "user",
-                    "content": f"[HASIL TOOL {item.get('name', 'tool')}]\n{content}",
+                    "content": f"[HASIL TOOL {item.get('name', 'tool')}]\\n{content}",
                 })
-        if self.provider == "gemini":
-            payload: dict[str, Any] = {
-                "systemInstruction": {"parts": [{"text": system}]},
-                "contents": [
-                    {
-                        "role": "model" if item["role"] == "assistant" else "user",
-                        "parts": [{"text": item["content"]}],
-                    }
-                    for item in conversation
-                ],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
-                "tools": [{
-                    "functionDeclarations": [
-                        {
-                            "name": schema["name"],
-                            "description": schema.get("description", ""),
-                            "parameters": hub._gemini_schema_compat(schema.get("parameters", {})),
-                        }
-                        for schema in active_schemas
-                    ],
-                }],
-            }
-            if force_media_search:
-                payload["toolConfig"] = {
-                    "functionCallingConfig": {
-                        "mode": "ANY",
-                        "allowedFunctionNames": ["search_stock_media"],
-                    }
-                }
-        else:
-            payload = {
-                "model": self.model,
-                "messages": ([{"role": "system", "content": system}] if system else []) + conversation,
-                "temperature": 0.4,
-                "max_tokens": 2048,
-            }
-            if self.provider not in self.pc.NO_AUTH_PROVIDERS and self.provider not in self.pc.LOCAL_PROVIDERS:
-                payload["tools"] = [
-                    {"type": "function", "function": schema} for schema in active_schemas
-                ]
-                payload["tool_choice"] = (
-                    {"type": "function", "function": {"name": "search_stock_media"}}
-                    if force_media_search else "auto"
-                )
-        url, headers = hub._endpoint(self.provider, self.model, self.cfg, stream=False)
-        if self.opener is not None:
-            original = hub.urllib.request.urlopen
-            hub.urllib.request.urlopen = self.opener
+
+        last_error: Exception | None = None
+        for route_index, (candidate_provider, candidate_model) in enumerate(self.routes):
             try:
-                data = hub._post_json(self.provider, url, headers, payload, timeout=60.0)
-            finally:
-                hub.urllib.request.urlopen = original
-        else:
-            data = hub._post_json(self.provider, url, headers, payload, timeout=60.0)
-        parsed = hub._parse_gemini_response(data) if self.provider == "gemini" else hub._parse_openai_response(data)
-        calls = parsed.get("tool_calls") or []
-        if calls:
-            call = calls[0]
-            if call.get("validation_error"):
-                raise ValueError(str(call["validation_error"]))
-            return {
-                "type": "tool_call",
-                "name": call.get("name"),
-                "arguments": call.get("arguments") or {},
-            }
-        content = str(parsed.get("content") or "").strip()
-        if not content:
-            raise ValueError("Provider mengembalikan respons kosong tanpa tool call")
-        return {"type": "final", "content": content}
+                if candidate_provider == "gemini":
+                    payload: dict[str, Any] = {
+                        "systemInstruction": {"parts": [{"text": system}]},
+                        "contents": [
+                            {
+                                "role": "model" if item["role"] == "assistant" else "user",
+                                "parts": [{"text": item["content"]}],
+                            }
+                            for item in conversation
+                        ],
+                        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
+                        "tools": [{
+                            "functionDeclarations": [
+                                {
+                                    "name": schema["name"],
+                                    "description": schema.get("description", ""),
+                                    "parameters": hub._gemini_schema_compat(schema.get("parameters", {})),
+                                }
+                                for schema in active_schemas
+                            ],
+                        }],
+                    }
+                    if force_media_search:
+                        payload["toolConfig"] = {
+                            "functionCallingConfig": {
+                                "mode": "ANY",
+                                "allowedFunctionNames": ["search_stock_media"],
+                            }
+                        }
+                else:
+                    payload = {
+                        "model": candidate_model,
+                        "messages": ([{"role": "system", "content": system}] if system else []) + conversation,
+                        "temperature": 0.4,
+                        "max_tokens": 2048,
+                        "tools": [
+                            {"type": "function", "function": schema} for schema in active_schemas
+                        ],
+                        "tool_choice": (
+                            {"type": "function", "function": {"name": "search_stock_media"}}
+                            if force_media_search else "auto"
+                        ),
+                    }
+                url, headers = hub._endpoint(candidate_provider, candidate_model, self.cfg, stream=False)
+                if self.opener is not None:
+                    original = hub.urllib.request.urlopen
+                    hub.urllib.request.urlopen = self.opener
+                    try:
+                        data = hub._post_json(candidate_provider, url, headers, payload, timeout=60.0)
+                    finally:
+                        hub.urllib.request.urlopen = original
+                else:
+                    data = hub._post_json(candidate_provider, url, headers, payload, timeout=60.0)
+                parsed = hub._parse_gemini_response(data) if candidate_provider == "gemini" else hub._parse_openai_response(data)
+                calls = parsed.get("tool_calls") or []
+                if force_media_search and not calls:
+                    raise hub.HubError(
+                        502,
+                        "Provider tidak menjalankan tool search_stock_media yang diwajibkan untuk pencarian video.",
+                        candidate_provider,
+                    )
+                if calls:
+                    call = calls[0]
+                    if call.get("validation_error"):
+                        raise ValueError(str(call["validation_error"]))
+                    self.provider, self.model = candidate_provider, candidate_model
+                    self.routes = self.routes[route_index:]
+                    return {
+                        "type": "tool_call",
+                        "name": call.get("name"),
+                        "arguments": call.get("arguments") or {},
+                    }
+                content = str(parsed.get("content") or "").strip()
+                if not content:
+                    raise hub.HubError(502, "Provider mengembalikan respons kosong tanpa tool call", candidate_provider)
+                self.provider, self.model = candidate_provider, candidate_model
+                self.routes = self.routes[route_index:]
+                return {"type": "final", "content": content}
+            except Exception as exc:
+                last_error = exc
+                if route_index + 1 < len(self.routes) and hub._is_retryable(exc):
+                    next_provider, next_model = self.routes[route_index + 1]
+                    hub._emit_step(
+                        f"Provider {candidate_provider}/{candidate_model} gagal ({str(exc)[:100]}), "
+                        f"mencoba fallback {next_provider}/{next_model}."
+                    )
+                    continue
+                raise
+        if last_error is not None:
+            raise last_error
+        raise AgentError("Tidak ada provider tool-calling yang berhasil")
 
 
 def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
@@ -299,9 +341,10 @@ def start_agent_run(
     workspace_id: Any, prompt: str, conversation_id: Any = None,
     *, provider: str = "", model: str = "",
     opener: Callable[..., Any] | None = None,
+    fallbacks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     ws_id, conversation = _validate_scope(workspace_id, conversation_id)
-    adapter = HubModelAdapter(provider=provider, model=model, opener=opener)
+    adapter = HubModelAdapter(provider=provider, model=model, opener=opener, fallbacks=fallbacks)
     store = JsonRunStore(_agent_root())
     orchestrator = _orchestrator(store, ws_id, conversation, adapter)
     run = orchestrator.start(ws_id, prompt, conversation)
@@ -315,7 +358,13 @@ def start_agent_run(
 def _resume_orchestrator(run_id: str, opener: Callable[..., Any] | None) -> tuple[AgentOrchestrator, Any]:
     store = JsonRunStore(_agent_root())
     run = store.get(run_id)
-    adapter = HubModelAdapter(provider=run.provider, model=run.model, opener=opener)
+    from engine import llm_hub, provider_config, task_router
+    cfg = provider_config.load_config()
+    profile = task_router.classify_task(run.prompt, requires_tools=True)
+    fallbacks = llm_hub._fallback_chain_for(
+        {"provider": run.provider, "model": run.model}, cfg, profile,
+    )
+    adapter = HubModelAdapter(provider=run.provider, model=run.model, opener=opener, fallbacks=fallbacks)
     return _orchestrator(store, run.workspace_id, run.project_id, adapter), store
 
 

@@ -88,7 +88,10 @@ class AgentServiceTests(unittest.TestCase):
             self.requests.append(json.loads(request.data.decode("utf-8")))
             if not queue:
                 raise AssertionError("unexpected model request")
-            return queue.pop(0)
+            response = queue.pop(0)
+            if isinstance(response, BaseException):
+                raise response
+            return response
 
         return open_request
 
@@ -122,6 +125,24 @@ class AgentServiceTests(unittest.TestCase):
         stored = json.dumps(agent_service.get_agent_run(run["run_id"]))
         self.assertNotIn("test-key", stored)
 
+
+
+    def test_agent_run_falls_back_to_another_tool_provider_after_transient_failure(self):
+        from engine.llm_hub import HubError
+
+        opener = self._opener([
+            HubError(503, "temporary provider outage", "openrouter"),
+            _openai_reply(content="Fallback provider completed the turn."),
+        ])
+        run = agent_service.start_agent_run(
+            self.workspace["id"], "Buat rencana konten", provider="openrouter",
+            model="free-model", fallbacks=[{"provider": "openrouter", "model": "fallback-model"}],
+            opener=opener,
+        )
+        self.assertEqual(run["status"], "completed", run)
+        self.assertEqual(run["model"], "fallback-model")
+        self.assertEqual(self.requests[0]["model"], "free-model")
+        self.assertEqual(self.requests[1]["model"], "fallback-model")
 
     def test_durable_agent_searches_public_video_keywords_before_answering(self):
         opener = self._opener([

@@ -2534,6 +2534,7 @@ def _run_durable_csnext_task(
     try:
         run = agent_service.start_agent_run(
             ws_id, user_prompt, conv_id, provider=pid, model=mid,
+            fallbacks=_fallback_chain_for(route, cfg, profile),
         )
     except Exception as exc:
         raise HubError(502, "Agent run gagal: " + str(exc)[:240], pid) from exc
