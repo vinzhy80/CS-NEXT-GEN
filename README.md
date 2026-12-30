@@ -26,6 +26,7 @@ The policy is **free-first, paid-capable**:
 - Auto Router prioritizes providers/models explicitly verified as free and with suitable task capabilities.
 - Paid models remain available for explicit manual selection. The picker labels paid or unverified billing tiers and shows available price notes; the app does not silently switch from a free model to a paid one.
 - The provider registry supports direct API, public/no-auth, optional local endpoint, and custom OpenAI-compatible providers. A provider framework is not an inference service.
+- NVIDIA NIM hosted API Catalog is available as an optional manual trial provider (`https://integrate.api.nvidia.com/v1`); model/account quotas vary, it is not an unlimited free tier, and Auto Router does not treat trial models as free.
 - Provider API keys are stored in the private application runtime config with restrictive file permissions. Never commit, log, export or include keys in run records.
 - Configure provider-side spend limits before using paid models. Application-side usage tracking is advisory and is not a guaranteed hard billing cap.
 - No mandatory local LLM is downloaded or run on the phone.
