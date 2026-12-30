@@ -14,9 +14,9 @@ The Cybara framework, gateway and binaries are not runtime dependencies. Useful 
 ## Required product interaction model
 The product architecture is defined in `docs/architecture/PRODUCT_CONSTITUTION.md`:
 - Each Workspace owns a dedicated content-production Conversation and its DNA/context.
-- Studio is a standalone editing environment with its own editing Chat.
+- Studio is a contextual editor opened from the active Workspace Conversation. It must reuse that Conversation's asset/composition storage and must not expose an independent editing Chat.
 - There is no second user-facing Project layer. Existing Project-scoped persistence, identifiers and APIs are transitional implementation details that must be migrated, adapted or hidden behind the Workspace/Conversation model without losing user data.
-- Workspace-to-Studio transfer is explicit and must preserve source identity, assets, metadata and provenance.
+- Opening Studio binds editor state to the selected Workspace/Conversation; do not copy assets into a second workspace or expose a transfer workflow.
 - Studio editing capabilities are independently invocable; do not impose a fixed image/video/audio processing sequence.
 
 ## Integration status — do not overstate
