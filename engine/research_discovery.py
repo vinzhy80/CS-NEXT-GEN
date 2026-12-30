@@ -76,6 +76,77 @@ def _get_json(url: str, *, timeout: float) -> dict[str, Any]:
     return value
 
 
+class _SearchResultParser(HTMLParser):
+    """Extract only title/snippet text and result links from search HTML."""
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.rows: list[dict[str, str]] = []
+        self._active: str | None = None
+        self._parts: list[str] = []
+        self._row: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        attrs = dict(attrs)
+        classes = set((attrs.get("class") or "").split())
+        if tag == "a" and ("result__a" in classes or "result-link" in classes):
+            self._active = "title"
+            self._parts = []
+            self._row = {"url": str(attrs.get("href") or "")}
+        elif tag in {"a", "div", "td"} and ("result__snippet" in classes or "result-snippet" in classes):
+            self._active = "snippet"
+            self._parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._active:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._active == "title":
+            self._row["title"] = _plain_text("".join(self._parts), 500)
+            self._active = None
+            if self._row.get("url") and self._row.get("title"):
+                self.rows.append(self._row)
+        elif tag in {"div", "td"} and self._active == "snippet":
+            snippet = _plain_text("".join(self._parts), 1200)
+            if snippet and self.rows:
+                self.rows[-1]["snippet"] = snippet
+            self._active = None
+
+
+def _search_web(query: str, limit: int, timeout: float) -> dict[str, Any]:
+    params = urlencode({"q": query, "kl": "wt-wt"})
+    url = "https://html.duckduckgo.com/html/?" + params
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; CSNextResearch/1.0)",
+                                    "Accept": "text/html"})
+    try:
+        opener = build_opener(_NoRedirect)
+        with opener.open(request, timeout=float(timeout)) as response:
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            if response.status != 200:
+                raise WorkspaceError(f"Provider web merespons HTTP {response.status}")
+        if len(body) > MAX_RESPONSE_BYTES:
+            raise WorkspaceError("Respons pencarian web melebihi batas 1 MB")
+        html = body.decode("utf-8", errors="replace")
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        raise WorkspaceError(f"Pencarian web gagal: {exc}") from exc
+    parser = _SearchResultParser()
+    parser.feed(html)
+    results = []
+    seen: set[str] = set()
+    for row in parser.rows:
+        target = row.get("url", "").strip()
+        if not target.startswith("https://") or target in seen:
+            continue
+        seen.add(target)
+        results.append({"url": target[:2048], "title": row.get("title", ""),
+                        "snippet": row.get("snippet", ""), "publisher": target.split("/")[2],
+                        "provider": "duckduckgo", "provider_result_id": ""})
+        if len(results) >= limit:
+            break
+    return {"provider": "web", "query": query, "results": results,
+            "notice": "Hasil indeks web umum; relevansi dan kebenaran isi wajib diperiksa pada sumber asli."}
+
+
 def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int = 10,
                           offset: int = 0, timeout: float = 8.0) -> dict[str, Any]:
     """Search a no-auth public index; results are candidates, never verified evidence."""
@@ -94,7 +165,7 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
         combined = {"provider": "multi-index", "query": query, "results": [], "providers": {},
                     "notice": "Kandidat indeks publik; bukan verifikasi final. Periksa sumber primer, tanggal, metodologi, dan konteks."}
         seen: set[str] = set()
-        for source in ("wikipedia", "crossref", "openalex"):
+        for source in ("web", "wikipedia", "crossref", "openalex"):
             try:
                 payload = search_public_sources(query, provider=source, limit=limit, offset=offset, timeout=timeout)
                 rows = payload.get("results") or []
@@ -107,6 +178,8 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
             except WorkspaceError as exc:
                 combined["providers"][source] = {"error": str(exc)[:200]}
         return combined
+    if provider == "web":
+        return _search_web(query, limit, float(timeout))
     if provider == "wikipedia":
         params = urlencode({"action": "query", "list": "search", "srsearch": query,
                             "format": "json", "utf8": "1", "srlimit": limit, "sroffset": offset})
@@ -212,7 +285,7 @@ def search_public_sources(query: str, *, provider: str = "wikipedia", limit: int
             "notice": "Metadata OpenAlex; abstrak dan metadata membantu penemuan, bukan bukti final atas klaim.",
         }
 
-    raise WorkspaceError("Provider tidak dikenal. Pilih wikipedia, crossref, atau openalex.")
+    raise WorkspaceError("Provider tidak dikenal. Pilih web, wikipedia, crossref, atau openalex.")
 
 def search_media_sources(query: str, *, media_type: str = "image", limit: int = 10,
                          timeout: float = 8.0) -> dict[str, Any]:
