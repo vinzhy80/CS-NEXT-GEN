@@ -1,5 +1,7 @@
 package com.contentstudio.app.ui.screens.studio
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -129,6 +132,25 @@ private fun StudioSessionDetail(
 ) {
     val colors = StudioPalette.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var importingMedia by remember { mutableStateOf(false) }
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                importingMedia = true
+                error = null
+                try {
+                    val imported = StudioRepository.importConversationMedia(context, uri, session)
+                    status = "Media ditambahkan: ${imported.optString("title").ifBlank { "Aset baru" }}"
+                    refresh()
+                } catch (e: Exception) {
+                    error = e.message ?: "Media tidak dapat diimpor ke Conversation."
+                } finally {
+                    importingMedia = false
+                }
+            }
+        }
+    }
     var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -265,10 +287,23 @@ private fun StudioSessionDetail(
                 }
             }
             if (activePane == "media") {
-                Text("ASET STUDIO (${assets.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-            if (assets.isEmpty()) {
-                Text("Belum ada aset. Transfer output dari Conversation Workspace untuk mulai mengedit.", fontSize = 11.sp, color = colors.textSecondary)
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("MEDIA CONVERSATION", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                        Text("${assets.size} aset tersimpan", fontSize = 10.sp, color = colors.textMuted)
+                    }
+                    TextButton(
+                        enabled = !importingMedia,
+                        onClick = { mediaPicker.launch(arrayOf("image/*", "video/*", "audio/*")) },
+                    ) { Text(if (importingMedia) "Mengimpor…" else "+ Tambah media") }
+                }
+                if (assets.isEmpty()) {
+                    Text("Pilih gambar, video, atau audio. File akan disimpan langsung pada Conversation aktif.", fontSize = 11.sp, color = colors.textSecondary)
+                }
             assets.forEach { asset ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
