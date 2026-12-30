@@ -600,7 +600,7 @@ fun HomeScreen(
                     icon = Icons.Outlined.AttachFile,
                     label = "Tambah lampiran",
                     colors = colors,
-                    onClick = { pickAttachment.launch(arrayOf("*/*")) },
+                    onClick = { pickAttachment.launch(HubAttachmentContract.supportedMimeTypes) },
                     compact = true,
                 )
                 BasicTextField(
