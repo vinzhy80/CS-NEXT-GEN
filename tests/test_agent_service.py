@@ -211,6 +211,27 @@ class AgentServiceTests(unittest.TestCase):
         self.assertTrue(result.startswith("[ERR MCP]"), result)
         self.assertIn("Invalid scoped arguments", result)
 
+    def test_remote_mcp_tool_output_is_bounded(self):
+        from engine.mcp_client import MAX_MCP_TOOL_OUTPUT_CHARS, call_tool
+        response = {"result": {"content": [{"type": "text", "text": "x" * (MAX_MCP_TOOL_OUTPUT_CHARS + 500)}]}}
+        with patch("engine.mcp_client.load_mcp_config", return_value={
+            "servers": {"demo": {"url": "https://mcp.example.test"}}
+        }), patch("engine.mcp_client._send_jsonrpc", return_value=response):
+            result = call_tool("demo", "search")
+        self.assertLessEqual(len(result), MAX_MCP_TOOL_OUTPUT_CHARS + 100)
+        self.assertIn("batas ukuran hasil MCP tercapai", result)
+
+    def test_remote_mcp_http_response_is_bounded_before_json_parsing(self):
+        from engine.mcp_client import MAX_MCP_RESPONSE_BYTES, _send_jsonrpc
+        class OversizedResponse:
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, limit): return b"x" * limit
+        with patch("engine.mcp_client.urllib.request.urlopen", return_value=OversizedResponse()):
+            with self.assertRaisesRegex(ValueError, "exceeds"):
+                _send_jsonrpc("https://mcp.example.test", {}, "tools/list")
+        self.assertGreater(MAX_MCP_RESPONSE_BYTES, 0)
+
     def test_mcp_function_names_are_provider_safe_and_resolve_to_original_tool(self):
         from engine.mcp_client import get_server_tools, parse_mcp_tool_name
         with patch("engine.mcp_client._send_jsonrpc", side_effect=[
