@@ -38,7 +38,7 @@ No criterion is accepted based on documentation, source-file presence, mocked te
 Current state: BLOCKED.
 
 - Python validation [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683) passed on exact code commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. This verifies Python unit/contract tests only.
-- Android source/JVM validation [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238) passed on exact code commit `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac`. This compiles Kotlin and runs JVM tests; it does not assemble or install an APK.
+- Android source/JVM validation [run #52820880552](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52820880552) passed on exact code commit `4a2a4098d6c2b094ede6bf44f7e5466520c10683` (`BUILD SUCCESSFUL` in 2m 3s). This compiles Kotlin and runs JVM tests; it does not assemble or install an APK.
 - Debian Trixie ARM64 rootfs build [run #52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575) passed on `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7` and uploaded a rootfs artifact. This does not verify PRoot or Android runtime integration.
 - Android ARM64 PRoot package workflow [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861) passed on `b6744a5c3c4958488596debbbd1660451a2c4255`. Artifact `cs-proot-android-arm64` (ID `18270556570`) passed AArch64 ELF, Android linker, dependency and embedded-loader checks. Device execution and app integration are still NOT VERIFIED.
 - The active app runtime remains Termux-based. Debian+PRoot installation, migration/rollback, Bridge operation inside the guest and target-device acceptance are NOT VERIFIED.
