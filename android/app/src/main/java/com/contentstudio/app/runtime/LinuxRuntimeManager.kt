@@ -410,15 +410,20 @@ object LinuxRuntimeManager {
 
     private val _activeCsNextWorkspaceId = MutableStateFlow("")
     val activeCsNextWorkspaceId: StateFlow<String> = _activeCsNextWorkspaceId.asStateFlow()
-    private val _activeCsNextProjectId = MutableStateFlow("")
-    val activeCsNextProjectId: StateFlow<String> = _activeCsNextProjectId.asStateFlow()
+    private val _activeCsNextConversationId = MutableStateFlow("")
+    val activeCsNextConversationId: StateFlow<String> = _activeCsNextConversationId.asStateFlow()
+
+    @Deprecated("Use activeCsNextConversationId; the old property name is retained for migration compatibility.")
+    val activeCsNextProjectId: StateFlow<String> = activeCsNextConversationId
 
     fun setApplicationContext(context: Context) {
         if (appContext == null) {
             appContext = context.applicationContext
             val state = appContext?.getSharedPreferences("csnext_workspace_state", Context.MODE_PRIVATE)
             _activeCsNextWorkspaceId.value = state?.getString("active_workspace_id", "").orEmpty()
-            _activeCsNextProjectId.value = state?.getString("active_project_id", "").orEmpty()
+            _activeCsNextConversationId.value =
+                state?.getString("active_conversation_id", null)
+                    ?: state?.getString("active_project_id", "").orEmpty()
         }
     }
 
@@ -427,10 +432,12 @@ object LinuxRuntimeManager {
         val cleanWorkspace = workspaceId?.trim().orEmpty()
         val cleanProject = if (cleanWorkspace.isBlank()) "" else projectId?.trim().orEmpty()
         _activeCsNextWorkspaceId.value = cleanWorkspace
-        _activeCsNextProjectId.value = cleanProject
+        _activeCsNextConversationId.value = cleanProject
         appContext?.getSharedPreferences("csnext_workspace_state", Context.MODE_PRIVATE)
             ?.edit()
             ?.putString("active_workspace_id", cleanWorkspace)
+            ?.putString("active_conversation_id", cleanProject)
+            // Keep the old key readable by existing app versions during migration.
             ?.putString("active_project_id", cleanProject)
             ?.apply()
     }
@@ -2693,7 +2700,9 @@ object LinuxRuntimeManager {
                 val csNextWorkspace = _activeCsNextWorkspaceId.value.trim()
                 if (csNextWorkspace.isNotBlank()) {
                     put("csnext_workspace_id", csNextWorkspace)
-                    put("csnext_project_id", _activeCsNextProjectId.value.trim())
+                    put("csnext_conversation_id", _activeCsNextConversationId.value.trim())
+                    // Compatibility metadata for older saved sessions.
+                    put("csnext_project_id", _activeCsNextConversationId.value.trim())
                 }
                 if (!mode.isNullOrBlank()) {
                     put("mode", mode)
