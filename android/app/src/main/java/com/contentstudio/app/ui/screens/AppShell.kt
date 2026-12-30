@@ -45,6 +45,7 @@ import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioForegroundService
 import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.ui.screens.gallery.GalleryScreen
+import com.contentstudio.app.ui.screens.studio.StudioScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceDetailsScreen
@@ -54,6 +55,7 @@ import com.contentstudio.app.ui.theme.StudioDesignSystem
 import com.contentstudio.app.ui.theme.StudioPalette
 import com.contentstudio.app.ui.theme.TextMuted
 import com.contentstudio.app.ui.theme.TextPrimary
+import kotlinx.coroutines.launch
 
 /** Kerangka aplikasi: navigasi tunggal, sticky workspace, dan hierarki tombol Back. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -64,6 +66,7 @@ fun AppShell(
     onIncomingPackageHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val appScope = rememberCoroutineScope()
     val stack = remember { mutableStateListOf<StudioRoute>(StudioRoute.Home) }
     var stickyWorkspace by remember { mutableStateOf<String?>(null) }
     var exitArmedAt by remember { mutableLongStateOf(0L) }
@@ -129,6 +132,25 @@ fun AppShell(
         when (tab) {
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.WORKSPACE -> goRoot(StudioRoute.WorkspaceList)
+            StudioTab.STUDIO -> {
+                val workspaceId = activeCsNextWorkspaceId.trim()
+                val conversationId = activeCsNextConversationId.trim()
+                if (workspaceId.isBlank() || conversationId.isBlank()) {
+                    goRoot(StudioRoute.WorkspaceList)
+                    Toast.makeText(context, "Pilih Workspace dan Conversation terlebih dahulu.", Toast.LENGTH_SHORT).show()
+                } else {
+                    appScope.launch {
+                        try {
+                            val session = StudioRepository.bindStudioToConversation(workspaceId, conversationId)
+                            val sessionId = session?.optString("id").orEmpty()
+                            if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                            push(StudioRoute.WorkspaceStudio(sessionId))
+                        } catch (error: Exception) {
+                            Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
             StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
         }
     }
@@ -290,6 +312,19 @@ fun AppShell(
                         // not injected as a fake user message. Existing history is resumed.
                         push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty()))
                     },
+                    onOpenStudio = { conversationId ->
+                        appScope.launch {
+                            try {
+                                ChatController.setCsNextWorkspaceContext(route.id, conversationId)
+                                val session = StudioRepository.bindStudioToConversation(route.id, conversationId)
+                                val sessionId = session?.optString("id").orEmpty()
+                                if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                                push(StudioRoute.WorkspaceStudio(sessionId))
+                            } catch (error: Exception) {
+                                Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
                 )
 
                 is StudioRoute.Workspace -> WorkspaceDetailsScreen(
@@ -303,6 +338,12 @@ fun AppShell(
                     onOpenBoard = { push(StudioRoute.Board(route.name)) },
                     onOpenVoice = { push(StudioRoute.Voice(route.name)) },
                     onOpenChat = { goRoot(StudioRoute.Home) },
+                )
+
+                is StudioRoute.WorkspaceStudio -> StudioScreen(
+                    initialSessionId = route.sessionId,
+                    integratedConversation = true,
+                    onBackFromSession = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
                 is StudioRoute.Gallery -> GalleryScreen()
@@ -375,6 +416,7 @@ fun AppShell(
                     is StudioRoute.Workspace,
                     is StudioRoute.WorkspaceList,
                     is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
+                    is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
                     is StudioRoute.Gallery -> StudioTab.GALLERY
                     else -> StudioTab.HOME
                 },
