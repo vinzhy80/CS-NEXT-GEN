@@ -2594,6 +2594,73 @@ object LinuxRuntimeManager {
         }
     }
 
+    suspend fun uploadWorkspaceConversationMedia(
+        context: Context,
+        uri: Uri,
+        workspaceId: String,
+        conversationId: String,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        require(workspaceId.isNotBlank()) { "Workspace ID wajib." }
+        require(conversationId.isNotBlank()) { "Conversation ID wajib." }
+        var stagingFile: File? = null
+        var connection: HttpURLConnection? = null
+        try {
+            var name = "media_${System.currentTimeMillis()}"
+            try {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (index >= 0 && cursor.moveToFirst()) name = cursor.getString(index) ?: name
+                }
+            } catch (_: Exception) {}
+
+            val stagingDir = File(context.cacheDir, "conversation-media-upload")
+            if (!stagingDir.isDirectory && !stagingDir.mkdirs()) {
+                throw IllegalStateException("Direktori staging upload tidak dapat dibuat.")
+            }
+            val tempFile = File.createTempFile("conversation-media-", ".tmp", stagingDir)
+            stagingFile = tempFile
+            val stagedSize = context.contentResolver.openInputStream(uri)?.use { input ->
+                tempFile.outputStream().use { output -> HubAttachmentContract.copyWithinLimit(input, output) }
+            } ?: throw IllegalStateException("File media tidak dapat dibaca.")
+            if (stagedSize <= 0L || tempFile.length() != stagedSize) {
+                throw IllegalStateException("File media kosong atau tidak lengkap.")
+            }
+
+            val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "media" }.take(100)
+            val upload = openBridgeConnection("$BRIDGE_BASE_URL/api/upload-workspace-media").apply {
+                requestMethod = "POST"
+                connectTimeout = 6_000
+                readTimeout = 120_000
+                doOutput = true
+                setFixedLengthStreamingMode(stagedSize)
+                setRequestProperty("Content-Type", "application/octet-stream")
+                setRequestProperty("X-File-Name", safeName)
+                setRequestProperty("X-Workspace-ID", workspaceId)
+                setRequestProperty("X-Conversation-ID", conversationId)
+            }
+            connection = upload
+            tempFile.inputStream().use { input ->
+                upload.outputStream.use { output -> input.copyTo(output, bufferSize = 16 * 1024) }
+            }
+            val code = upload.responseCode
+            val responseText = (if (code in 200..299) upload.inputStream else upload.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: "{}"
+            val response = JSONObject(responseText)
+            if (code !in 200..299 || response.optString("status") != "ok") {
+                throw IllegalStateException(
+                    response.optString("error").ifBlank { "Media gagal diimpor (HTTP $code)." }
+                )
+            }
+            response.optJSONObject("result")?.optJSONObject("asset")
+                ?: throw IllegalStateException("Engine tidak mengembalikan aset hasil impor.")
+        } catch (error: Exception) {
+            throw IllegalStateException(error.message ?: "Media gagal diimpor ke Conversation.", error)
+        } finally {
+            try { connection?.disconnect() } catch (_: Exception) {}
+            try { stagingFile?.delete() } catch (_: Exception) {}
+        }
+    }
+
     fun sendChatStream(
         sessionId: String,
         message: String,
