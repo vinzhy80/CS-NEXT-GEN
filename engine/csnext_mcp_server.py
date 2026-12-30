@@ -144,7 +144,17 @@ LEGACY_TOOL_NAME_ALIASES = {
     "cs.create_edit_project": "cs.create_edit_sequence",
     "cs.list_edit_projects": "cs.list_edit_sequences",
     "cs.get_edit_project": "cs.get_edit_sequence",
-    "cs.update_edit_sequence": "cs.update_edit_sequence",
+    "cs.update_edit_project": "cs.update_edit_sequence",
+}
+
+# Public MCP names describe Edit Sequences; the persistence module retains
+# legacy edit-project function names internally. Normalize only at this
+# adapter boundary so public schemas, validation and dispatch stay consistent.
+INTERNAL_EDIT_TOOL_NAMES = {
+    "cs.create_edit_sequence": "cs.create_edit_project",
+    "cs.list_edit_sequences": "cs.list_edit_projects",
+    "cs.get_edit_sequence": "cs.get_edit_project",
+    "cs.update_edit_sequence": "cs.update_edit_project",
 }
 
 def _scope(args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> tuple[str, str]:
@@ -184,10 +194,10 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
         "cs.save_creative_artifact": {"workspace_id", "conversation_id", "artifact_type", "title", "data", "concept_id", "script_id", "script_version"},
         "cs.build_scene_media_manifest": {"workspace_id", "conversation_id", "concept_id"},
         "cs.get_creative_workflow": {"workspace_id", "conversation_id"},
-        "cs.create_edit_sequence": {"workspace_id", "conversation_id", "title", "data"},
+        "cs.create_edit_project": {"workspace_id", "conversation_id", "title", "data"},
         "cs.list_edit_projects": {"workspace_id", "conversation_id"},
         "cs.get_edit_project": {"workspace_id", "conversation_id", "edit_id"},
-        "cs.update_edit_sequence": {"workspace_id", "conversation_id", "edit_id", "title", "data"},
+        "cs.update_edit_project": {"workspace_id", "conversation_id", "edit_id", "title", "data"},
         "cs.list_edit_revisions": {"workspace_id", "conversation_id", "edit_id"},
         "cs.restore_edit_revision": {"workspace_id", "conversation_id", "edit_id", "revision"},
         "cs.split_edit_clip": {"workspace_id", "conversation_id", "edit_id", "track_id", "clip_id", "at_ms"},
@@ -626,6 +636,7 @@ def _validate_arguments(name: str, args: dict[str, Any]) -> None:
 
 def call_tool(name: str, args: dict[str, Any], allowed_scopes: set[tuple[str, str]]) -> Any:
     name = LEGACY_TOOL_NAME_ALIASES.get(name, name)
+    name = INTERNAL_EDIT_TOOL_NAMES.get(name, name)
     args = dict(args)
     legacy_scope_id = args.pop("project_id", None)
     if legacy_scope_id and not args.get("conversation_id"):
