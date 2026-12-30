@@ -163,6 +163,10 @@ internal class ProotRuntimeLauncher(context: Context) {
                 "TMPDIR=/tmp",
                 "LANG=C.UTF-8",
                 "TERM=xterm-256color",
+                // Host PRoot needs Android/Bionic libraries, but Debian guest
+                // processes must use their own glibc search paths.
+                "LD_LIBRARY_PATH=",
+                "PROOT_TMP_DIR=",
                 "/bin/bash", "-lc", command,
             )
             return args
