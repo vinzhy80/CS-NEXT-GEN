@@ -262,14 +262,26 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
         content_items = res_obj.get("content", [])
         if content_items:
             texts = []
+            multimodal_count = 0
             for item in content_items:
                 if isinstance(item, dict):
-                    if item.get("type") == "text":
-                        texts.append(item.get("text", ""))
+                    item_type = item.get("type")
+                    if item_type == "text":
+                        texts.append(str(item.get("text", "")))
+                    elif item_type in {"image", "audio", "resource"}:
+                        # This text-only remote adapter cannot forward MCP media blocks
+                        # into the provider's multimodal request. Never stringify base64
+                        # payloads and pretend the model inspected them.
+                        multimodal_count += 1
                     else:
-                        texts.append(json.dumps(item))
+                        texts.append(json.dumps({key: value for key, value in item.items() if key not in {"data", "blob"}}))
                 else:
                     texts.append(str(item))
+            if multimodal_count:
+                texts.append(
+                    f"[MCP mengembalikan {multimodal_count} blok multimodal; payload tidak diteruskan oleh adapter teks ini. "
+                    "Gunakan klien MCP yang mendukung image/audio untuk inspeksi multimodal.]"
+                )
             return "\n".join(texts)
 
         return json.dumps(res_obj, ensure_ascii=False)
