@@ -288,134 +288,115 @@ fun HomeScreen(
                 }
             }
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .padding(top = 2.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colors.surface)
-                    .clickable(onClick = onOpenWorkspace)
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp),
             ) {
-                Icon(
-                    Icons.Outlined.FolderOpen,
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(19.dp),
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "WORKSPACE AKTIF",
-                        color = colors.textMuted,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
+                    Icon(
+                        Icons.Outlined.FolderOpen,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
-                    Text(
-                        activeWorkspace?.name ?: "Pilih Workspace",
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-                Text(
-                    if (activeConversation != null) "Conversation aktif" else "Kelola",
-                    color = colors.textMuted,
-                    fontSize = 10.sp,
-                )
-                Icon(
-                    Icons.Outlined.ArrowForward,
-                    contentDescription = "Buka Workspace",
-                    tint = colors.textMuted,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(15.dp),
-                )
-            }
-
-            if (activeConversation != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(13.dp))
-                        .clickable {
-                            onOpenConversation(activeWorkspaceId, activeConversation.id, "")
-                        }
-                        .padding(horizontal = 13.dp, vertical = 11.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.weight(1f).padding(start = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            "CONVERSATION AKTIF",
+                            "WORKSPACE AKTIF",
                             color = colors.textMuted,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.9.sp,
+                            letterSpacing = 0.8.sp,
                         )
-                        Text("Lanjutkan →", color = colors.textSecondary, fontSize = 10.sp)
+                        Text(
+                            activeWorkspace?.name ?: "Belum ada Workspace",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     Text(
-                        activeConversation.title,
-                        color = colors.textPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        "Kelola",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onOpenWorkspace)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                     )
-                    val visibleMessages = activeMessages.filter {
-                        it.optString("role") == "user" || it.optString("role") == "assistant"
-                    }.takeLast(3)
-                    when {
-                        activeMessagesLoading -> Text(
-                            "Memuat percakapan…",
-                            color = colors.textMuted,
-                            fontSize = 11.sp,
-                        )
-                        !activeMessagesError.isNullOrBlank() -> Text(
-                            "Pratinjau tidak dapat dimuat. Buka Conversation untuk mencoba lagi.",
-                            color = colors.textMuted,
-                            fontSize = 11.sp,
-                        )
-                        visibleMessages.isEmpty() -> Text(
-                            "Belum ada pesan. Mulai dari kolom instruksi di bawah.",
-                            color = colors.textMuted,
-                            fontSize = 11.sp,
-                        )
-                        else -> visibleMessages.forEach { message ->
-                            val isUser = message.optString("role") == "user"
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    if (isUser) "ANDA" else "ASISTEN",
-                                    color = colors.textMuted,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                )
-                                Text(
-                                    message.optString("content"),
-                                    color = colors.textSecondary,
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                }
+                Box(
+                    Modifier.fillMaxWidth().height(1.dp).background(colors.border)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable {
+                            if (activeConversation != null) {
+                                onOpenConversation(activeWorkspaceId, activeConversation.id, "")
+                            } else {
+                                openWorkspaceConversation(createNew = false)
                             }
                         }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            if (activeConversation == null) "MULAI BEKERJA" else "LANJUTKAN PEKERJAAN",
+                            color = colors.textMuted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                        )
+                        Text(
+                            activeConversation?.title ?: "Mulai Conversation",
+                            color = colors.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val latestMessage = activeMessages.lastOrNull {
+                            it.optString("role") == "user" || it.optString("role") == "assistant"
+                        }
+                        Text(
+                            when {
+                                activeMessagesLoading -> "Memuat konteks terakhir…"
+                                !activeMessagesError.isNullOrBlank() -> "Buka Conversation untuk memuat ulang."
+                                latestMessage != null -> latestMessage.optString("content").ifBlank { "Lanjutkan dari konteks terakhir." }
+                                else -> "Instruksikan AI untuk mulai membuat konten."
+                            },
+                            color = colors.textMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    Icon(
+                        Icons.Outlined.ArrowForward,
+                        contentDescription = "Lanjutkan",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.padding(start = 10.dp).size(18.dp),
+                    )
                 }
             }
 
