@@ -253,7 +253,7 @@ private fun StudioPreviewStage(
                 modifier = Modifier.clip(RoundedCornerShape(7.dp))
                     .background(colors.pill).padding(horizontal = 9.dp, vertical = 5.dp),
             ) {
-                Text("LIVE LAYOUT", fontSize = 8.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+                Text("CANVAS", fontSize = 8.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary)
             }
         }
         Box(
@@ -276,7 +276,7 @@ private fun StudioPreviewStage(
                     Text("PREVIEW", fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE6EAF0))
                 }
                 Text(
-                    if (trackCount == 0) "Canvas siap digunakan" else "Komposisi siap ditinjau",
+                    if (trackCount == 0) "Canvas belum berisi media" else "Komposisi siap dipreview",
                     fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF4F5F7),
                 )
                 Text(
@@ -291,7 +291,7 @@ private fun StudioPreviewStage(
                     .background(Color(0x99212630))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
             ) {
-                Text("16:9  ·  1080p", fontSize = 9.sp, color = Color(0xFFE6EAF0), fontWeight = FontWeight.Medium)
+                Text("AREA PREVIEW  ·  16:9", fontSize = 9.sp, color = Color(0xFFE6EAF0), fontWeight = FontWeight.Medium)
             }
         }
         Row(
