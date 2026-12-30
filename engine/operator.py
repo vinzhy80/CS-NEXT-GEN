@@ -803,7 +803,10 @@ def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
                 "status_", "discover_", "resolve_",
             )
             safe_named_operations = {
-                "ping", "health", "whoami", "prepare_creative_treatment",
+                "get", "list", "search", "find", "fetch", "read", "query",
+                "inspect", "describe", "compare", "verify", "analyze", "check",
+                "lookup", "count", "preview", "summarize", "status", "discover",
+                "resolve", "ping", "health", "whoami", "prepare_creative_treatment",
                 "prepare_creative_pattern_synthesis", "build_scene_media_manifest",
             }
             if not action_name.startswith(read_only_verbs) and action_name not in safe_named_operations:
