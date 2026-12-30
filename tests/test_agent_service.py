@@ -193,6 +193,7 @@ class AgentServiceTests(unittest.TestCase):
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__delete_record", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "function": {"name": "mcp__demo__unannotated", "parameters": {"type": "object", "properties": {}}}},
         ]
         with patch("engine.mcp_client.get_all_mcp_tools", return_value=tools):
