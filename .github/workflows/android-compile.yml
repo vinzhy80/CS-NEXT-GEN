@@ -37,4 +37,4 @@ jobs:
         working-directory: android
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace --console=plain :app:testDebugUnitTest :app:compileDebugKotlin
+          ./gradlew --no-daemon --stacktrace --console=plain -PcontentStudioSkipRuntimeAssetPreparation=true :app:testDebugUnitTest :app:compileDebugKotlin
