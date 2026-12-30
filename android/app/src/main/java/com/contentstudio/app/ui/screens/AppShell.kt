@@ -178,7 +178,7 @@ fun AppShell(
 
     BackHandler(enabled = !drawerState.isOpen) {
         when (route) {
-            is StudioRoute.Workspace, is StudioRoute.CsNextWorkspace -> {
+            is StudioRoute.CsNextWorkspace -> {
                 stack.removeAt(stack.lastIndex)
                 if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
                     stack.add(StudioRoute.WorkspaceList)
@@ -209,7 +209,6 @@ fun AppShell(
 
     val activeTab = when (route) {
         is StudioRoute.Home -> StudioTab.HOME
-        is StudioRoute.Workspace,
         is StudioRoute.WorkspaceList,
         is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
         is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
