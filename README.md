@@ -64,3 +64,13 @@ Cybara is not a runtime dependency. Domain capabilities are registered as explic
 ## Verification status
 
 Source integration and build automation are present, but do not infer a successful APK or device workflow from source files alone. Use the latest GitHub Actions run and device acceptance evidence for the exact commit. Current verified and unverified items are recorded in [implementation status](docs/audit/IMPLEMENTATION_STATUS.md).
+
+## Approved interaction model
+
+- Bottom navigation is **Beranda → Workspace → Studio → Galeri**. Chat is integrated into Beranda and into the active Workspace workflow; it is not a separate top-level destination.
+- Beranda is a real home surface with an integrated, readable assistant conversation, composer, active context and relevant content/preview surface.
+- A Workspace owns its durable Conversation, DNA, references, research context and production artifacts. Conversation must never become an isolated chat that loses Workspace context.
+- Research and Content Learning are backend capabilities. Their findings and evidence appear in the relevant Conversation/Workspace context, not as a separate Research page.
+- Studio remains a standalone editing/post-production workspace with its own editing conversation and visual controls.
+- The target is a new CS-NEXT-GEN mobile creative workspace, not a restoration of the old CS UI or an earlier CS-NEXT-GEN UI. Old implementations are used only to identify lost capabilities and regressions.
+- Production is flexible and intent-driven; narration, subtitles, scripts, music, presenters and scenes are optional when the requested deliverable does not require them.
