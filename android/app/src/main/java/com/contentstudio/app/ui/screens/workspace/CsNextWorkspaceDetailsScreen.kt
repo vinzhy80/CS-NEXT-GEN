@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -29,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,7 +51,6 @@ fun CsNextWorkspaceDetailsScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onOpenChat: (String?) -> Unit,
-    onOpenStudio: (String) -> Unit = {},
 ) {
     val colors = StudioPalette.current
     val conversationMap by StudioRepository.csNextConversations.collectAsState()
@@ -74,17 +71,8 @@ fun CsNextWorkspaceDetailsScreen(
     var dnaCharacter by remember { mutableStateOf("") }
     var dnaStandards by remember { mutableStateOf("") }
     var dnaCreative by remember { mutableStateOf("") }
-    var transferTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
     var deleteTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
     var deletingConversationId by remember { mutableStateOf<String?>(null) }
-    var transferOutputs by remember { mutableStateOf<JSONObject?>(null) }
-    var transferLoading by remember { mutableStateOf(false) }
-    var transferError by remember { mutableStateOf<String?>(null) }
-    var transferring by remember { mutableStateOf(false) }
-    val selectedAssetIds = remember { mutableStateListOf<String>() }
-    val selectedEditIds = remember { mutableStateListOf<String>() }
-    val selectedContentIds = remember { mutableStateListOf<String>() }
-
     fun loadWorkspace() {
         scope.launch {
             loading = true
@@ -97,42 +85,6 @@ fun CsNextWorkspaceDetailsScreen(
                 error = e.message ?: "Workspace tidak dapat dimuat."
             } finally {
                 loading = false
-            }
-        }
-    }
-
-    fun openTransfer(conversation: CsNextConversationSummary) {
-        transferTarget = conversation
-        transferOutputs = null
-        transferError = null
-        selectedAssetIds.clear()
-        selectedEditIds.clear()
-        selectedContentIds.clear()
-        transferLoading = true
-        scope.launch {
-            try {
-                val outputs = StudioRepository.getConversationOutputs(workspaceId, conversation.id)
-                transferOutputs = outputs
-                // Preselect every available output for an explicit one-tap transfer.
-                outputs?.optJSONArray("assets")?.let { rows ->
-                    for (i in 0 until rows.length()) {
-                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedAssetIds.add(it) }
-                    }
-                }
-                outputs?.optJSONArray("compositions")?.let { rows ->
-                    for (i in 0 until rows.length()) {
-                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedEditIds.add(it) }
-                    }
-                }
-                outputs?.optJSONArray("content")?.let { rows ->
-                    for (i in 0 until rows.length()) {
-                        rows.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { selectedContentIds.add(it) }
-                    }
-                }
-            } catch (e: Exception) {
-                transferError = e.message ?: "Output Conversation tidak dapat dimuat."
-            } finally {
-                transferLoading = false
             }
         }
     }
@@ -283,7 +235,6 @@ fun CsNextWorkspaceDetailsScreen(
                 CsNextConversationCard(
                     conversation = conversation,
                     onOpen = { onOpenChat(conversation.id) },
-                    onTransfer = { openTransfer(conversation) },
                     onDelete = { deleteTarget = conversation },
                 )
             }
@@ -399,167 +350,6 @@ fun CsNextWorkspaceDetailsScreen(
         )
     }
 
-    val target = transferTarget
-    if (target != null) {
-        AlertDialog(
-            onDismissRequest = { if (!transferring) transferTarget = null },
-            title = { Text("Transfer ke Studio") },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(target.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                    Text(
-                        "Aset, komposisi, dan konten yang dipilih akan disalin ke Studio dengan provenance Workspace/Conversation ini. Aset yang dipakai komposisi ikut disalin otomatis agar timeline tetap utuh.",
-                        fontSize = 11.sp,
-                        color = colors.textSecondary,
-                    )
-                    if (transferLoading) {
-                        Text("Memuat output Conversation...", fontSize = 11.sp, color = colors.textSecondary)
-                    }
-                    if (!transferError.isNullOrBlank()) {
-                        Text(transferError.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
-                    }
-                    transferOutputs?.let { outputs ->
-                        val total = selectedAssetIds.size + selectedEditIds.size + selectedContentIds.size
-                        Text(
-                            "$total item dipilih · Aset ${selectedAssetIds.size} · Komposisi ${selectedEditIds.size} · Konten ${selectedContentIds.size}",
-                            fontSize = 11.sp,
-                            color = colors.textPrimary,
-                        )
-                        outputs.optJSONArray("assets")?.let { rows ->
-                            if (rows.length() > 0) {
-                                Text("ASET", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                                for (index in 0 until rows.length()) {
-                                    rows.optJSONObject(index)?.let { item ->
-                                        val id = item.optString("id")
-                                        if (id.isNotBlank()) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    checked = id in selectedAssetIds,
-                                                    onCheckedChange = { checked ->
-                                                        if (checked && id !in selectedAssetIds) selectedAssetIds.add(id)
-                                                        else if (!checked) selectedAssetIds.remove(id)
-                                                    },
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(item.optString("title").ifBlank { "Aset" }, fontSize = 11.sp, color = colors.textPrimary)
-                                                    Text(item.optString("asset_type").ifBlank { "Media" }, fontSize = 9.sp, color = colors.textSecondary)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        outputs.optJSONArray("compositions")?.let { rows ->
-                            if (rows.length() > 0) {
-                                Text("KOMPOSISI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                                for (index in 0 until rows.length()) {
-                                    rows.optJSONObject(index)?.let { item ->
-                                        val id = item.optString("id")
-                                        if (id.isNotBlank()) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    checked = id in selectedEditIds,
-                                                    onCheckedChange = { checked ->
-                                                        if (checked && id !in selectedEditIds) selectedEditIds.add(id)
-                                                        else if (!checked) selectedEditIds.remove(id)
-                                                    },
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(item.optString("title").ifBlank { "Komposisi" }, fontSize = 11.sp, color = colors.textPrimary)
-                                                    Text("Revisi ${item.optInt("revision", 1)}", fontSize = 9.sp, color = colors.textSecondary)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        outputs.optJSONArray("content")?.let { rows ->
-                            if (rows.length() > 0) {
-                                Text("KONTEN", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                                for (index in 0 until rows.length()) {
-                                    rows.optJSONObject(index)?.let { item ->
-                                        val id = item.optString("id")
-                                        if (id.isNotBlank()) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Checkbox(
-                                                    checked = id in selectedContentIds,
-                                                    onCheckedChange = { checked ->
-                                                        if (checked && id !in selectedContentIds) selectedContentIds.add(id)
-                                                        else if (!checked) selectedContentIds.remove(id)
-                                                    },
-                                                )
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(item.optString("title").ifBlank { "Konten" }, fontSize = 11.sp, color = colors.textPrimary)
-                                                    Text(item.optString("content_type").ifBlank { "Dokumen" }, fontSize = 9.sp, color = colors.textSecondary)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        val available = (outputs.optJSONArray("assets")?.length() ?: 0) +
-                            (outputs.optJSONArray("compositions")?.length() ?: 0) +
-                            (outputs.optJSONArray("content")?.length() ?: 0)
-                        if (available == 0) {
-                            Text(
-                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Buat output terlebih dahulu.",
-                                fontSize = 11.sp,
-                                color = colors.textSecondary,
-                            )
-                        } else if (total == 0) {
-                            Text(
-                                "Pilih minimal satu item untuk melanjutkan transfer.",
-                                fontSize = 11.sp,
-                                color = colors.textSecondary,
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                val total = selectedAssetIds.size + selectedEditIds.size + selectedContentIds.size
-                TextButton(
-                    enabled = !transferring && !transferLoading && total > 0,
-                    onClick = {
-                        scope.launch {
-                            transferring = true
-                            transferError = null
-                            try {
-                                val session = StudioRepository.transferConversationToStudio(
-                                    workspaceId = workspaceId,
-                                    conversationId = target.id,
-                                    assetIds = selectedAssetIds.toList(),
-                                    editIds = selectedEditIds.toList(),
-                                    contentIds = selectedContentIds.toList(),
-                                )
-                                val studioId = session?.optString("id").orEmpty()
-                                if (studioId.isBlank()) {
-                                    transferError = "Transfer berhasil dibuat, tetapi ID sesi Studio tidak diterima. Buka Studio untuk menemukannya."
-                                } else {
-                                    notice = "Output Conversation berhasil dipindahkan ke Studio."
-                                    transferTarget = null
-                                    onOpenStudio(studioId)
-                                }
-                            } catch (e: Exception) {
-                                transferError = e.message ?: "Transfer ke Studio gagal."
-                            } finally {
-                                transferring = false
-                            }
-                        }
-                    },
-                ) { Text(if (transferring) "Mentransfer..." else "Transfer") }
-            },
-            dismissButton = {
-                TextButton(enabled = !transferring, onClick = { transferTarget = null }) { Text("Batal") }
-            },
-        )
-    }
     if (deleteTarget != null) {
         val target = deleteTarget!!
         AlertDialog(
@@ -607,7 +397,6 @@ fun CsNextWorkspaceDetailsScreen(
 private fun CsNextConversationCard(
     conversation: CsNextConversationSummary,
     onOpen: () -> Unit,
-    onTransfer: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = StudioPalette.current
@@ -635,7 +424,6 @@ private fun CsNextConversationCard(
                 color = colors.textSecondary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onTransfer) { Text("Ke Studio") }
                 TextButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = null); Text("Hapus") }
             }
         }
