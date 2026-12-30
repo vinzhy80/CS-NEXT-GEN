@@ -39,22 +39,17 @@ class ProotRuntimeLauncherTest {
 
     @Test
     fun guestEnvironmentRejectsNewlinesAndInvalidNames() {
-        val common = arrayOf(
-            File("/app/private/proot"),
-            File("/app/private/rootfs"),
-            "true",
-            emptyList<ProotRuntimeLauncher.BindMount>(),
-        )
-        listOf(
+        val invalidEnvironments = listOf(
             mapOf("BAD-NAME" to "value"),
-            mapOf("SAFE_NAME" to "line1\\nline2"),
-        ).forEach { environment ->
+            mapOf("SAFE_NAME" to "line1\nline2"),
+        )
+        invalidEnvironments.forEach { environment ->
             try {
                 ProotRuntimeLauncher.buildArguments(
-                    common[0] as File,
-                    common[1] as File,
-                    common[2] as String,
-                    common[3] as List<ProotRuntimeLauncher.BindMount>,
+                    File("/app/private/proot"),
+                    File("/app/private/rootfs"),
+                    "true",
+                    emptyList(),
                     environment,
                 )
                 throw AssertionError("Invalid guest environment must be rejected")
