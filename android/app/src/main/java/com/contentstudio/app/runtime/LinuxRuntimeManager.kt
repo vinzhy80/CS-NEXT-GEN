@@ -453,7 +453,7 @@ object LinuxRuntimeManager {
             val existing = try {
                 if (tokenFile.isFile) tokenFile.readText(Charsets.UTF_8).trim() else ""
             } catch (_: Exception) { "" }
-            if (existing.matches(Regex("[A-Za-z0-9_-]{40,64}"))) return@synchronized existing
+            if (existing.matches(Regex("[A-Za-z0-9_-]{43}"))) return@synchronized existing
 
             val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
             val token = Base64.encodeToString(
