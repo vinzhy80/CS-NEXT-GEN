@@ -18,8 +18,11 @@ The gate may change to `status: ACCEPTED` only after every required criterion be
 - [ ] Actual render, QC and export validate produced files, survive failure/restart and preserve provenance.
 - [ ] Runtime matches the approved embedded Debian-compatible ARM64 userspace/PRoot requirement, or the product owner explicitly changes that requirement.
 - [ ] Python, JavaScript, Kotlin/JVM and packaging checks pass on the exact candidate commit.
-- [ ] Physical-device installation, first launch, runtime setup, core Conversation/Studio flow, media preview/render/export and recovery are exercised on the target Android device; failures are fixed and retested.
 - [ ] Security review confirms loopback-only authenticated bridge, private credential storage, safe tool allowlists, bounded payloads and approval boundaries.
+
+## Post-build device acceptance (required before declaring delivery complete)
+
+- [ ] Install the exact candidate APK on the target Android device and verify first launch, runtime setup, Conversation/Workspace continuity, Studio media flow, render/QC/export and recovery. Fix and retest every failure; do not transfer debugging work to the owner.
 
 ## Evidence record
 
