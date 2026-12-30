@@ -966,7 +966,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
         if mid and resolve_base_url(provider, cfg):
             verified_items = (cfg.get("verified_models") or {}).get("custom") or []
             evidence = next((item for item in verified_items if isinstance(item, dict) and item.get("id") == mid), {})
-            tool_verified = evidence.get("tool_call_verified") is True
+            tool_verified = _tool_call_verified(evidence)
             model = _model(mid, mid, _caps(
                 bool(custom.get("multimodal")), tool_verified,
                 custom.get("reasoning") is True, "fast",
@@ -1002,7 +1002,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             if model_id in GEMINI_FREE_CHAT_MODELS:
                 capabilities = _gemini_capabilities(model_id)
                 tool_candidate = bool(capabilities.get("tools"))
-                tool_verified = item.get("tool_call_verified") is True
+                tool_verified = _tool_call_verified(item)
                 capabilities["tools"] = tool_verified
                 result.append(dict(
                     item,
@@ -1078,12 +1078,12 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                 vision=vision,
                 audio_input=audio_input,
                 video_input=video_input,
-                tools=(item.get("tool_call_verified") is True and "tools" in supported),
+                tools=(_tool_call_verified(item) and "tools" in supported),
                 reasoning="reasoning" in supported,
                 speed="fast",
             )
             tool_candidate = "tools" in supported
-            tool_verified = item.get("tool_call_verified") is True and tool_candidate
+            tool_verified = _tool_call_verified(item) and tool_candidate
             if free_variant:
                 model = dict(item, free=True, auto_free=True, billing_tier_status="free_verified")
             elif not zero_price:
@@ -1166,7 +1166,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             if model_id in GROQ_FREE_CHAT_MODELS:
                 capabilities = _caps(
                     multimodal=(model_id == "qwen/qwen3.8-27b"),
-                    tools=(model_id in GROQ_TOOL_MODELS and item.get("tool_call_verified") is True),
+                    tools=(model_id in GROQ_TOOL_MODELS and _tool_call_verified(item)),
                     reasoning=True,
                     speed="fast",
                 )
@@ -1175,7 +1175,7 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     free=True,
                     auto_free=True,
                     tool_call_candidate=(model_id in GROQ_TOOL_MODELS),
-                    tool_call_verified=(model_id in GROQ_TOOL_MODELS and item.get("tool_call_verified") is True),
+                    tool_call_verified=(model_id in GROQ_TOOL_MODELS and _tool_call_verified(item)),
                     billing_tier_status="free_plan",
                     billing_note=(
                         "Model tercantum pada Free Plan Groq. Tetap patuhi kuota "
@@ -1208,9 +1208,9 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                 auto_free=False,
                 billing_tier_status="trial",
                 tool_call_candidate=bool(item.get("tool_call_candidate")),
-                tool_call_verified=(item.get("tool_call_verified") is True),
+                tool_call_verified=_tool_call_verified(item),
                 multimodal=False,
-                capabilities=_caps(tools=(item.get("tool_call_verified") is True)),
+                capabilities=_caps(tools=_tool_call_verified(item)),
                 billing_note=(
                     "NVIDIA API Catalog hosted trial: kuota dan ketersediaan berbeda per model/akun. "
                     "Untuk prototyping dan evaluasi; jangan anggap gratis tanpa batas atau layak produksi. "
@@ -1228,9 +1228,9 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             auto_free=False,
             billing_tier_status="paid_or_unknown",
             tool_call_candidate=bool(m.get("tool_call_candidate")),
-            tool_call_verified=(m.get("tool_call_verified") is True),
+            tool_call_verified=_tool_call_verified(m),
             multimodal=False,
-            capabilities=_caps(tools=(m.get("tool_call_verified") is True)),
+            capabilities=_caps(tools=_tool_call_verified(m)),
             billing_note=str(m.get("billing_note") or (
                 f"Model {provider} tidak masuk jalur gratis Auto Router. "
                 "Periksa tarif dan batas pengeluaran pada akun provider sebelum memilih."
@@ -1556,6 +1556,8 @@ def _probe_chat_completion(provider: str, model: str, key: str, base_url: str,
         return False, "uji chat mengembalikan konten kosong"
     return True, ""
 
+TOOL_CALL_PROBE_TTL_SECONDS = 24 * 60 * 60
+
 
 def _probe_tool_call(provider: str, model: str, key: str, base_url: str,
                      timeout: float = 45.0) -> Tuple[bool, str, str]:
@@ -1645,6 +1647,16 @@ def _probe_tool_call(provider: str, model: str, key: str, base_url: str,
     return False, "unsupported", "Model tidak mengembalikan tool call JSON yang valid"
 
 
+def _tool_call_verified(model: Dict[str, Any]) -> bool:
+    if model.get("tool_call_verified") is not True:
+        return False
+    try:
+        verified_at = float(model.get("tool_call_probe_at") or 0)
+    except (TypeError, ValueError):
+        return False
+    return verified_at > 0 and (time.time() - verified_at) <= TOOL_CALL_PROBE_TTL_SECONDS
+
+
 def _tool_probe_candidate(provider: str, models: List[Dict[str, Any]],
                           requested_model: str = "") -> Optional[Dict[str, Any]]:
     """Select an explicitly chosen model or a documented free candidate only."""
@@ -1655,8 +1667,14 @@ def _tool_probe_candidate(provider: str, models: List[Dict[str, Any]],
         return next((item for model_id in sorted(GROQ_TOOL_MODELS.intersection(GROQ_FREE_CHAT_MODELS))
                      for item in models if str(item.get("id") or "") == model_id), None)
     if provider == "openrouter":
-        return next((item for item in models
-                     if bool(item.get("auto_free")) and bool(item.get("tool_call_candidate"))), None)
+        return next((
+            item for item in models
+            if bool(item.get("tool_call_candidate"))
+            and str(item.get("id") or "").lower().endswith(":free")
+            and isinstance(item.get("pricing_evidence"), dict)
+            and _price_is_zero(item["pricing_evidence"].get("prompt"))
+            and _price_is_zero(item["pricing_evidence"].get("completion"))
+        ), None)
     if provider == "gemini":
         return next((item for item in models
                      if str(item.get("id") or "") in GEMINI_FREE_CHAT_MODELS), None)
@@ -2049,15 +2067,30 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
         if kind not in ("no-auth", "local"):
             models.sort(key=lambda x: x.get("label", ""))
 
-        # Simpan katalog; metadata saja tidak membuktikan tool calling.
+        # Simpan katalog; pertahankan hanya hasil probe sebelumnya yang masih segar.
+        previous = cfg.get("verified_models", {}).get(provider) or []
+        previous_by_id = {
+            str(item.get("id") or ""): item for item in previous
+            if isinstance(item, dict) and item.get("id")
+        }
         for item in models:
-            if isinstance(item, dict):
+            if not isinstance(item, dict):
+                continue
+            prior = previous_by_id.get(str(item.get("id") or ""))
+            if prior and _tool_call_verified(prior):
+                item["tool_call_verified"] = True
+                item["tool_call_probe_status"] = prior.get("tool_call_probe_status", "verified")
+                item["tool_call_probe_at"] = prior.get("tool_call_probe_at")
+                item["tool_call_probe_error"] = ""
+            else:
                 item["tool_call_verified"] = False
                 item["tool_call_probe_status"] = "not_tested"
-                item.setdefault("tool_call_candidate", False)
-                caps = dict(item.get("capabilities") or {})
-                caps["tools"] = False
-                item["capabilities"] = caps
+                item["tool_call_probe_error"] = ""
+                item.pop("tool_call_probe_at", None)
+            item.setdefault("tool_call_candidate", False)
+            caps = dict(item.get("capabilities") or {})
+            caps["tools"] = _tool_call_verified(item)
+            item["capabilities"] = caps
         cfg.setdefault("verified_models", {})[provider] = models
         if api_key:
             if provider == "custom":
@@ -2139,6 +2172,10 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                 "count": len(models),
                 "models": models,
                 "inference_ok": False,
+                "tool_call_verified": False,
+                "tool_call_probe_status": "not_tested",
+                "tool_call_probe_error": "",
+                "tool_call_probe_model": "",
                 "error": f"Katalog {len(models)} model OK, tetapi {probe_error}",
             }
 
