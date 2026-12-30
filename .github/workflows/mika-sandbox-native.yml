@@ -34,7 +34,7 @@ jobs:
 
       - name: Build pinned Android sandbox components
         run: |
-          bash android/runtime-native/tools/sandbox/build-native.sh
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash android/runtime-native/tools/sandbox/build-native.sh
           mkdir -p dist/mika-sandbox-arm64
           cp android/app/src/main/jniLibs/arm64-v8a/libproot.so dist/mika-sandbox-arm64/
           cp android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so dist/mika-sandbox-arm64/
