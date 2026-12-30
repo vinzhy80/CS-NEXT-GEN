@@ -1416,7 +1416,6 @@ fun ChatScreen(
                     fontSize = 12.sp,
                     color = TextSecondary
                 )
-                ToolStatusRow("Research & sumber bukti", "Tersedia", StudioSage)
                 ToolStatusRow("Konsep, script & scene plan", "Tersedia", StudioSage)
                 ToolStatusRow("Timeline, render queue & QC", "Tersedia; render perlu FFmpeg", StudioSage)
                 ToolStatusRow("Ekspor & publikasi", "Paket manual; unggah oleh pengguna", StudioSage)
