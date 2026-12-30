@@ -163,6 +163,15 @@ sudo find "$ROOTFS" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 sudo chroot "$ROOTFS" dpkg-query -W -f='${binary:Package}\t${Version}\n' |
   sort > "$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.packages.txt"
+sudo chroot "$ROOTFS" dpkg-query -W -f='${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n' |
+  awk -F '\t' '{
+    source = $3
+    version = $4
+    if (source == "") source = $1
+    if (version == "") version = $2
+    sub(/:.*/, "", source)
+    print source "\t" version
+  }' | sort -u > "$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.sources.txt"
 sudo find "$ROOTFS/usr/share/doc" -type f -name copyright -printf '%P\n' |
   sort > "$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.copyright-files.txt"
 
