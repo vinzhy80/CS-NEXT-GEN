@@ -522,6 +522,29 @@ private fun StudioSessionDetail(
                                     }
                                 },
                             ) { Text(if (track.optBoolean("muted", false)) "Aktifkan" else "Mute") }
+                            TextButton(
+                                enabled = !studioBusy,
+                                onClick = {
+                                    scope.launch {
+                                        compositionActionBusy = true
+                                        error = null
+                                        try {
+                                            StudioRepository.studioCompositionAction(
+                                                session.id, compositionId,
+                                                JSONObject().put("studio_action", "track.update")
+                                                    .put("track_id", trackId)
+                                                    .put("locked", !track.optBoolean("locked", false)),
+                                            )
+                                            status = if (track.optBoolean("locked", false)) "Track dibuka." else "Track dikunci."
+                                            refresh()
+                                        } catch (e: Exception) {
+                                            error = e.message ?: "Status lock track tidak dapat diperbarui."
+                                        } finally {
+                                            compositionActionBusy = false
+                                        }
+                                    }
+                                },
+                            ) { Text(if (track.optBoolean("locked", false)) "Unlock" else "Lock") }
                         }
                         if (clips.length() == 0) {
                             Text("Track kosong", fontSize = 10.sp, color = colors.textSecondary)
@@ -576,7 +599,7 @@ private fun StudioSessionDetail(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         TextButton(
-                                            enabled = !studioBusy && duration >= 2_000L,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false) && duration >= 2_000L,
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -601,7 +624,7 @@ private fun StudioSessionDetail(
                                             },
                                         ) { Text("−1s") }
                                         TextButton(
-                                            enabled = !studioBusy,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false),
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -626,7 +649,7 @@ private fun StudioSessionDetail(
                                             },
                                         ) { Text("+1s") }
                                         TextButton(
-                                            enabled = !studioBusy && clipIndex > 0,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false) && clipIndex > 0,
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -651,7 +674,7 @@ private fun StudioSessionDetail(
                                             },
                                         ) { Text("←") }
                                         TextButton(
-                                            enabled = !studioBusy && clipIndex < clipItems.lastIndex,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false) && clipIndex < clipItems.lastIndex,
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -676,7 +699,7 @@ private fun StudioSessionDetail(
                                             },
                                         ) { Text("→") }
                                         TextButton(
-                                            enabled = !studioBusy && duration >= 2_000L,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false) && duration >= 2_000L,
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -700,7 +723,7 @@ private fun StudioSessionDetail(
                                             },
                                         ) { Text("Pisah") }
                                         TextButton(
-                                            enabled = !studioBusy,
+                                            enabled = !studioBusy && !track.optBoolean("locked", false),
                                             onClick = {
                                                 scope.launch {
                                                     compositionActionBusy = true
@@ -743,7 +766,7 @@ private fun StudioSessionDetail(
                                 }
                             }.forEach { asset ->
                                 TextButton(
-                                    enabled = !compositionActionBusy,
+                                    enabled = !studioBusy && !track.optBoolean("locked", false),
                                     onClick = {
                                         scope.launch {
                                             compositionActionBusy = true
