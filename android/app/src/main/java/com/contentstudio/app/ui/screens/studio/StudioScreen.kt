@@ -62,7 +62,6 @@ fun StudioScreen(
     initialSessionId: String? = null,
     onOpenWorkspace: () -> Unit = {},
     onBackFromSession: (() -> Unit)? = null,
-    integratedConversation: Boolean = false,
 ) {
     val colors = StudioPalette.current
     var selected by remember { mutableStateOf<StudioSessionSummary?>(null) }
@@ -94,7 +93,6 @@ fun StudioScreen(
             session = active,
             modifier = modifier,
             onBack = { onBackFromSession?.invoke() ?: run { selected = null } },
-            integratedConversation = integratedConversation,
         )
         return
     }
@@ -128,15 +126,11 @@ private fun StudioSessionDetail(
     session: StudioSessionSummary,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
-    integratedConversation: Boolean = false,
 ) {
     val colors = StudioPalette.current
     val scope = rememberCoroutineScope()
-    var messages by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var chatInput by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var renderingId by remember { mutableStateOf<String?>(null) }
@@ -181,35 +175,10 @@ private fun StudioSessionDetail(
         scope.launch {
             error = null
             try {
-                if (!integratedConversation) {
-                    messages = StudioRepository.listStudioMessages(session.id)
-                }
                 assets = StudioRepository.listStudioAssets(session.id)
                 compositions = StudioRepository.listStudioCompositions(session.id)
             } catch (e: Exception) {
                 error = e.message ?: "Detail Studio tidak dapat dimuat."
-            }
-        }
-    }
-
-    fun sendEditingInstruction() {
-        val text = chatInput.trim()
-        if (text.isBlank() || sending) return
-        sending = true
-        error = null
-        status = null
-        scope.launch {
-            try {
-                val turn = StudioRepository.sendStudioChatTurn(session.id, text)
-                if (chatInput == text) chatInput = ""
-                val executed = turn?.optJSONArray("tool_steps")?.length() ?: 0
-                status = if (executed > 0) "$executed operasi Studio tercatat." else "Balasan editing tersimpan."
-                refresh()
-            } catch (e: Exception) {
-                error = e.message ?: "Chat editing gagal diproses. Coba lagi."
-                refresh()
-            } finally {
-                sending = false
             }
         }
     }
@@ -238,7 +207,7 @@ private fun StudioSessionDetail(
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "Kembali", tint = colors.textPrimary)
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(if (integratedConversation) "WORKSPACE · STUDIO" else "CREATIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = colors.textMuted)
+                    Text("WORKSPACE · STUDIO", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = colors.textMuted)
                     Text(session.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 TextButton(onClick = { refresh() }) { Text("Refresh") }
@@ -270,7 +239,7 @@ private fun StudioSessionDetail(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                (if (integratedConversation) listOf("editor" to "Editor", "media" to "Media") else listOf("editor" to "Workspace", "media" to "Media", "chat" to "Assistant")).forEach { (key, label) ->
+                listOf("editor" to "Editor", "media" to "Media").forEach { (key, label) ->
                     val selectedPane = activePane == key
                     Column(
                         modifier = Modifier.weight(1f)
@@ -477,53 +446,6 @@ private fun StudioSessionDetail(
                 if (tracks.length() == 0) {
                     Text("Timeline masih kosong. Tambahkan track, lalu masukkan aset.", fontSize = 11.sp, color = colors.textSecondary)
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("COPILOT STUDIO", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary, letterSpacing = 0.7.sp)
-                            Text("Instruksi langsung ke timeline dan aset", fontSize = 10.sp, color = colors.textMuted, modifier = Modifier.padding(top = 2.dp))
-                        }
-                        if (!integratedConversation) {
-                            TextButton(onClick = { activePane = "chat" }) { Text("Riwayat chat") }
-                        }
-                    }
-                    messages.lastOrNull { it.optString("role") == "assistant" }?.let { latest ->
-                        Text(
-                            latest.optString("content"),
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
-                            color = colors.textSecondary,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    OutlinedTextField(
-                        value = chatInput,
-                        onValueChange = { chatInput = it },
-                        enabled = !sending,
-                        label = { Text("Minta perubahan pada komposisi…") },
-                        minLines = 1,
-                        maxLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        enabled = chatInput.trim().isNotBlank() && !sending && !studioBusy,
-                        onClick = { sendEditingInstruction() },
-                    ) { Text(if (sending) "Memproses…" else "Kirim ke Copilot") }
-                }
                 for (trackIndex in 0 until tracks.length()) {
                     val track = tracks.optJSONObject(trackIndex) ?: continue
                     val trackId = track.optString("id")
@@ -715,43 +637,7 @@ private fun StudioSessionDetail(
                 }
             }
             }
-            if (activePane == "chat") {
-            Text("CHAT EDITING (${messages.size})", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-            if (messages.isEmpty()) {
-                Text("Belum ada pesan editing. Tulis instruksi editing di bawah.", fontSize = 11.sp, color = colors.textSecondary)
-            }
-            messages.forEach { message ->
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp)).background(colors.surface)
-                        .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                        .padding(10.dp),
-                ) {
-                    Text(message.optString("role").uppercase(), fontSize = 9.sp, color = colors.textSecondary)
-                    Text(message.optString("content"), fontSize = 12.sp, color = colors.textPrimary)
-                    val toolSteps = message.optJSONObject("metadata")?.optJSONArray("tool_steps")
-                    if (toolSteps != null && toolSteps.length() > 0) {
-                        Text("OPERASI STUDIO", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                        for (stepIndex in 0 until toolSteps.length()) {
-                            Text("• ${toolSteps.optString(stepIndex)}", fontSize = 9.sp, color = colors.textSecondary)
-                        }
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = chatInput,
-                onValueChange = { chatInput = it },
-                enabled = !sending,
-                label = { Text("Instruksi editing") },
-                minLines = 2,
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            TextButton(
-                enabled = chatInput.trim().isNotBlank() && !sending,
-                onClick = { sendEditingInstruction() },
-            ) { Text(if (sending) "Memproses..." else "Kirim") }
-            }
+
         }
     }
     val mediaToPreview = previewMedia
