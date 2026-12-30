@@ -369,10 +369,10 @@ class ProviderTierTests(unittest.TestCase):
             requests.append(request)
             return io.BytesIO(json.dumps(response).encode("utf-8"))
 
-        with patch.object(pc, "load_config", return_value=cfg), \\
-             patch.object(pc, "save_config", return_value=True), \\
-             patch.object(pc.urllib.request, "urlopen", side_effect=fake_urlopen):
-            result = pc.verify_and_fetch_models("nvidia", probe_inference=False)
+        with patch.object(pc, "load_config", return_value=cfg):
+            with patch.object(pc, "save_config", return_value=True):
+                with patch.object(pc.urllib.request, "urlopen", side_effect=fake_urlopen):
+                    result = pc.verify_and_fetch_models("nvidia", probe_inference=False)
 
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["count"], 1)
