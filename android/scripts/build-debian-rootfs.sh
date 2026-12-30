@@ -56,14 +56,16 @@ YTDLP_CHECKSUMS="$WORK_DIR/yt-dlp-SHA2-256SUMS"
 curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/yt-dlp" -o "$YTDLP_BINARY"
 curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/yt-dlp.tar.gz" -o "$YTDLP_SOURCE"
 curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/SHA2-256SUMS" -o "$YTDLP_CHECKSUMS"
-printf '%s  %s\n' "$YTDLP_BINARY_SHA256" "$YTDLP_BINARY" | sha256sum --check --status
-printf '%s  %s\n' "$YTDLP_SOURCE_SHA256" "$YTDLP_SOURCE" | sha256sum --check --status
-printf '%s  %s\n' "$YTDLP_CHECKSUMS_SHA256" "$YTDLP_CHECKSUMS" | sha256sum --check --status
+echo "$YTDLP_BINARY_SHA256  $YTDLP_BINARY" | sha256sum --check --status
+echo "$YTDLP_SOURCE_SHA256  $YTDLP_SOURCE" | sha256sum --check --status
+echo "$YTDLP_CHECKSUMS_SHA256  $YTDLP_CHECKSUMS" | sha256sum --check --status
 awk -v expected="$YTDLP_BINARY_SHA256" '$1 == expected && $2 == "yt-dlp" { binary = 1 } END { exit !binary }' "$YTDLP_CHECKSUMS"
 awk -v expected="$YTDLP_SOURCE_SHA256" '$1 == expected && $2 == "yt-dlp.tar.gz" { source = 1 } END { exit !source }' "$YTDLP_CHECKSUMS"
 cp "$YTDLP_SOURCE" "$OUT_DIR/source/yt-dlp-$YTDLP_VERSION.tar.gz"
 cp "$YTDLP_CHECKSUMS" "$OUT_DIR/source/yt-dlp-$YTDLP_VERSION-SHA2-256SUMS"
-printf 'yt-dlp\t%s\t%s\n' "$YTDLP_VERSION" "$YTDLP_BINARY_SHA256" > "$OUT_DIR/debian-$DEBIAN_SUITE-arm64.external-components.txt"
+cat > "$OUT_DIR/debian-$DEBIAN_SUITE-arm64.external-components.txt" <<EOF
+yt-dlp $YTDLP_VERSION $YTDLP_BINARY_SHA256
+EOF
 sudo debootstrap \
   --arch=arm64 \
   --variant=minbase \
