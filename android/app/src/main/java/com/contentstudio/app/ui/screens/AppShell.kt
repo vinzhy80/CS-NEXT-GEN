@@ -74,6 +74,8 @@ fun AppShell(
     val colors = StudioPalette.current
     val userStopped by StudioSettings.runtimeUserStopped.collectAsState()
     val activeWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
+    val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
+    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
 
     LaunchedEffect(activeWorkspace) {
         if (stickyWorkspace.isNullOrBlank() && activeWorkspace.isNotBlank()) {
@@ -127,35 +129,22 @@ fun AppShell(
     fun selectTab(tab: StudioTab) {
         when (tab) {
             StudioTab.HOME -> goRoot(StudioRoute.Home)
-            StudioTab.STUDIO -> goRoot(StudioRoute.Studio)
-            StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
-            StudioTab.WORKSPACE -> when (route) {
-                is StudioRoute.Workspace -> {
-                    // Mengetuk tab Workspace sekali lagi saat di 3B naik ke 3A.
-                    stack.removeAt(stack.lastIndex)
-                    if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
-                        stack.add(StudioRoute.WorkspaceList)
-                    }
-                }
-
-                is StudioRoute.WorkspaceList -> {
-                    val sticky = stickyWorkspace
-                    if (sticky != null) openWorkspace(sticky)
-                }
-
-                is StudioRoute.CsNextWorkspace -> {
-                    stack.removeAt(stack.lastIndex)
-                    if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
-                        stack.add(StudioRoute.WorkspaceList)
-                    }
-                }
-
-                else -> {
-                    // Kembali ke Workspace selalu membuka 3B terakhir (sticky state).
-                    val sticky = stickyWorkspace
+            StudioTab.INBOX -> goRoot(StudioRoute.Inbox)
+            StudioTab.EXPLORE -> goRoot(StudioRoute.Explore)
+            StudioTab.COPILOT -> {
+                val workspaceId = activeCsNextWorkspaceId.trim()
+                val conversationId = activeCsNextConversationId.trim()
+                if (workspaceId.isNotBlank() && conversationId.isNotBlank()) {
                     stack.clear()
                     stack.add(StudioRoute.Home)
-                    if (sticky != null) openWorkspace(sticky) else push(StudioRoute.WorkspaceList)
+                    stack.add(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
+                } else {
+                    goRoot(StudioRoute.Home)
+                    Toast.makeText(
+                        context,
+                        "Mulai Conversation dari Beranda untuk membuka Copilot.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
             }
         }
@@ -174,7 +163,8 @@ fun AppShell(
                 if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.Studio)
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Home)
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio,
+            is StudioRoute.Inbox, is StudioRoute.Explore -> goRoot(StudioRoute.Home)
 
             is StudioRoute.Chat -> {
                 if (stack.size > 1) {
@@ -206,9 +196,13 @@ fun AppShell(
 
     val showBottomBar = !isImeVisible && when (route) {
         is StudioRoute.Home,
+        is StudioRoute.Inbox,
+        is StudioRoute.Explore,
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
+        is StudioRoute.WorkspaceConversation,
+        is StudioRoute.Chat,
         is StudioRoute.Studio,
         is StudioRoute.Gallery -> true
 
@@ -275,6 +269,16 @@ fun AppShell(
                         push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
                     },
                     onOpenSettings = { push(StudioRoute.Settings) },
+                )
+
+                is StudioRoute.Inbox -> InboxScreen(
+                    onOpenCopilot = { selectTab(StudioTab.COPILOT) },
+                )
+
+                is StudioRoute.Explore -> ExploreScreen(
+                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
+                    onOpenStudio = { goRoot(StudioRoute.Studio) },
+                    onOpenLibrary = { goRoot(StudioRoute.Gallery) },
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
@@ -390,10 +394,15 @@ fun AppShell(
         if (showBottomBar) {
             StudioBottomBar(
                 activeTab = when (route) {
-                    is StudioRoute.Chat, is StudioRoute.Home -> StudioTab.HOME
-                    is StudioRoute.Gallery -> StudioTab.GALLERY
-                    is StudioRoute.Workspace, is StudioRoute.WorkspaceList, is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
-                    is StudioRoute.Studio -> StudioTab.STUDIO
+                    is StudioRoute.Home -> StudioTab.HOME
+                    is StudioRoute.Inbox -> StudioTab.INBOX
+                    is StudioRoute.Explore,
+                    is StudioRoute.Gallery,
+                    is StudioRoute.Workspace,
+                    is StudioRoute.WorkspaceList,
+                    is StudioRoute.CsNextWorkspace,
+                    is StudioRoute.Studio -> StudioTab.EXPLORE
+                    is StudioRoute.Chat, is StudioRoute.WorkspaceConversation -> StudioTab.COPILOT
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },
