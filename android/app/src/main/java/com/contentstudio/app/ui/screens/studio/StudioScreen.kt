@@ -684,3 +684,49 @@ private fun StudioSessionDetail(
         )
     }
 }
+
+@Composable
+private fun StudioPreviewStage(
+    title: String,
+    trackCount: Int,
+    assetCount: Int,
+) {
+    val colors = StudioPalette.current
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("CANVAS PREVIEW", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = colors.textSecondary)
+            Text("16:9", fontSize = 9.sp, color = colors.textMuted)
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.pill),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("PREVIEW", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = colors.textMuted)
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Render preview untuk melihat hasil komposisi", fontSize = 9.sp, color = colors.textSecondary)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("$trackCount track", fontSize = 9.sp, color = colors.textSecondary)
+            Text("$assetCount media tersedia", fontSize = 9.sp, color = colors.textSecondary)
+        }
+    }
+}
