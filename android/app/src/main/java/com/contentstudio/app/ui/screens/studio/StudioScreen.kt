@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -224,6 +226,95 @@ fun StudioScreen(
 }
 
 @Composable
+private fun StudioPreviewStage(
+    title: String,
+    trackCount: Int,
+    assetCount: Int,
+) {
+    val colors = StudioPalette.current
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("CANVAS PREVIEW", fontSize = 9.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Bold, color = colors.textMuted)
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Box(
+                modifier = Modifier.clip(RoundedCornerShape(7.dp))
+                    .background(colors.pill).padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+                Text("LIVE LAYOUT", fontSize = 8.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.Bold, color = colors.textSecondary)
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF111318))
+                .border(1.dp, Color(0xFF343943), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(Color(0xFF252B35))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    Text("PREVIEW", fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE6EAF0))
+                }
+                Text(
+                    if (trackCount == 0) "Canvas siap digunakan" else "Komposisi siap ditinjau",
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF4F5F7),
+                )
+                Text(
+                    if (trackCount == 0) "Tambahkan media atau track untuk mulai menyusun." else "$trackCount track · $assetCount aset tersedia",
+                    fontSize = 10.sp, color = Color(0xFF9CA3AF),
+                )
+            }
+            Box(
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0x99212630))
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+            ) {
+                Text("16:9  ·  1080p", fontSize = 9.sp, color = Color(0xFFE6EAF0), fontWeight = FontWeight.Medium)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            listOf("Video" to trackCount, "Media" to assetCount, "Rasio" to 1).forEach { (label, value) ->
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.pill)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(label.uppercase(), fontSize = 8.sp, letterSpacing = 0.8.sp, color = colors.textMuted, fontWeight = FontWeight.Bold)
+                    Text(if (label == "Rasio") "16:9" else value.toString(), fontSize = 12.sp, color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun StudioSessionDetail(
     session: StudioSessionSummary,
     modifier: Modifier = Modifier,
@@ -323,21 +414,29 @@ private fun StudioSessionDetail(
     Column(
         modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .background(colors.surface)
+                .border(width = 1.dp, color = colors.border, shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Kembali", tint = colors.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = "Kembali", tint = colors.textPrimary)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("CREATIVE WORKSPACE", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = colors.textMuted)
+                    Text(session.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton(onClick = { refresh() }) { Text("Refresh") }
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(session.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (session.sourceTitle.isNotBlank()) "Dari Conversation · " + session.sourceTitle else "Studio · post-production",
-                    fontSize = 10.sp, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            TextButton(onClick = { refresh() }) { Text("Muat ulang") }
+            Text(
+                if (session.sourceTitle.isNotBlank()) "Konteks: " + session.sourceTitle else "Editor · Media · Timeline",
+                fontSize = 10.sp, color = colors.textSecondary,
+                modifier = Modifier.padding(start = 52.dp, bottom = 2.dp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
 
         Column(
@@ -352,18 +451,35 @@ private fun StudioSessionDetail(
                 Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
             }
             Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                    .background(colors.pill).padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("editor" to "Editor", "media" to "Media", "chat" to "Chat").forEach { (key, label) ->
-                    Box(
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                            .background(if (activePane == key) colors.surface else colors.pill)
-                            .clickable { activePane = key }.padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
+                listOf("editor" to "Workspace", "media" to "Media", "chat" to "Assistant").forEach { (key, label) ->
+                    val selectedPane = activePane == key
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selectedPane) colors.action else Color.Transparent)
+                            .clickable { activePane = key }
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text(label, fontSize = 11.sp, fontWeight = if (activePane == key) FontWeight.SemiBold else FontWeight.Normal, color = colors.textPrimary)
+                        Text(
+                            when (key) { "editor" -> "EDIT"; "media" -> "ASSET"; else -> "AI" },
+                            fontSize = 9.sp, letterSpacing = 1.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selectedPane) colors.onAction else colors.textMuted,
+                        )
+                        Text(
+                            label, fontSize = 11.sp,
+                            fontWeight = if (selectedPane) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selectedPane) colors.onAction else colors.textPrimary,
+                        )
                     }
                 }
             }
@@ -387,6 +503,13 @@ private fun StudioSessionDetail(
             }
             }
             if (activePane == "editor") {
+            StudioPreviewStage(
+                title = compositions.firstOrNull { it.optString("id") == activeCompositionId }
+                    ?.optString("title").orEmpty().ifBlank { session.title },
+                trackCount = compositions.firstOrNull { it.optString("id") == activeCompositionId }
+                    ?.optJSONObject("data")?.optJSONArray("tracks")?.length() ?: 0,
+                assetCount = assets.size,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
