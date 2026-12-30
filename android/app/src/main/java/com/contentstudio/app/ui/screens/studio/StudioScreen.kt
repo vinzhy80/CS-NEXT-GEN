@@ -397,7 +397,9 @@ private fun StudioSessionDetail(
         scope.launch {
             error = null
             try {
-                messages = StudioRepository.listStudioMessages(session.id)
+                if (!integratedConversation) {
+                    messages = StudioRepository.listStudioMessages(session.id)
+                }
                 assets = StudioRepository.listStudioAssets(session.id)
                 compositions = StudioRepository.listStudioCompositions(session.id)
             } catch (e: Exception) {
