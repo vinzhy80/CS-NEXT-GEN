@@ -55,6 +55,26 @@ The build script now removes bulky manpages and non-licence documentation but re
 
 Redistribution remains NOT CLEARED. The temporary Actions artifact is not a production endpoint.
 
+## v2 package-level notice inventory (artifact 18286843914)
+
+The v2 artifact was downloaded and its package/copyright inventory was inspected directly:
+
+- Binary packages: **356**.
+- Retained regular copyright notice files: **348**.
+- Distinct literal `License:` field expressions across the notices: **509**. These are expressions, not 509 independent SPDX licences; Debian notices contain alternatives, exceptions and custom identifiers.
+- Nine binary packages have no same-named documentation notice directory. Their source-package notices are retained as follows:
+
+| Binary package(s) | Source package | Retained notice |
+| --- | --- | --- |
+| `libatomic1`, `libgcc-s1`, `libgfortran5`, `libgomp1`, `libstdc++6` | `gcc-14` | `gcc-14-base/copyright` |
+| `libncursesw6` | `ncurses` | `ncurses-base/copyright` |
+| `libpython3.13-stdlib`, `python3.13-venv` | `python3.13` | `python3.13/copyright` |
+| `python3-venv` | `python3-defaults` | `python3/copyright` |
+
+- `yt-dlp 2025.04.30-1` is included. Its upstream files are declared public domain; Debian packaging files are marked GPL-2+. The full `yt-dlp/copyright` notice is retained in the archive.
+- FFmpeg is `7:7.1.5-0+deb13u1`; the rootfs also contains `libx264-164` and `libx265-215`. Codec and patent obligations remain a separate review from the copyright licence fields.
+- Exact package/version inventory and copyright-file path inventory are included in artifact `18286843914`.
+
 ## Distribution gate — still open
 
 1. Review the exact v2 356-package inventory and all 348 retained copyright notices, including embedded code and licence exceptions.
