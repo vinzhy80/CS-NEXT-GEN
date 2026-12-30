@@ -414,6 +414,10 @@ def studio_chat_turn(
         "atau urutan produksi jika tidak diminta.\n"
         "6. Tool Studio tidak boleh dipakai untuk membuat/mengubah Workspace, DNA, "
         "Conversation, Research, atau memublikasikan konten.\n"
+        "7. Jangan gunakan template jawaban generik atau memberi langkah manual yang tidak diminta. "
+        "Gunakan kondisi aset, komposisi, track, dan clip yang nyata untuk menentukan tindakan. "
+        "Jika pengguna meminta perubahan, jalankan tool yang sesuai dan laporkan hasil aktualnya.\n"
+        "8. Koreksi terbaru pengguna mengalahkan asumsi sebelumnya. Jangan mengulangi pola edit yang sudah ditolak.\n"
         "Jawab ringkas dalam bahasa pengguna."
     )
 
