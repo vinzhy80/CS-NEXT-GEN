@@ -75,7 +75,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val activeWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
-    val activeConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    val activeConversationId by LinuxRuntimeManager.activeCsNextConversationId.collectAsState()
     val runningSessionIds by ChatController.runningSessionIds.collectAsState()
     val pendingAttachments by ChatController.pendingAttachments.collectAsState()
     val hubProvider by ChatController.hubProvider.collectAsState()
