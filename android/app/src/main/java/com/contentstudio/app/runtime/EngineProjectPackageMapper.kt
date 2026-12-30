@@ -142,34 +142,38 @@ internal object EngineProjectPackageMapper {
         agentPresets = "Diimpor dari Content Studio Web; DNA lengkap tersimpan di source/web-import.json",
     )
 
-    /** Workspace DNA stores provenance separately from editable Core/Creative DNA. */
+    /** Workspace DNA stores bounded provenance; the byte-exact source remains in the import archive. */
     fun toWorkspaceDna(source: EngineProjectPackage): JSONObject = JSONObject().apply {
         put("source_import", JSONObject().apply {
             put("application", "Content Studio Web")
             put("schema_version", EngineProjectPackageContract.SCHEMA_VERSION)
-            put("exported_at", source.exportedAt)
-            put("source_workspace_id", source.sourceWorkspaceId)
-            put("source_workspace_name", source.sourceWorkspaceName)
-            put("source_workspace_summary", source.sourceWorkspaceSummary)
-            put("source_dna_profile", source.sourceDnaProfile)
-            put("source_project_id", source.sourceProjectId)
-            put("project_id", source.projectId)
-            put("project_name", source.projectName)
-            put("project_brief", source.projectBrief)
-            put("references", JSONArray(source.references))
+            put("exported_at", source.exportedAt.take(80))
+            put("source_workspace_id", source.sourceWorkspaceId.take(120))
+            put("source_workspace_name", source.sourceWorkspaceName.take(160))
+            put("source_workspace_summary", source.sourceWorkspaceSummary.take(900))
+            put("source_dna_profile", source.sourceDnaProfile.take(2_000))
+            put("source_project_id", source.sourceProjectId.take(120))
+            put("project_id", source.projectId.take(120))
+            put("project_name", source.projectName.take(160))
+            put("project_brief", source.projectBrief.take(900))
+            put("references", JSONArray().apply {
+                source.references.forEach { put(it.take(180)) }
+            })
             put("plan", JSONObject().apply {
                 put("aspect_ratio", source.plan.aspectRatio)
                 put("estimated_duration_seconds", source.plan.estimatedDurationSeconds)
-                put("summary", source.plan.summary)
-                put("assumptions", JSONArray(source.plan.assumptions))
+                put("summary", source.plan.summary.take(900))
+                put("assumptions", JSONArray().apply {
+                    source.plan.assumptions.forEach { put(it.take(100)) }
+                })
                 put("scenes", JSONArray().apply {
                     source.plan.scenes.forEach { scene ->
                         put(JSONObject().apply {
-                            put("id", scene.id)
-                            put("title", scene.title)
-                            put("purpose", scene.purpose)
-                            put("visual_direction", scene.visualDirection)
-                            put("narration_intent", scene.narrationIntent)
+                            put("id", scene.id.take(120))
+                            put("title", scene.title.take(100))
+                            put("purpose", scene.purpose.take(140))
+                            put("visual_direction", scene.visualDirection.take(160))
+                            put("narration_intent", scene.narrationIntent.take(100))
                             put("duration_seconds", scene.durationSeconds)
                         })
                     }
