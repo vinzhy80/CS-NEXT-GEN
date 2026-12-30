@@ -56,6 +56,11 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(initialized["result"]["serverInfo"]["name"], "cs-next-scoped")
         listed = handle_message({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, self.scopes)
         self.assertEqual({item["name"] for item in listed["result"]["tools"]}, {item["name"] for item in TOOLS})
+        exposed = {item["name"]: item for item in listed["result"]["tools"]}
+        self.assertTrue(exposed["cs.get_context"]["annotations"]["readOnlyHint"])
+        self.assertTrue(exposed["cs.list_research"]["annotations"]["readOnlyHint"])
+        self.assertFalse(exposed["cs.create_reference"]["annotations"]["readOnlyHint"])
+        self.assertFalse(exposed["cs.inspect_reference_media"]["annotations"]["readOnlyHint"])
 
 
     def test_workspace_dna_patch_is_proposal_only(self):
