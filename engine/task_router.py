@@ -34,6 +34,8 @@ from typing import Any, Dict, List, Optional, Tuple
 VISUAL_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic",
                      ".mp4", ".mov", ".mkv", ".webm", ".avi")
 
+AUTO_ROUTER_EXCLUDED_PROVIDERS = {"horde", "kilo"}
+
 TASK_LABELS = {
     "multimodal_visual": "Visual Multimodal",
     "deep_creative": "Kreatif Mendalam",
@@ -426,7 +428,9 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
     candidates: List[Dict[str, Any]] = []
     seen = set()
     for pref in priorities:
-        pid = pref.get("provider")
+        pid = str(pref.get("provider") or "").lower()
+        if pid in AUTO_ROUTER_EXCLUDED_PROVIDERS:
+            continue
         provider = providers.get(pid) or {}
         route = _route_for(provider, pref.get("models") or [], task_profile)
         if route and route["provider"] not in seen and _quota_ok(pid, usage_tracker):
@@ -438,7 +442,7 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
     fallback_order = catalog.get("fallback_order") or list(providers.keys())
     for pid in fallback_order:
         pid = str(pid).lower()
-        if pid in seen:
+        if pid in seen or pid in AUTO_ROUTER_EXCLUDED_PROVIDERS:
             continue
         provider = providers.get(pid) or {}
         route = _route_for(provider, [], task_profile)
@@ -459,6 +463,8 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
     if not candidates:
         # Fallback terakhir juga wajib melewati pemeriksaan kuota.
         for pid, provider in providers.items():
+            if str(pid).lower() in AUTO_ROUTER_EXCLUDED_PROVIDERS:
+                continue
             route = _route_for(provider, [], task_profile)
             if route and _quota_ok(pid, usage_tracker):
                 candidates.append(route)
