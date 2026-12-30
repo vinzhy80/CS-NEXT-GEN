@@ -379,6 +379,21 @@ object StudioRepository {
             response.optJSONObject("result")
         }
 
+    suspend fun bindStudioToConversation(
+        workspaceId: String,
+        conversationId: String,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        require(workspaceId.isNotBlank()) { "Workspace ID wajib." }
+        require(conversationId.isNotBlank()) { "Conversation ID wajib." }
+        val response = StudioApiClient.postBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}/studio",
+            JSONObject(),
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshStudioSessions()
+        response.optJSONObject("result")
+    }
+
     suspend fun transferConversationToStudio(
         workspaceId: String,
         conversationId: String,
