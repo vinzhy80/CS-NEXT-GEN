@@ -63,9 +63,6 @@ internal class ProotRuntimeLauncher(context: Context) {
         val guestRoot = requirePrivateRootfs(rootfs)
         val runtime = prepareRuntime()
         val normalizedBinds = binds.map(::validateBind)
-        logFile.parentFile?.let { parent ->
-            if (!parent.exists() && !parent.mkdirs()) error("Tidak dapat membuat direktori log PRoot")
-        }
         val arguments = buildArguments(
             runtime.proot,
             guestRoot,
@@ -169,20 +166,32 @@ internal class ProotRuntimeLauncher(context: Context) {
                 args += "-b"
                 args += "${bind.host.absolutePath}:${bind.guestPath}"
             }
-            args += listOf(
-                "-w", "/root",
-                "/usr/bin/env",
-                "HOME=/root",
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "TMPDIR=/tmp",
-                "LANG=C.UTF-8",
-                "TERM=xterm-256color",
+            args += listOf("-w", "/root", "/usr/bin/env")
+            val environment = linkedMapOf(
+                "HOME" to "/root",
+                "PATH" to "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TMPDIR" to "/tmp",
+                "LANG" to "C.UTF-8",
+                "TERM" to "xterm-256color",
                 // Host PRoot needs Android/Bionic libraries, but Debian guest
                 // processes must use their own glibc search paths.
-                "LD_LIBRARY_PATH=",
-                "PROOT_TMP_DIR=",
-                "/bin/bash", "-lc", command,
+                "LD_LIBRARY_PATH" to "",
+                "PROOT_TMP_DIR" to "",
             )
+            guestEnvironment.forEach { (key, value) ->
+                require(key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
+                    "Nama environment guest tidak valid"
+                }
+                require(!value.contains('\\u0000') && !value.contains('\\n') && !value.contains('\\r')) {
+                    "Nilai environment guest tidak valid"
+                }
+                require(key != "LD_LIBRARY_PATH" && key != "PROOT_TMP_DIR") {
+                    "Environment host PRoot tidak boleh diteruskan ke guest"
+                }
+                environment[key] = value
+            }
+            environment.toSortedMap().forEach { (key, value) -> args += "$key=$value" }
+            args += listOf("/bin/bash", "-lc", command)
             return args
         }
     }
