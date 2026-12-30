@@ -1,0 +1,36 @@
+name: Build Debian ARM64 runtime rootfs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rootfs:
+    name: Debian Trixie ARM64 rootfs
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install debootstrap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debootstrap ca-certificates gzip tar
+      - name: Build and smoke-test the rootfs
+        run: |
+          bash android/scripts/build-debian-rootfs.sh build/runtime
+      - name: Upload rootfs, checksum, manifest and package inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-debian-trixie-arm64-rootfs
+          path: |
+            build/runtime/debian-trixie-arm64.tar.gz
+            build/runtime/debian-trixie-arm64.tar.gz.sha256
+            build/runtime/debian-trixie-arm64.tar.gz.manifest.json
+            build/runtime/debian-trixie-arm64.packages.txt
+          if-no-files-found: error
+          retention-days: 14
