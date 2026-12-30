@@ -64,7 +64,7 @@ fn install(archive_path: &Path, expected_sha: &str, destination: &Path) -> Resul
     let mut tar = Archive::new(decoder);
     tar.set_preserve_ownerships(false);
     tar.set_preserve_permissions(false);
-    tar.unpack_in(&root).context("safe tar extraction failed")?;
+    tar.unpack(&root).context("safe tar extraction failed")?;
     validate_guest_root(&root)?;
 
     let backup = parent.join(format!(
