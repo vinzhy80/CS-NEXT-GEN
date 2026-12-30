@@ -271,5 +271,36 @@ class ProviderTierTests(unittest.TestCase):
         self.assertEqual(manual["provider"], "horde")
 
 
+    def test_nvidia_nim_is_manual_trial_only_until_account_billing_is_verified(self):
+        self.assertIn("nvidia", pc.PROVIDER_IDS)
+        self.assertEqual(pc.PROVIDER_META["nvidia"]["free_status"], "trial")
+        self.assertEqual(
+            pc.PROVIDER_META["nvidia"]["base_url"],
+            "https://integrate.api.nvidia.com/v1",
+        )
+        cfg = pc.default_config()
+        cfg["keys"]["nvidia"] = "test-key"
+        cfg["verified_models"]["nvidia"] = [
+            {"id": "nvidia/test-chat-model", "label": "NVIDIA test model"}
+        ]
+        model = pc.get_model("nvidia", "nvidia/test-chat-model", cfg)
+        self.assertIsNotNone(model)
+        self.assertFalse(model["free"])
+        self.assertFalse(model["auto_free"])
+        route = _route_for(
+            {
+                "id": "nvidia", "label": "NVIDIA NIM", "kind": "direct",
+                "configured": True, "models": [model],
+            },
+            [],
+            {
+                "requires_multimodal": False,
+                "requires_tools": False,
+                "requires_reasoning": False,
+            },
+        )
+        self.assertIsNone(route)
+
+
 if __name__ == "__main__":
     unittest.main()
