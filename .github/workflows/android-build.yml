@@ -81,6 +81,11 @@ jobs:
           fi
           ./scripts/run-docker.sh ./build-package.sh -I -C -a aarch64 libandroid-shmem libtalloc proot
 
+      - name: Install PRoot RUNPATH patcher
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf
+
       - name: Package and stage PRoot with its source-compliance bundle
         run: |
           bash android/scripts/package-proot-runtime.sh .build/termux-packages dist/proot-android-arm64
