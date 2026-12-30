@@ -8,15 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +61,6 @@ import com.contentstudio.app.ui.theme.TextPrimary
 import kotlinx.coroutines.launch
 
 /** Kerangka aplikasi: navigasi tunggal, sticky workspace, dan hierarki tombol Back. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppShell(
     modifier: Modifier = Modifier,
@@ -82,7 +76,6 @@ fun AppShell(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
     val route = stack.lastOrNull() ?: StudioRoute.Home
-    val isImeVisible = WindowInsets.isImeVisible
     val colors = StudioPalette.current
     val userStopped by StudioSettings.runtimeUserStopped.collectAsState()
     val activeWorkspace by LinuxRuntimeManager.activeWorkspace.collectAsState()
