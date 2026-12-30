@@ -6,16 +6,16 @@ This is a technical inventory of the corrected rootfs artifact. It is not a lega
 
 ## Exact build evidence
 
-- Workflow: [Build Debian ARM64 runtime rootfs #52830318259](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827448589)
-- Workflow commit: `825139a40de391aac3328b31484d0faf10480e7c`
+- Workflow: [Build Debian ARM64 runtime rootfs #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827448589)
+- Workflow commit: `f7f68f91c978805f472967178057d3ee4d81ff4f`
 - Builder change: `7321c246fb70cdf44020fd3c3528b49ad9680c4f`
-- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18274032936`
-- Artifact ZIP size: 280,794,921 bytes; expires 2027-01-13.
-- Rootfs archive size: 283,473,391 bytes.
-- Uncompressed rootfs footprint: 804,961,083 bytes.
-- Rootfs archive SHA-256: `708aed7391e1abfb0fffc62e6210ae8936d73ce3effce6bbfe112a664d08be4d`
+- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18275116425`
+- Artifact ZIP size: 280,748,503 bytes; expires 2027-01-13.
+- Rootfs archive size: 283,435,999 bytes.
+- Uncompressed rootfs footprint: 804,753,935 bytes.
+- Rootfs archive SHA-256: `f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a`
 - Suite / architecture: Debian Trixie / ARM64.
-- Smoke tests: native ARM64 chroot succeeded; Python 3.13, pip, Git and FFmpeg/ffprobe checks passed.
+- Smoke tests: native ARM64 chroot succeeded; Python 3.13, pip, Git, Node.js, FFmpeg/ffprobe checks passed; the actual Node Bridge started inside Debian, returned an authenticated `/health` response, and rejected an unauthenticated request with HTTP 401. The rootfs `/etc/resolv.conf` is now a neutral placeholder; Android PRoot supplies active-network DNS at runtime.
 - Artifact includes the rootfs archive, SHA-256 sidecar, JSON manifest, package/version inventory and copyright-file path inventory.
 
 ## Package and notice inventory
@@ -45,4 +45,4 @@ The build script now removes bulky manpages and non-licence documentation but re
 4. Preserve required notices, licence texts and source-compliance materials in the app/release distribution.
 5. Publish only through a durable, versioned release endpoint with a signed or APK-pinned manifest. The current GitHub Actions artifact is temporary and expires; it is not a production download URL.
 
-**Do not embed, publish or distribute this rootfs until the package-level review is completed.** The earlier artifact from workflow `52816085575` predates the copyright-preservation fix and is not for redistribution.
+**Do not embed, publish or distribute this rootfs until the package-level review is completed.** The earlier artifact from workflow `52816085575` predates the copyright-preservation fix and is not for redistribution. The Node-enabled artifact from workflow `52830318259` is superseded by this DNS-clean build.
