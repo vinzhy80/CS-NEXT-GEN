@@ -34,19 +34,13 @@ object StudioSettings {
 
     private const val PREFS_NAME = "contentstudio_settings"
     private const val KEY_THEME = "theme_mode"
-    private const val KEY_RESEARCH = "research_mode"
     private const val KEY_CONFIRM = "confirm_sensitive"
     private const val KEY_USER_STOPPED = "runtime_user_stopped"
 
     private var prefs: SharedPreferences? = null
 
-    val RESEARCH_MODES = listOf("Mode Riset", "Riset Cepat", "Riset Mendalam")
-
     private val _themeMode = MutableStateFlow(StudioThemeMode.SYSTEM)
     val themeMode: StateFlow<StudioThemeMode> = _themeMode.asStateFlow()
-
-    private val _researchMode = MutableStateFlow(RESEARCH_MODES.first())
-    val researchMode: StateFlow<String> = _researchMode.asStateFlow()
 
     private val _confirmSensitive = MutableStateFlow(true)
     val confirmSensitive: StateFlow<Boolean> = _confirmSensitive.asStateFlow()
@@ -59,7 +53,6 @@ object StudioSettings {
         val store = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = store
         _themeMode.value = StudioThemeMode.from(store.getString(KEY_THEME, null))
-        _researchMode.value = store.getString(KEY_RESEARCH, null) ?: RESEARCH_MODES.first()
         _confirmSensitive.value = store.getBoolean(KEY_CONFIRM, true)
         _runtimeUserStopped.value = store.getBoolean(KEY_USER_STOPPED, false)
     }
@@ -67,12 +60,6 @@ object StudioSettings {
     fun setThemeMode(mode: StudioThemeMode) {
         _themeMode.value = mode
         prefs?.edit()?.putString(KEY_THEME, mode.name)?.apply()
-    }
-
-    fun setResearchMode(label: String) {
-        if (label.isBlank()) return
-        _researchMode.value = label
-        prefs?.edit()?.putString(KEY_RESEARCH, label)?.apply()
     }
 
     fun setConfirmSensitive(enabled: Boolean) {
