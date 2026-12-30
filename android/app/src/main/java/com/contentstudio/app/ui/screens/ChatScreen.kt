@@ -840,7 +840,7 @@ fun ChatScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Konteks Proyek (@)",
+                                text = "Konteks Conversation (@)",
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = TextMuted
