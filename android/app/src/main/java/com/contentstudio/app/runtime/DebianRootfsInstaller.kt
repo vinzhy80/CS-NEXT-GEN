@@ -1,13 +1,13 @@
 package com.contentstudio.app.runtime
 
 import android.content.Context
+import android.os.Build
 import android.system.Os
 import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.TimeUnit
 
 /**
  * App-private installer adapter for the Rust Debian rootfs helper.
@@ -48,9 +48,8 @@ internal class DebianRootfsInstaller(context: Context) {
             .redirectOutput(logFile)
             .start()
 
-        if (!process.waitFor(INSTALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
-            process.destroy()
-            if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
+        if (!waitForProcess(process, INSTALL_TIMEOUT_MINUTES * 60_000L)) {
+            stopProcess(process)
             error("Instalasi Debian melewati batas waktu; runtime sebelumnya dipertahankan")
         }
         val output = readBoundedLog(logFile)
@@ -74,8 +73,8 @@ internal class DebianRootfsInstaller(context: Context) {
             .redirectOutput(logFile)
             .start()
 
-        if (!process.waitFor(2, TimeUnit.MINUTES)) {
-            process.destroyForcibly()
+        if (!waitForProcess(process, 2 * 60_000L)) {
+            stopProcess(process)
             error("Rollback Debian melewati batas waktu")
         }
         val output = readBoundedLog(logFile)
@@ -120,10 +119,43 @@ internal class DebianRootfsInstaller(context: Context) {
             appContext.cacheDir.canonicalFile,
             appContext.filesDir.canonicalFile
         )
-        require(allowedRoots.any { canonical.toPath().startsWith(it.toPath()) }) {
+        require(allowedRoots.any { root ->
+            canonical.path == root.path ||
+                canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }) {
             "Arsip runtime harus berada di penyimpanan privat aplikasi"
         }
         return canonical
+    }
+
+    private fun waitForProcess(process: Process, timeoutMs: Long): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            try {
+                process.exitValue()
+                return true
+            } catch (_: IllegalThreadStateException) {
+                Thread.sleep(250)
+            }
+        }
+        return try {
+            process.exitValue()
+            true
+        } catch (_: IllegalThreadStateException) {
+            false
+        }
+    }
+
+    private fun stopProcess(process: Process) {
+        process.destroy()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
+        } else {
+            process.waitFor()
+        }
     }
 
     private fun readBoundedLog(file: File): String {
