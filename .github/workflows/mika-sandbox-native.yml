@@ -60,7 +60,7 @@ jobs:
             done < <(readelf -d "$binary" 2>/dev/null | sed -n 's/.*Shared library: \[\([^]]*\)\].*/\1/p')
           done
           test -s dist/mika-sandbox-arm64/mika-sandbox-source-compliance.tar.gz
-          sha256sum --check dist/mika-sandbox-arm64/mika-sandbox-source-compliance.tar.gz.sha256
+          (cd dist/mika-sandbox-arm64 && sha256sum --check mika-sandbox-source-compliance.tar.gz.sha256)
 
       - name: Upload exact native runtime and source bundle
         uses: actions/upload-artifact@v4
