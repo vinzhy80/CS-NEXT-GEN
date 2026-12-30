@@ -2,6 +2,8 @@
 
 **Status: BUILD VERIFIED; REDISTRIBUTION NOT CLEARED.**
 
+**Important scope limitation (2026-12-31):** this package-level inventory applies only to the earlier corrected rootfs artifact from workflow `52827448589` (pre-Node). It does **not** clear the later Node-enabled rootfs from workflow `52833706559` (archive SHA-256 `f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a`). Node.js and its added dependencies change the package/notice set; that exact newer artifact requires a fresh package and copyright inventory and source-offer review before any release. The later artifact is also **NOT CLEARED FOR REDISTRIBUTION**.
+
 This is a technical inventory of the corrected rootfs artifact. It is not a legal opinion or permission to distribute the bundle.
 
 ## Exact build evidence
