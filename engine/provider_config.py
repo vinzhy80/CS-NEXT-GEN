@@ -1133,8 +1133,25 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                 ))
         return result
 
-    # Cerebras models stay manual-only: Shared Inference exposes a Free Trial
-    # and paid tier, but this app cannot prove that a user's trial remains free.
+    if provider == "nvidia":
+        return [
+            dict(
+                item,
+                free=False,
+                auto_free=False,
+                billing_tier_status="trial",
+                multimodal=False,
+                capabilities=_caps(),
+                billing_note=(
+                    "NVIDIA API Catalog hosted trial: kuota dan ketersediaan berbeda per model/akun. "
+                    "Untuk prototyping dan evaluasi; jangan anggap gratis tanpa batas atau layak produksi. "
+                    "Periksa ketentuan dan batas akun NVIDIA sebelum penggunaan."
+                ),
+            )
+            for item in verified if isinstance(item, dict)
+        ]
+
+    # Trial providers remain manual-only until account-specific billing is verified.
     return [
         dict(
             m,
