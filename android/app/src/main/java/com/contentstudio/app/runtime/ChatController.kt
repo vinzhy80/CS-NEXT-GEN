@@ -74,6 +74,10 @@ object ChatController {
             lower.contains("kuota") || lower.contains("quota") || lower.contains("429") ||
                 lower.contains("rate limit") || lower.contains("exhausted") ->
                 "Kuota provider AI sedang habis atau dibatasi. Tunggu sebentar atau pilih provider lain di Pengaturan AI."
+            lower.contains("belum ada model ai gratis") ||
+                lower.contains("auto router tidak menemukan provider gratis") ||
+                lower.contains("tidak ada route ai gratis") ->
+                "Auto Router tidak menemukan provider gratis yang terkonfigurasi dengan dukungan tools. Hubungkan provider/API key di Pengaturan AI atau pilih model manual; model berbayar tidak dipilih otomatis."
             lower.contains("tool calling") || lower.contains("tool-capable") || lower.contains("tool choice") ||
                 lower.contains("function calling") || lower.contains("tidak mendukung tool") ->
                 "Model ini tidak mendukung eksekusi tool yang dibutuhkan. Pilih model dengan dukungan tool di Pengaturan AI."
