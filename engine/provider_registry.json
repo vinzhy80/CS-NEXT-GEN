@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated_at": "2026-12-18",
+  "updated_at": "2026-12-30",
   "note": "Sumber kebenaran tunggal daftar provider untuk engine Python, Android, dan web. Web memakai field web_id.",
   "providers": [
     {
