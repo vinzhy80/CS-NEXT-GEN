@@ -93,4 +93,32 @@ class EngineProjectPackageMapperTest {
         assertTrue(guide.referenceNotes.contains("Research-led nature identity"))
         assertTrue(guide.referenceNotes.contains("Nature DNA"))
     }
+
+    @Test
+    fun workspaceDnaKeepsImportedProvenanceSeparateFromEditableDna() {
+        val dna = EngineProjectPackageMapper.toWorkspaceDna(sourcePackage())
+        val imported = dna.getJSONObject("source_import")
+        assertEquals("Content Studio Web", imported.getString("application"))
+        assertEquals("web-workspace-1", imported.getString("source_workspace_id"))
+        assertEquals("Research-led nature identity", imported.getString("source_dna_profile"))
+        assertEquals("web-project-1", imported.getString("project_id"))
+        assertEquals("scene-b", imported.getJSONObject("plan")
+            .getJSONArray("scenes").getJSONObject(1).getString("id"))
+        assertEquals("telephoto", imported.getJSONObject("plan")
+            .getJSONObject("video_settings").getString("lens"))
+        assertFalse(dna.has("core_dna"))
+        assertFalse(dna.has("creative_dna"))
+    }
+
+    @Test
+    fun conversationBriefPreservesProductionIntentWithoutInventingFinalNarration() {
+        val brief = EngineProjectPackageMapper.buildConversationBrief(sourcePackage())
+        assertTrue(brief.contains("A short forest wildlife video"))
+        assertTrue(brief.contains("Research-led nature identity"))
+        assertTrue(brief.contains("Scene plan (arahan, bukan naskah final)"))
+        assertTrue(brief.contains("Medium tracking shot"))
+        assertTrue(brief.contains("Intent narasi: Explain the observed movement"))
+        assertTrue(brief.contains("paket .csproject asli disimpan utuh"))
+    }
+
 }
