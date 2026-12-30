@@ -3,6 +3,7 @@ package com.contentstudio.app.ui.components
 import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
+import android.widget.MediaController
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -197,17 +198,36 @@ fun StudioMediaPlayerDialog(
 
             when (media.type) {
                 "video" -> {
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                setVideoURI(Uri.parse(fullUrl))
-                                setOnPreparedListener { mp -> mp.isLooping = false; start() }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.Center)
-                    )
+                    var videoError by remember(fullUrl) { mutableStateOf(false) }
+                    if (videoError) {
+                        Text(
+                            text = "Video tidak dapat diputar pada perangkat ini.",
+                            color = MediaMuted,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    } else {
+                        AndroidView(
+                            factory = { ctx ->
+                                VideoView(ctx).apply {
+                                    val controller = MediaController(ctx)
+                                    controller.setAnchorView(this)
+                                    setMediaController(controller)
+                                    setVideoURI(Uri.parse(fullUrl))
+                                    setOnPreparedListener { player ->
+                                        player.isLooping = false
+                                        start()
+                                    }
+                                    setOnErrorListener { _, _, _ ->
+                                        videoError = true
+                                        true
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.Center)
+                        )
+                    }
                 }
                 "image" -> {
                     AsyncImage(
@@ -221,16 +241,28 @@ fun StudioMediaPlayerDialog(
                     )
                 }
                 "audio" -> {
-                    var isPlaying by remember { mutableStateOf(false) }
-                    val mediaPlayer = remember { MediaPlayer() }
-                    DisposableEffect(fullUrl) {
+                    var isPlaying by remember(fullUrl) { mutableStateOf(false) }
+                    var isPrepared by remember(fullUrl) { mutableStateOf(false) }
+                    var playbackError by remember(fullUrl) { mutableStateOf(false) }
+                    val mediaPlayer = remember(fullUrl) { MediaPlayer() }
+                    DisposableEffect(fullUrl, mediaPlayer) {
                         try {
-                            mediaPlayer.reset()
+                            mediaPlayer.setOnPreparedListener { player ->
+                                isPrepared = true
+                                player.start()
+                                isPlaying = true
+                            }
+                            mediaPlayer.setOnCompletionListener { isPlaying = false }
+                            mediaPlayer.setOnErrorListener { _, _, _ ->
+                                playbackError = true
+                                isPlaying = false
+                                true
+                            }
                             mediaPlayer.setDataSource(fullUrl)
                             mediaPlayer.prepareAsync()
-                            mediaPlayer.setOnPreparedListener { mp -> mp.start(); isPlaying = true }
-                            mediaPlayer.setOnCompletionListener { isPlaying = false }
-                        } catch (_: Exception) {}
+                        } catch (_: Exception) {
+                            playbackError = true
+                        }
                         onDispose {
                             try { mediaPlayer.release() } catch (_: Exception) {}
                         }
@@ -241,22 +273,38 @@ fun StudioMediaPlayerDialog(
                     ) {
                         Text(text = media.name, color = MediaPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(modifier = Modifier.height(16.dp))
-                        IconButton(onClick = {
-                            if (isPlaying) {
-                                mediaPlayer.pause()
-                                isPlaying = false
-                            } else {
-                                mediaPlayer.start()
-                                isPlaying = true
-                            }
-                        }) {
+                        IconButton(
+                            enabled = isPrepared && !playbackError,
+                            onClick = {
+                                try {
+                                    if (isPlaying) {
+                                        mediaPlayer.pause()
+                                        isPlaying = false
+                                    } else {
+                                        mediaPlayer.start()
+                                        isPlaying = true
+                                    }
+                                } catch (_: Exception) {
+                                    playbackError = true
+                                }
+                            },
+                        ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                                 contentDescription = "Play/Pause",
-                                tint = MediaPrimary,
+                                tint = if (isPrepared && !playbackError) MediaPrimary else MediaMuted,
                                 modifier = Modifier.size(48.dp)
                             )
                         }
+                        Text(
+                            text = when {
+                                playbackError -> "Audio tidak dapat diputar."
+                                !isPrepared -> "Memuat audio…"
+                                else -> if (isPlaying) "Sedang diputar" else "Siap diputar"
+                            },
+                            color = MediaMuted,
+                            fontSize = 10.sp,
+                        )
                     }
                 }
                 else -> {
