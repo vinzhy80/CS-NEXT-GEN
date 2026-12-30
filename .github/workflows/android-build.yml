@@ -98,7 +98,8 @@ jobs:
           done
           cp dist/proot-android-arm64/manifest.json "$ASSETS/manifest.json"
           cp dist/proot-android-arm64/SHA256SUMS "$ASSETS/SHA256SUMS"
-          cp dist/proot-android-arm64/proot-android-source-compliance.tar.gz "$ASSETS/source/"
+          cp -a dist/proot-android-arm64/source/. "$ASSETS/source/"
+          cp dist/proot-android-arm64/proot-android-source-compliance.tar.gz "$ASSETS/proot-android-source-compliance.tar.gz"
           find "$ASSETS" -maxdepth 2 -type f -printf '%P %s bytes\\n' | sort
 
       - name: Build and validate ARM64 APK
