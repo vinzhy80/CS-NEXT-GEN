@@ -153,6 +153,24 @@ class AgentServiceTests(unittest.TestCase):
         self.assertEqual(approved["messages"][1]["name"], "mcp__docs__search")
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
+    def test_remote_mcp_client_never_returns_image_audio_base64_as_text(self):
+        from engine.mcp_client import call_tool
+        response = {
+            "result": {"content": [
+                {"type": "text", "text": "Inspection manifest"},
+                {"type": "image", "data": "SENSITIVE_BASE64_IMAGE", "mimeType": "image/png"},
+                {"type": "audio", "data": "SENSITIVE_BASE64_AUDIO", "mimeType": "audio/mpeg"},
+            ]}
+        }
+        with patch("engine.mcp_client.load_mcp_config", return_value={
+            "servers": {"demo": {"url": "https://mcp.example.test"}}
+        }), patch("engine.mcp_client._send_jsonrpc", return_value=response):
+            result = call_tool("demo", "inspect")
+        self.assertIn("Inspection manifest", result)
+        self.assertIn("blok multimodal", result)
+        self.assertNotIn("SENSITIVE_BASE64_IMAGE", result)
+        self.assertNotIn("SENSITIVE_BASE64_AUDIO", result)
+
     def test_mcp_tool_catalog_excludes_shell_and_unforwardable_multimodal_tools(self):
         from engine.agent_service import _configured_mcp_tool_schemas
         tools = [
