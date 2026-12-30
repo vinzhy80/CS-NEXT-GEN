@@ -1,21 +1,23 @@
 package com.contentstudio.app.ui.screens
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class StudioTab(val title: String, val icon: ImageVector) {
     HOME("Beranda", Icons.Outlined.Home),
-    WORKSPACE("Workspace", Icons.Outlined.VideoLibrary),
-    STUDIO("Studio", Icons.Outlined.Edit),
-    GALLERY("Galeri", Icons.Outlined.CollectionsBookmark),
+    INBOX("Inbox", Icons.Outlined.Inbox),
+    EXPLORE("Explore", Icons.Outlined.Explore),
+    COPILOT("Copilot", Icons.Outlined.ChatBubbleOutline),
 }
 
 sealed interface StudioRoute {
     object Home : StudioRoute
+    object Inbox : StudioRoute
+    object Explore : StudioRoute
     object WorkspaceList : StudioRoute
     data class Workspace(val name: String) : StudioRoute
     data class CsNextWorkspace(val id: String) : StudioRoute
