@@ -133,6 +133,10 @@ private fun StudioSessionDetail(
     val colors = StudioPalette.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
     var importingMedia by remember { mutableStateOf(false) }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -142,7 +146,7 @@ private fun StudioSessionDetail(
                 try {
                     val imported = StudioRepository.importConversationMedia(context, uri, session)
                     status = "Media ditambahkan: ${imported.optString("title").ifBlank { "Aset baru" }}"
-                    refresh()
+                    assets = StudioRepository.listStudioAssets(session.id)
                 } catch (e: Exception) {
                     error = e.message ?: "Media tidak dapat diimpor ke Conversation."
                 } finally {
@@ -151,10 +155,6 @@ private fun StudioSessionDetail(
             }
         }
     }
-    var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf<String?>(null) }
     var renderingId by remember { mutableStateOf<String?>(null) }
     var creatingComposition by remember { mutableStateOf(false) }
     var compositionActionBusy by remember { mutableStateOf(false) }
