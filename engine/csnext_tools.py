@@ -154,6 +154,15 @@ def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
     )
 
 
+def _agent_run_summary(run: dict[str, Any]) -> dict[str, Any]:
+    fields = (
+        "run_id", "workspace_id", "project_id", "status", "prompt",
+        "created_at", "updated_at", "step", "pending_approval",
+        "result", "error", "provider", "model",
+    )
+    return {key: run.get(key) for key in fields}
+
+
 def _scoped_agent_run(args: dict[str, Any], active_workspace: str) -> dict[str, Any]:
     workspace_id = _resolve_workspace_id(args, active_workspace)
     run_id = _required_text(args, "run_id")
@@ -227,7 +236,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             provider=str(args.get("provider") or ""),
             model=str(args.get("model") or ""),
         )
-        return _safe_result({"run": run})
+        return _safe_result({"run": _agent_run_summary(run)})
 
     if operation == "list_agent_runs":
         from engine.agent_service import list_agent_runs
@@ -239,16 +248,16 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             raise ValueError("limit harus berupa integer")
         if not 1 <= limit <= 100:
             raise ValueError("limit harus berada pada rentang 1-100")
-        return _safe_result({"runs": list_agent_runs(workspace_id, limit=limit)})
+        return _safe_result({"runs": [_agent_run_summary(run) for run in list_agent_runs(workspace_id, limit=limit)]})
 
     if operation == "get_agent_run":
-        return _safe_result({"run": _scoped_agent_run(args, active_workspace)})
+        return _safe_result({"run": _agent_run_summary(_scoped_agent_run(args, active_workspace))})
 
     if operation == "resume_agent_run":
         from engine.agent_service import resume_agent_run
 
         _scoped_agent_run(args, active_workspace)
-        return _safe_result({"run": resume_agent_run(_required_text(args, "run_id"))})
+        return _safe_result({"run": _agent_run_summary(resume_agent_run(_required_text(args, "run_id")))})
 
     if operation == "approve_agent_run":
         from engine.agent_service import approve_agent_run
@@ -257,13 +266,13 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         approved = args.get("approved")
         if not isinstance(approved, bool):
             raise ValueError("approved harus berupa boolean")
-        return _safe_result({"run": approve_agent_run(_required_text(args, "run_id"), approved)})
+        return _safe_result({"run": _agent_run_summary(approve_agent_run(_required_text(args, "run_id"), approved))})
 
     if operation == "cancel_agent_run":
         from engine.agent_service import cancel_agent_run
 
         _scoped_agent_run(args, active_workspace)
-        return _safe_result({"run": cancel_agent_run(_required_text(args, "run_id"))})
+        return _safe_result({"run": _agent_run_summary(cancel_agent_run(_required_text(args, "run_id")))})
 
     if operation == "create_workspace":
         from engine.workspaces import create_workspace
