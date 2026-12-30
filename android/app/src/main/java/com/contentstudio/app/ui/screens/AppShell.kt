@@ -334,17 +334,17 @@ fun AppShell(
                     onOpenNavigation = { appScope.launch { drawerState.open() } },
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
                     onOpenConversation = { workspaceId, conversationId, initialPrompt ->
-                        // Context changes clear stale attachments. Preserve the files the
-                        // user deliberately selected in Beranda for this new Conversation.
+                        // Keep the selected Conversation inside Beranda's integrated chat surface.
+                        // Preserve deliberately selected attachments when the context changes.
                         val homeAttachments = ChatController.pendingAttachments.value
                         ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
                         homeAttachments.forEach(ChatController::addAttachment)
                         if (initialPrompt.isNotBlank()) {
                             ChatController.setDraftPrompt(initialPrompt)
                         }
-                        push(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
                     },
                     onOpenSettings = { push(StudioRoute.Settings) },
+                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
                 )
 
                 is StudioRoute.WorkspaceList -> WorkspaceListScreen(
