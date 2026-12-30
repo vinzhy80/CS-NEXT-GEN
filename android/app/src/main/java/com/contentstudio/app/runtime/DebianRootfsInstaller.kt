@@ -48,12 +48,10 @@ internal class DebianRootfsInstaller(context: Context) {
                 "Runtime sebelumnya masih disimpan; selesaikan health check dan finalisasi sebelum instalasi berikutnya"
             }
 
-            // During an in-place update, the active rootfs is retained as a
-            // rollback backup while the replacement is staged. Reserve space
-            // for both trees, not just the new archive and extracted tree.
-            val retainedRootfsBytes = if (destination.exists()) ROOTFS_UNPACKED_BYTES else 0L
-            val requiredFree = ROOTFS_ARCHIVE_BYTES + ROOTFS_UNPACKED_BYTES +
-                retainedRootfsBytes + INSTALL_SAFETY_BYTES
+            // The existing rootfs is already reflected in StatFs.availableBytes.
+            // Renaming it to the rollback slot is zero-copy, so reserve only the
+            // new archive, extracted tree and safety margin.
+            val requiredFree = ROOTFS_ARCHIVE_BYTES + ROOTFS_UNPACKED_BYTES + INSTALL_SAFETY_BYTES
             val available = StatFs(runtimeHome.absolutePath).availableBytes
             require(available >= requiredFree) {
                 "Ruang penyimpanan privat tidak cukup: perlu sekitar ${requiredFree / 1_000_000} MB"
