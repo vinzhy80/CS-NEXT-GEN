@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 MAX_STEPS = 24
-MAX_TOOL_RESULT_CHARS = 24_000
+MAX_TOOL_RESULT_CHARS = 7_500_000
 MAX_PROMPT_CHARS = 48_000
 _ID = re.compile(r"^[a-f0-9-]{36}$")
 _TERMINAL = frozenset({"completed", "failed", "cancelled", "denied"})
