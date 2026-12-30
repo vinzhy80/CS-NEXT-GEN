@@ -8,6 +8,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.time.ZoneId
 
 /**
@@ -46,8 +48,7 @@ internal class MikaSandboxLauncher(context: Context) {
                 "Komponen sandbox native tidak tersedia atau tidak executable: ${binary.name}"
             }
         }
-        val temp = File(appContext.noBackupFilesDir, "runtime-tools/mika/tmp")
-        if (!temp.exists() && !temp.mkdirs()) error("Tidak dapat menyiapkan direktori PRoot privat")
+        val temp = ensurePrivateDirectory("runtime-tools", "mika", "tmp")
         prepareResolvConf()
         registerNetworkCallback()
         RuntimeFiles(runner, proot, loader, temp)
@@ -101,13 +102,38 @@ internal class MikaSandboxLauncher(context: Context) {
     }
 
     private fun requirePrivateRootfs(rootfs: File): File {
-        val canonical = rootfs.canonicalFile
-        val expected = File(appContext.noBackupFilesDir, "debian-runtime/rootfs").canonicalFile
-        require(canonical == expected) { "Rootfs harus berada di direktori Debian privat aplikasi" }
-        require(canonical.isDirectory && File(canonical, "etc/os-release").isFile) {
-            "Rootfs Debian belum terpasang atau tidak valid"
+        val expected = File(appContext.noBackupFilesDir, "debian-runtime/rootfs")
+        require(rootfs.toPath().toAbsolutePath().normalize() == expected.toPath().toAbsolutePath().normalize()) {
+            "Rootfs harus berada di direktori Debian privat aplikasi"
         }
-        return canonical
+        val runtimeHome = expected.parentFile ?: error("Direktori Debian privat tidak valid")
+        require(Files.isDirectory(runtimeHome.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+            Files.isDirectory(expected.toPath(), LinkOption.NOFOLLOW_LINKS) &&
+            Files.isRegularFile(File(expected, "etc/os-release").toPath(), LinkOption.NOFOLLOW_LINKS)
+        ) { "Rootfs Debian belum terpasang atau tidak valid" }
+        return expected.canonicalFile
+    }
+
+    private fun ensurePrivateDirectory(vararg segments: String): File {
+        var current = appContext.noBackupFilesDir.canonicalFile
+        for (segment in segments) {
+            require(segment.isNotBlank() && '/' !in segment && '\\\\' !in segment) {
+                "Nama direktori runtime privat tidak valid"
+            }
+            val next = File(current, segment)
+            if (!Files.exists(next.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                Files.createDirectory(next.toPath())
+            }
+            check(Files.isDirectory(next.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                "Direktori runtime privat tidak boleh berupa symlink"
+            }
+            current = next
+        }
+        val root = appContext.noBackupFilesDir.canonicalFile
+        check(current.canonicalPath.startsWith(root.canonicalPath.trimEnd(File.separatorChar) + File.separator)) {
+            "Direktori runtime keluar dari penyimpanan privat aplikasi"
+        }
+        return current
     }
 
     private fun validateBind(bind: BindMount): BindMount {
@@ -150,9 +176,14 @@ internal class MikaSandboxLauncher(context: Context) {
 
     private fun writeResolvConf(servers: List<InetAddress>) = synchronized(prepareLock) {
         val parent = dnsFile.parentFile ?: return@synchronized
-        if (!parent.exists() && !parent.mkdirs()) return@synchronized
-        val temporary = File(parent, dnsFile.name + ".tmp")
+        val root = appContext.noBackupFilesDir.canonicalFile
+        val parentCanonical = parent.canonicalFile
+        if (!parentCanonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)) {
+            return@synchronized
+        }
+        var temporary: File? = null
         try {
+            temporary = Files.createTempFile(parent.toPath(), "resolv-", ".tmp").toFile()
             FileOutputStream(temporary).use { output ->
                 output.write(buildResolvConf(servers).toByteArray(Charsets.UTF_8))
                 output.fd.sync()
@@ -164,7 +195,7 @@ internal class MikaSandboxLauncher(context: Context) {
             )
             android.system.Os.rename(temporary.absolutePath, dnsFile.absolutePath)
         } catch (_: Exception) {
-            temporary.delete()
+            temporary?.delete()
         }
     }
 
