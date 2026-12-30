@@ -8,7 +8,7 @@
 
 ## Current state
 
-<badge>NOT READY</badge> <badge color="danger">APK GATE BLOCKED</badge>
+**NOT READY** · **APK GATE BLOCKED**
 
 - Latest inspected code commit: `ade42ff1cf8bd9d771db02d5a9cf7f8cc486ddd2`.
 - Latest repository HEAD at the time of this status update is documented by the current Git history; subsequent documentation-only checkpoints do not change the code-test evidence.
