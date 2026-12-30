@@ -17,7 +17,10 @@ ARCHIVE="$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.tar.gz"
 cleanup() {
   if [[ -n "$BRIDGE_PID" ]]; then
     sudo kill "$BRIDGE_PID" 2>/dev/null || true
-    wait "$BRIDGE_PID" 2>/dev/null || true
+    for attempt in $(seq 1 20); do
+      if ! sudo kill -0 "$BRIDGE_PID" 2>/dev/null; then break; fi
+      sleep 0.1
+    done
     BRIDGE_PID=""
   fi
   sudo umount -lf "$ROOTFS/dev/pts" 2>/dev/null || true
@@ -81,16 +84,18 @@ for asset in bionic-compat.js bridge-auth.js media-path.js render-job-store.js s
 done
 sudo install -m 0755 "$BRIDGE_ASSETS/pty-bridge.py" "$ROOTFS/root/pty-bridge.py"
 sudo install -d "$ROOTFS/root/.cs-next/incoming"
-sudo chroot "$ROOTFS" /usr/bin/env -u NODE_OPTIONS -u NODE_PATH \
-  HOME=/root PREFIX=/usr PORT=18950 \
-  CONTENT_STUDIO_BRIDGE_TOKEN="$BRIDGE_TOKEN" \
-  CSNEXT_IMPORT_DIR=/root/.cs-next/incoming PYTHONUNBUFFERED=1 \
-  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-  TMPDIR=/tmp LANG=C.UTF-8 \
-  SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
-  SSL_CERT_DIR=/etc/ssl/certs \
-  /usr/bin/node /root/studio-bridge.js > "$WORK_DIR/bridge.log" 2>&1 &
-BRIDGE_PID=$!
+BRIDGE_PID="$(sudo sh -c '
+  chroot "$1" /usr/bin/env -u NODE_OPTIONS -u NODE_PATH \
+    HOME=/root PREFIX=/usr PORT=18950 \
+    CONTENT_STUDIO_BRIDGE_TOKEN="$3" \
+    CSNEXT_IMPORT_DIR=/root/.cs-next/incoming PYTHONUNBUFFERED=1 \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    TMPDIR=/tmp LANG=C.UTF-8 \
+    SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
+    SSL_CERT_DIR=/etc/ssl/certs \
+    /usr/bin/node /root/studio-bridge.js > "$2" 2>&1 &
+  echo $!
+' sh "$ROOTFS" "$WORK_DIR/bridge.log" "$BRIDGE_TOKEN")"
 bridge_status=""
 for attempt in $(seq 1 40); do
   bridge_status="$(curl --silent --output "$WORK_DIR/bridge-health.json" --write-out '%{http_code}' \
@@ -112,7 +117,10 @@ if [[ "$unauthorized_status" != "401" ]]; then
   exit 12
 fi
 sudo kill "$BRIDGE_PID" 2>/dev/null || true
-wait "$BRIDGE_PID" 2>/dev/null || true
+for attempt in $(seq 1 20); do
+  if ! sudo kill -0 "$BRIDGE_PID" 2>/dev/null; then break; fi
+  sleep 0.1
+done
 BRIDGE_PID=""
 sudo rm -f "$ROOTFS/root/"{bionic-compat.js,bridge-auth.js,media-path.js,render-job-store.js,studio-bridge.js,pty-bridge.py}
 sudo rm -rf "$ROOTFS/root/.contentstudio" "$ROOTFS/root/.cs-next" "$ROOTFS/root/ContentStudio"
