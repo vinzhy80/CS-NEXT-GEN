@@ -1231,8 +1231,8 @@ private fun StudioMediaPreviewStage(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 Text(
-                    if (previewMedia != null) "Pratinjau aset ini saja; komposisi timeline belum dirender di area ini"
-                    else "Pilih aset dari daftar untuk melihat pratinjau media",
+                    if (previewMedia != null) "Menampilkan aset terpilih atau hasil render Preview komposisi"
+                    else "Pilih aset atau jalankan Preview komposisi untuk melihat hasil di sini",
                     fontSize = 10.sp,
                     color = Color.White.copy(alpha = 0.58f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
