@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -59,8 +60,10 @@ fun HomeScreen(
     var prompt by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        StudioRepository.refreshCsNextWorkspaces().forEach { workspace ->
-            StudioRepository.refreshCsNextConversations(workspace.id)
+        runCatching {
+            StudioRepository.refreshCsNextWorkspaces().forEach { workspace ->
+                runCatching { StudioRepository.refreshCsNextConversations(workspace.id) }
+            }
         }
     }
 
