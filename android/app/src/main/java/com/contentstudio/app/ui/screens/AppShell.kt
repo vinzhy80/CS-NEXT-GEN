@@ -131,22 +131,6 @@ fun AppShell(
             StudioTab.HOME -> goRoot(StudioRoute.Home)
             StudioTab.INBOX -> goRoot(StudioRoute.Inbox)
             StudioTab.EXPLORE -> goRoot(StudioRoute.Explore)
-            StudioTab.COPILOT -> {
-                val workspaceId = activeCsNextWorkspaceId.trim()
-                val conversationId = activeCsNextConversationId.trim()
-                if (workspaceId.isNotBlank() && conversationId.isNotBlank()) {
-                    stack.clear()
-                    stack.add(StudioRoute.Home)
-                    stack.add(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
-                } else {
-                    goRoot(StudioRoute.Home)
-                    Toast.makeText(
-                        context,
-                        "Mulai Conversation dari Beranda untuk membuka Copilot.",
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                }
-            }
         }
     }
 
@@ -207,8 +191,6 @@ fun AppShell(
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
-        is StudioRoute.WorkspaceConversation,
-        is StudioRoute.Chat,
         is StudioRoute.Studio,
         is StudioRoute.Gallery -> true
 
@@ -278,7 +260,18 @@ fun AppShell(
                 )
 
                 is StudioRoute.Inbox -> InboxScreen(
-                    onOpenCopilot = { selectTab(StudioTab.COPILOT) },
+                    onOpenCopilot = {
+                        val workspaceId = activeCsNextWorkspaceId.trim()
+                        val conversationId = activeCsNextConversationId.trim()
+                        if (workspaceId.isNotBlank() && conversationId.isNotBlank()) {
+                            stack.clear()
+                            stack.add(StudioRoute.Home)
+                            stack.add(StudioRoute.WorkspaceConversation(workspaceId, conversationId))
+                        } else {
+                            goRoot(StudioRoute.Home)
+                            Toast.makeText(context, "Buka Conversation dari Beranda.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                 )
 
                 is StudioRoute.Explore -> ExploreScreen(
@@ -408,7 +401,6 @@ fun AppShell(
                     is StudioRoute.WorkspaceList,
                     is StudioRoute.CsNextWorkspace,
                     is StudioRoute.Studio -> StudioTab.EXPLORE
-                    is StudioRoute.Chat, is StudioRoute.WorkspaceConversation -> StudioTab.COPILOT
                     else -> StudioTab.HOME
                 },
                 onSelectTab = { selectTab(it) },
