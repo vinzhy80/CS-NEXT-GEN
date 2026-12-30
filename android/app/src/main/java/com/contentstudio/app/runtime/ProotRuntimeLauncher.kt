@@ -276,9 +276,9 @@ internal class ProotRuntimeLauncher(context: Context) {
                 .take(3)
                 .toList()
             return buildString {
-                append("# Managed by CS-NEXT-GEN from the Android active network.\\n")
-                addresses.forEach { append("nameserver ").append(it).append('\\n') }
-                if (addresses.isNotEmpty()) append("options timeout:2 attempts:2\\n")
+                append("# Managed by CS-NEXT-GEN from the Android active network.\n")
+                addresses.forEach { append("nameserver ").append(it).append('\n') }
+                if (addresses.isNotEmpty()) append("options timeout:2 attempts:2\n")
             }
         }
 
