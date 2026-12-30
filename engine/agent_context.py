@@ -12,6 +12,7 @@ from typing import Any
 from engine.asset_records import list_assets
 from engine.artifacts import get_artifact_version, list_artifacts
 from engine.content import list_contents
+from engine.conversations import list_conversation_messages
 from engine.evidence import is_snapshot_valid, is_provenance_snapshot_valid
 from engine.jobs import list_jobs
 from engine.planning import get_plan
@@ -73,6 +74,26 @@ def build_agent_context(
 
     workspace = get_workspace(workspace_id)
     project = get_project(workspace_id, project_id)
+    # Conversation transcript is first-class working context, not merely a
+    # renamed Project brief. Read only the latest bounded user/assistant turns.
+    transcript_meta = list_conversation_messages(workspace_id, project_id, limit=1)
+    transcript_total = int(transcript_meta.get("total", 0))
+    transcript = list_conversation_messages(
+        workspace_id,
+        project_id,
+        limit=12,
+        since_seq=max(0, transcript_total - 12),
+    )
+    conversation_messages = [
+        {
+            "seq": item.get("seq"),
+            "role": item.get("role"),
+            "content": str(item.get("content") or "")[-2_400:],
+            "created_at": item.get("created_at", ""),
+        }
+        for item in transcript.get("messages", [])
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"}
+    ]
     references = list_references(workspace_id, project_id)
     for linked in list_project_reference_links(workspace_id, project_id):
         reference = dict(linked["reference"])
@@ -451,6 +472,8 @@ def build_agent_context(
             "description": workspace.get("description", ""),
             "dna": workspace.get("dna", {}),
         },
+        "conversation_history": conversation_messages,
+        "conversation_history_total": transcript_total,
         "project": {
             "id": project["id"],
             "title": project["title"],
@@ -555,7 +578,7 @@ def build_agent_context(
 
     rules = (
         "You are the CS-next content intelligence agent. Work only within the active Workspace and Conversation IDs supplied below. "
-        "Use Workspace DNA as creative defaults and the Conversation brief/overrides as conversation-specific direction. Resolve conflicts in this order: "
+        "Use the latest bounded Conversation transcript as durable user intent and prior decisions, alongside Workspace DNA and the Conversation brief. Do not treat old assistant suggestions as user-approved decisions. Resolve conflicts in this order: "
         "safety/platform constraints, current explicit user instruction, Conversation brief/overrides, then Workspace DNA. "
         "Never write Workspace DNA directly. Propose changes and leave persistence to an explicit user action in the Workspace UI. "
         + interface_rules
