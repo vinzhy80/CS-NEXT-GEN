@@ -117,6 +117,12 @@ tasks.register<Exec>("downloadBootstrap") {
     commandLine("bash", "android/scripts/download-bootstrap.sh", "aarch64")
 }
 
+// Source-only CI and IDE sync do not need to download/extract the ARM64 runtime bundle.
+val skipRuntimeAssetPreparation =
+    providers.gradleProperty("contentStudioSkipRuntimeAssetPreparation").orNull == "true"
+
 tasks.matching { it.name == "preBuild" }.configureEach {
-    dependsOn("syncStudioCore", "downloadBootstrap")
+    if (!skipRuntimeAssetPreparation) {
+        dependsOn("syncStudioCore", "downloadBootstrap")
+    }
 }
