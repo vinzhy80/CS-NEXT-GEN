@@ -46,7 +46,7 @@
 - Workspace list and Home no longer surface legacy Workspace records. Legacy data is preserved in its separate runtime area. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
 - Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
 - The standalone `AgentOrchestrator` is present but is not yet the Android Conversation's execution loop; current Conversation uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
-- **Architecture FAIL:** Android still exposes `StudioScreen` as a standalone bottom-navigation destination and `StudioSession` with its own editing Chat. This directly conflicts with the Workspace-integrated Studio product direction and must be removed/reworked before APK acceptance.
+- **Architecture FAIL:** The standalone Studio bottom-navigation destination, Workspace-to-Studio transfer UI and standalone session route have been removed from the Android navigation path. The replacement Workspace/Conversation-scoped editing surface is not yet implemented, so Studio is not accepted and APK release remains blocked. Legacy Studio screen/repository code remains in the tree for migration and must not be re-exposed.
 
 ## 2026-12-29 historical implementation checkpoint (Conversation, legacy standalone Studio, durable agent runs)
 
