@@ -796,12 +796,17 @@ def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
                 continue
             _server_name, original_tool_name = parse_mcp_tool_name(name)
             action_name = original_tool_name.rsplit(".", 1)[-1].casefold()
-            if action_name.startswith((
-                "create_", "update_", "delete_", "remove_", "write_", "publish_",
-                "send_", "upload_", "commit_", "restore_", "save_", "add_",
-                "capture_", "generate_", "split_", "trim_", "move_", "render_",
-                "execute_", "run_", "download_",
-            )):
+            read_only_verbs = (
+                "get_", "list_", "search_", "find_", "fetch_", "read_", "query_",
+                "inspect_", "describe_", "compare_", "verify_", "analyze_",
+                "check_", "lookup_", "count_", "preview_", "summarize_",
+                "status_", "discover_", "resolve_",
+            )
+            safe_named_operations = {
+                "ping", "health", "whoami", "prepare_creative_treatment",
+                "prepare_creative_pattern_synthesis", "build_scene_media_manifest",
+            }
+            if not action_name.startswith(read_only_verbs) and action_name not in safe_named_operations:
                 continue
             names.add(name)
             allowed.append({"type": "function", "function": function})
