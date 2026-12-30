@@ -166,6 +166,15 @@ private fun StudioSessionDetail(
     var previewUrl by remember { mutableStateOf("") }
     var showPreviewDialog by remember { mutableStateOf(false) }
     var previewingId by remember { mutableStateOf<String?>(null) }
+    var clipEditorTarget by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+    var clipTitleInput by remember { mutableStateOf("") }
+    var clipXInput by remember { mutableStateOf("0.5") }
+    var clipYInput by remember { mutableStateOf("0.5") }
+    var clipScaleInput by remember { mutableStateOf("1.0") }
+    var clipOpacityInput by remember { mutableStateOf("1.0") }
+    var clipGainInput by remember { mutableStateOf("0.0") }
+    var clipFadeInInput by remember { mutableStateOf("0") }
+    var clipFadeOutInput by remember { mutableStateOf("0") }
     val studioBusy = importingMedia || compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
     fun openAssetPreview(asset: JSONObject, showDialog: Boolean = true) {
@@ -625,6 +634,21 @@ private fun StudioSessionDetail(
                                         "${clip.optString("title").ifBlank { clip.optString("clip_type") }} · ${start / 1000.0}s / ${duration / 1000.0}s",
                                         fontSize = 9.sp, color = colors.textPrimary,
                                     )
+                                    TextButton(
+                                        enabled = !studioBusy && !track.optBoolean("locked", false),
+                                        onClick = {
+                                            val properties = clip.optJSONObject("properties") ?: JSONObject()
+                                            clipEditorTarget = trackId to JSONObject(clip.toString())
+                                            clipTitleInput = clip.optString("title")
+                                            clipXInput = properties.optDouble("x", 0.5).toString()
+                                            clipYInput = properties.optDouble("y", 0.5).toString()
+                                            clipScaleInput = properties.optDouble("scale", 1.0).toString()
+                                            clipOpacityInput = properties.optDouble("opacity", 1.0).toString()
+                                            clipGainInput = properties.optDouble("gain_db", 0.0).toString()
+                                            clipFadeInInput = properties.optInt("fade_in_ms", 0).toString()
+                                            clipFadeOutInput = properties.optInt("fade_out_ms", 0).toString()
+                                        },
+                                    ) { Text("Setelan") }
                                     Row(
                                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -838,6 +862,98 @@ private fun StudioSessionDetail(
 
         }
     }
+    clipEditorTarget?.let { (trackId, clip) ->
+        val clipType = clip.optString("clip_type")
+        AlertDialog(
+            onDismissRequest = { if (!compositionActionBusy) clipEditorTarget = null },
+            title = { Text("Setelan clip") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    OutlinedTextField(
+                        value = clipTitleInput, onValueChange = { clipTitleInput = it },
+                        label = { Text("Nama clip") }, singleLine = true,
+                    )
+                    if (clipType == "video" || clipType == "image" || clipType == "graphic") {
+                        Text("Posisi dan tampilan · nilai 0–1", fontSize = 10.sp, color = colors.textSecondary)
+                        OutlinedTextField(value = clipXInput, onValueChange = { clipXInput = it }, label = { Text("Posisi X") }, singleLine = true)
+                        OutlinedTextField(value = clipYInput, onValueChange = { clipYInput = it }, label = { Text("Posisi Y") }, singleLine = true)
+                        OutlinedTextField(value = clipScaleInput, onValueChange = { clipScaleInput = it }, label = { Text("Skala (0,05–1)") }, singleLine = true)
+                        OutlinedTextField(value = clipOpacityInput, onValueChange = { clipOpacityInput = it }, label = { Text("Opasitas (0–1)") }, singleLine = true)
+                    }
+                    if (clipType == "audio" || clipType == "video") {
+                        Text("Audio clip", fontSize = 10.sp, color = colors.textSecondary)
+                        OutlinedTextField(value = clipGainInput, onValueChange = { clipGainInput = it }, label = { Text("Gain (dB, −60 sampai 24)") }, singleLine = true)
+                        OutlinedTextField(value = clipFadeInInput, onValueChange = { clipFadeInInput = it }, label = { Text("Fade-in (ms)") }, singleLine = true)
+                        OutlinedTextField(value = clipFadeOutInput, onValueChange = { clipFadeOutInput = it }, label = { Text("Fade-out (ms)") }, singleLine = true)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !compositionActionBusy,
+                    onClick = {
+                        val properties = JSONObject(clip.optJSONObject("properties")?.toString() ?: "{}")
+                        var valid = clipTitleInput.isNotBlank()
+                        fun number(value: String, low: Double, high: Double): Double? =
+                            value.toDoubleOrNull()?.takeIf { it.isFinite() && it in low..high }
+                        if (clipType == "video" || clipType == "image" || clipType == "graphic") {
+                            val x = number(clipXInput, 0.0, 1.0)
+                            val y = number(clipYInput, 0.0, 1.0)
+                            val scale = number(clipScaleInput, 0.05, 1.0)
+                            val opacity = number(clipOpacityInput, 0.0, 1.0)
+                            valid = valid && x != null && y != null && scale != null && opacity != null
+                            if (valid) {
+                                properties.put("x", x!!).put("y", y!!).put("scale", scale!!).put("opacity", opacity!!)
+                            }
+                        }
+                        val gain = if (clipType == "audio" || clipType == "video") number(clipGainInput, -60.0, 24.0) else null
+                        val fadeIn = if (clipType == "audio" || clipType == "video") clipFadeInInput.toIntOrNull()?.takeIf { it >= 0 && it <= clip.optLong("duration_ms") } else null
+                        val fadeOut = if (clipType == "audio" || clipType == "video") clipFadeOutInput.toIntOrNull()?.takeIf { it >= 0 && it <= clip.optLong("duration_ms") } else null
+                        if (clipType == "audio" || clipType == "video") {
+                            valid = valid && gain != null && fadeIn != null && fadeOut != null && fadeIn + fadeOut <= clip.optLong("duration_ms")
+                        }
+                        if (!valid) {
+                            error = "Periksa nilai: posisi/opasitas 0–1, skala 0,05–1, gain −60–24 dB, dan total fade tidak melebihi durasi."
+                        } else {
+                            scope.launch {
+                                compositionActionBusy = true
+                                error = null
+                                try {
+                                    StudioRepository.studioCompositionAction(
+                                        session.id, activeCompositionId,
+                                        JSONObject().put("studio_action", "clip.update")
+                                            .put("track_id", trackId)
+                                            .put("clip_id", clip.optString("id"))
+                                            .put("title", clipTitleInput.trim())
+                                            .put("properties", properties)
+                                            .apply {
+                                                if (gain != null) put("gain_db", gain)
+                                                if (fadeIn != null) put("fade_in_ms", fadeIn)
+                                                if (fadeOut != null) put("fade_out_ms", fadeOut)
+                                            },
+                                    )
+                                    status = "Setelan clip disimpan."
+                                    clipEditorTarget = null
+                                    refresh()
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Setelan clip gagal disimpan."
+                                } finally {
+                                    compositionActionBusy = false
+                                }
+                            }
+                        }
+                    },
+                ) { Text(if (compositionActionBusy) "Menyimpan…" else "Simpan") }
+            },
+            dismissButton = {
+                TextButton(enabled = !compositionActionBusy, onClick = { clipEditorTarget = null }) { Text("Batal") }
+            },
+        )
+    }
+
     val mediaToPreview = previewMedia
     if (mediaToPreview != null && showPreviewDialog) {
         StudioMediaPlayerDialog(
