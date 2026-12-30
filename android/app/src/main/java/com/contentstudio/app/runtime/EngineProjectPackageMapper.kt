@@ -139,7 +139,7 @@ internal object EngineProjectPackageMapper {
             appendLine("REFERENSI:")
             source.references.forEach { appendLine(it) }
         }.trim(),
-        agentPresets = "Diimpor dari Content Studio Web; DNA lengkap tersimpan di source/web-import.json",
+        agentPresets = "Diimpor dari Content Studio Web; DNA lengkap dan data sumber dipertahankan di arsip .csproject asli pada penyimpanan privat aplikasi.",
     )
 
     /** Workspace DNA stores bounded provenance; the byte-exact source remains in the import archive. */
