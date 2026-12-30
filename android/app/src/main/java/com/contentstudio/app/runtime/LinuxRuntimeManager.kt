@@ -488,8 +488,11 @@ object LinuxRuntimeManager {
     fun authenticatedMediaUrl(url: String): String {
         val absolute = if (url.startsWith("http://") || url.startsWith("https://")) url else "$BRIDGE_BASE_URL$url"
         val parsed = URL(absolute)
+        val studioAssetMediaPath = parsed.path.matches(
+            Regex("^/csnext/studio/sessions/[^/]+/assets/[^/]+/(download|thumb)$")
+        )
         if (parsed.protocol != "http" || parsed.host != "127.0.0.1" || parsed.port != BRIDGE_PORT ||
-            (parsed.path != "/api/media/stream" && parsed.path != "/api/media/thumb")) return absolute
+            (parsed.path != "/api/media/stream" && parsed.path != "/api/media/thumb" && !studioAssetMediaPath)) return absolute
         if (parsed.query?.split("&")?.any { it.startsWith("access_token=") } == true) return absolute
         val separator = if (parsed.query.isNullOrEmpty()) "?" else "&"
         return "$absolute$separator" + "access_token=" + URLEncoder.encode(bridgeAuthToken(), "UTF-8")
