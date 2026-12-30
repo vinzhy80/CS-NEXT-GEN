@@ -412,6 +412,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
                 gain_db=args.get("gain_db"), fade_in_ms=args.get("fade_in_ms"),
                 fade_out_ms=args.get("fade_out_ms"), properties=args.get("properties"),
                 keyframes=args.get("keyframes"),
+                **{key: args[key] for key in ("transition_in", "transition_out") if key in args},
             ))
         if action == "clip.split":
             return _safe_result(studio_domain.split_studio_clip(
