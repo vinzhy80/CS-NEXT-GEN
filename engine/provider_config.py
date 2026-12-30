@@ -1078,11 +1078,16 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             )
             catalog_models.append(model)
         if not any(m.get("id") == "openrouter/free" for m in catalog_models):
-            catalog_models.append(_model(
+            free_router = _model(
                 "openrouter/free", "OpenRouter Free Router",
-                _caps(multimodal=True, tools=True, reasoning=False),
+                _caps(multimodal=False, tools=False, reasoning=False),
                 None, free=True
-            ))
+            )
+            free_router["billing_note"] = (
+                "Dynamic free-model router. Tool calling and multimodal support are not guaranteed; "
+                "Auto Router will not use it for tasks that require verified tools or vision."
+            )
+            catalog_models.append(free_router)
             catalog_models[-1]["auto_free"] = True
             catalog_models[-1]["billing_tier_status"] = "free_router"
         return catalog_models
