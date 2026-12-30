@@ -288,7 +288,7 @@ private fun StudioSessionDetail(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf("editor" to "Editor", "media" to "Media", "ai" to "AI").forEach { (key, label) ->
+                listOf("editor" to "Editor", "ai" to "AI", "media" to "Media").forEach { (key, label) ->
                     val selectedPane = activePane == key
                     Column(
                         modifier = Modifier.weight(1f)
