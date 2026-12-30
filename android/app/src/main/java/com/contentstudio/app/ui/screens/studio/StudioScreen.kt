@@ -64,7 +64,8 @@ import org.json.JSONObject
 @Composable
 fun StudioScreen(
     modifier: Modifier = Modifier,
-    initialSessionId: String? = null,
+    workspaceId: String,
+    conversationId: String,
     onOpenWorkspace: (String) -> Unit = {},
     onNavigateToExtensions: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -75,20 +76,26 @@ fun StudioScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
 
-    LaunchedEffect(initialSessionId) {
+    LaunchedEffect(workspaceId, conversationId) {
         loading = true
         error = null
-        if (initialSessionId.isNullOrBlank()) {
+        if (workspaceId.isBlank() || conversationId.isBlank()) {
             selected = null
+            error = "Studio harus dibuka dari Conversation aktif di Workspace."
             loading = false
             return@LaunchedEffect
         }
         try {
+            val bound = StudioRepository.bindStudioToConversation(workspaceId, conversationId)
+            val sessionId = bound?.optString("id").orEmpty()
             val refreshed = StudioRepository.refreshStudioSessions()
-            selected = refreshed.firstOrNull { it.id == initialSessionId }
-            if (selected == null) error = "Editor Conversation tidak ditemukan. Buka ulang dari Workspace."
+            selected = refreshed.firstOrNull { it.id == sessionId }
+                ?: refreshed.firstOrNull {
+                    it.sourceWorkspaceId == workspaceId && it.sourceConversationId == conversationId
+                }
+            if (selected == null) error = "Editor untuk Conversation ini belum tersedia. Coba buka ulang."
         } catch (e: Exception) {
-            error = e.message ?: "Sesi Studio tidak dapat dimuat."
+            error = e.message ?: "Studio tidak dapat dimuat dari Conversation aktif."
         } finally {
             loading = false
         }
@@ -114,17 +121,17 @@ fun StudioScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (initialSessionId.isNullOrBlank()) "Studio terhubung ke Conversation"
-            else if (loading) "Memuat editor Conversation…"
-            else "Editor Conversation tidak tersedia",
+            if (loading) "Menyiapkan Studio untuk Conversation…"
+            else if (selected == null) "Studio Conversation tidak tersedia"
+            else "Studio terhubung ke Conversation",
             fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary,
         )
         Text(
-            error ?: "Pilih Conversation di Workspace untuk membuka editor, aset, dan timeline dalam konteks kerja yang sama.",
+            error ?: "Editor, aset, dan timeline mengikuti konteks Conversation aktif.",
             fontSize = 12.sp, color = colors.textSecondary,
         )
         TextButton(onClick = { onBackFromSession?.invoke() ?: onOpenWorkspace("") }) {
-            Text(if (initialSessionId.isNullOrBlank()) "Buka Workspace" else "Kembali ke Conversation")
+            Text("Kembali ke Conversation")
         }
     }
     return

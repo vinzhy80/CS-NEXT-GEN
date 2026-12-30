@@ -26,7 +26,7 @@ sealed interface StudioRoute {
         val conversationId: String,
         val fromWorkspace: Boolean = false,
     ) : StudioRoute
-    data class WorkspaceStudio(val sessionId: String) : StudioRoute
+    data class WorkspaceStudio(val workspaceId: String, val conversationId: String) : StudioRoute
     object Gallery : StudioRoute
     object Settings : StudioRoute
     object AiKeys : StudioRoute

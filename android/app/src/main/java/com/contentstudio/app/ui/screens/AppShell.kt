@@ -381,11 +381,9 @@ fun AppShell(
                             appScope.launch {
                                 try {
                                     ChatController.setCsNextWorkspaceContext(route.id, conversationId)
-                                    val session = StudioRepository.bindStudioToConversation(route.id, conversationId)
-                                    val sessionId = session?.optString("id").orEmpty()
-                                    if (sessionId.isBlank()) throw IllegalStateException("Editor Conversation tidak mengembalikan ID sesi.")
+                                    if (conversationId.isBlank()) throw IllegalStateException("Pilih Conversation sebelum membuka Studio.")
                                     push(StudioRoute.WorkspaceConversation(route.id, conversationId))
-                                    push(StudioRoute.WorkspaceStudio(sessionId))
+                                    push(StudioRoute.WorkspaceStudio(route.id, conversationId))
                                 } catch (error: Exception) {
                                     Toast.makeText(context, error.message ?: "Studio tidak dapat dibuka.", Toast.LENGTH_LONG).show()
                                 } finally {
@@ -397,9 +395,10 @@ fun AppShell(
                 )
 
                 is StudioRoute.WorkspaceStudio -> StudioScreen(
-                    initialSessionId = route.sessionId,
+                    workspaceId = route.workspaceId,
+                    conversationId = route.conversationId,
                     onOpenWorkspace = { requestedWorkspaceId ->
-                        val workspaceId = requestedWorkspaceId.ifBlank { activeCsNextWorkspaceId }
+                        val workspaceId = requestedWorkspaceId.ifBlank { route.workspaceId }
                         if (workspaceId.isNotBlank()) {
                             if (stack.lastOrNull() is StudioRoute.WorkspaceStudio) stack.removeAt(stack.lastIndex)
                             if (stack.lastOrNull() is StudioRoute.WorkspaceConversation) stack.removeAt(stack.lastIndex)
