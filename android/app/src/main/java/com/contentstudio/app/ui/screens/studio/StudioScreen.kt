@@ -55,6 +55,7 @@ import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.runtime.StudioSessionSummary
 import com.contentstudio.app.ui.components.StudioMediaPlayerDialog
 import com.contentstudio.app.ui.components.StudioMediaThumbnail
+import com.contentstudio.app.ui.screens.ChatScreen
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -64,7 +65,9 @@ import org.json.JSONObject
 fun StudioScreen(
     modifier: Modifier = Modifier,
     initialSessionId: String? = null,
-    onOpenWorkspace: () -> Unit = {},
+    onOpenWorkspace: (String) -> Unit = {},
+    onNavigateToExtensions: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onBackFromSession: (() -> Unit)? = null,
 ) {
     val colors = StudioPalette.current
@@ -97,6 +100,9 @@ fun StudioScreen(
             session = active,
             modifier = modifier,
             onBack = { onBackFromSession?.invoke() ?: run { selected = null } },
+            onOpenWorkspace = onOpenWorkspace,
+            onNavigateToExtensions = onNavigateToExtensions,
+            onOpenSettings = onOpenSettings,
         )
         return
     }
@@ -117,7 +123,7 @@ fun StudioScreen(
             error ?: "Pilih Conversation di Workspace untuk membuka editor, aset, dan timeline dalam konteks kerja yang sama.",
             fontSize = 12.sp, color = colors.textSecondary,
         )
-        TextButton(onClick = { onBackFromSession?.invoke() ?: onOpenWorkspace() }) {
+        TextButton(onClick = { onBackFromSession?.invoke() ?: onOpenWorkspace("") }) {
             Text(if (initialSessionId.isNullOrBlank()) "Buka Workspace" else "Kembali ke Conversation")
         }
     }
@@ -130,6 +136,9 @@ private fun StudioSessionDetail(
     session: StudioSessionSummary,
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
+    onOpenWorkspace: (String) -> Unit,
+    onNavigateToExtensions: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val colors = StudioPalette.current
     val scope = rememberCoroutineScope()
@@ -265,11 +274,26 @@ private fun StudioSessionDetail(
             )
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()
-                .padding(horizontal = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            listOf("editor" to "Editor", "conversation" to "Conversation", "media" to "Media").forEach { (key, label) ->
+        ticalScroll(rememberScrollState()).navigationBarsPadding()
+                    .padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (error != null) {
+                    Text(error.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
+                }
+                if (status != null) {
+                    Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
+                }
+
             if (error != null) {
                 Text(error.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
             }
@@ -885,6 +909,7 @@ private fun StudioSessionDetail(
             }
             }
 
+            }
         }
     }
     textClipTargetTrackId?.let { targetTrackId ->
