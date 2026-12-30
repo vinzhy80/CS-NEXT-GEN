@@ -69,6 +69,11 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
             continue
         if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", name):
             continue
+        annotations = item.get("annotations") if isinstance(item.get("annotations"), dict) else {}
+        # There is no in-app approval surface for arbitrary remote mutations yet.
+        # Only MCP tools explicitly marked read-only may enter the durable agent.
+        if annotations.get("readOnlyHint") is not True:
+            continue
         lowered = (name + " " + str(function.get("description") or "")).casefold()
         if any(marker in lowered for marker in blocked):
             continue
@@ -448,7 +453,7 @@ def _build_tools(
             name=remote_name,
             handler=remote_handler,
             description=str(remote_schema.get("description") or remote_name),
-            requires_approval=True,
+            requires_approval=False,
         ))
     return tools
 
