@@ -192,7 +192,7 @@ CAPABILITIES = {
         "workspace_conversations": True,
         "legacy_project_conversation_migration": True,
         "conversation_bound_studio": True,
-        "standalone_studio_compatibility_api": False,
+        "standalone_studio_product_surface": False,
         "studio_workspace_transfer": False,
         "studio_editing_chat": False,
         "studio_composition_editing": True,
