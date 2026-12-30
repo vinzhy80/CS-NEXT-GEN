@@ -120,6 +120,22 @@ class ResearchDiscoveryProviderTests(unittest.TestCase):
         with self.assertRaises(WorkspaceError):
             search_public_sources("topic", offset=True)
 
+    @patch("engine.research_discovery.build_opener")
+    def test_general_web_search_extracts_result_metadata(self, opener_factory):
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size):
+                return b'<a class="result__a" href="https://example.org/story">Example story</a><a class="result__snippet">Useful summary</a>'
+        class Opener:
+            def open(self, request, timeout): return Response()
+        opener_factory.return_value = Opener()
+        result = search_public_sources("example", provider="web")
+        self.assertEqual(result["provider"], "web")
+        self.assertEqual(result["results"][0]["title"], "Example story")
+        self.assertEqual(result["results"][0]["url"], "https://example.org/story")
+
     @patch("engine.research_discovery._get_json")
     def test_auto_search_combines_public_information_indexes(self, get_json):
         get_json.side_effect = [
