@@ -4623,6 +4623,30 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Atomic import: the Python domain owns Workspace, Conversation and archive commit/rollback.
+  if (req.method === 'POST' && pathname === '/csnext/imports') {
+    let body = {};
+    try { body = await readJsonBody(req, 1024 * 1024); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'internal_import_workspace',
+        name: body.name,
+        description: body.description || '',
+        dna: body.dna || {},
+        conversation_title: body.conversation_title,
+        brief: body.brief || '',
+        context: body.context || {},
+        archive_base64: body.archive_base64,
+        archive_sha256: body.archive_sha256,
+      }, 90000);
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Impor Workspace gagal' });
+    }
+  }
+
   // ── CS-next Workspace / Project API ───────────────────────────────────────
   async function runCsNextApi(payload) {
     return runStudioPythonWithStdin(
