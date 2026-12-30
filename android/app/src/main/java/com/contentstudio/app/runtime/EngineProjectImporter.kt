@@ -37,17 +37,16 @@ internal object EngineProjectImporter {
                     dna = EngineProjectPackageMapper.toWorkspaceDna(source),
                 ) ?: error("Bridge tidak mengembalikan Workspace hasil impor")
                 val workspaceId = createdWorkspace.optString("id").trim()
-                require(workspaceId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+                require(workspaceId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) {
                     "ID Workspace hasil impor tidak valid"
                 }
 
-                val createdConversation = StudioRepository.createCsNextConversation(
-                    workspaceId = workspaceId,
-                    title = source.projectName.take(120).ifBlank { "Impor Production Plan" },
-                    brief = EngineProjectPackageMapper.buildConversationBrief(source),
-                ) ?: error("Bridge tidak mengembalikan Conversation hasil impor")
-                val conversationId = createdConversation.optString("id").trim()
-                require(conversationId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+                // Workspace creation provisions one default Conversation. Reuse it so
+                // "Lanjutkan" opens the imported work instead of an empty placeholder.
+                val defaultConversation = createdWorkspace.optJSONObject("conversation")
+                    ?: error("Workspace tidak menyediakan Conversation awal")
+                val conversationId = defaultConversation.optString("id").trim()
+                require(conversationId.matches(Regex("[0-9a-fA-F-]{8}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{4}-[0-9a-fA-F-]{12}"))) {
                     "ID Conversation hasil impor tidak valid"
                 }
 
@@ -58,7 +57,25 @@ internal object EngineProjectImporter {
                     "Verifikasi arsip .csproject gagal"
                 }
 
-                ImportedCsNextPackage(workspaceId, conversationId).let { Result.success(it) }
+                val importContext = JSONObject().put(
+                    "source_import",
+                    JSONObject()
+                        .put("application", "Content Studio Web")
+                        .put("source_project_id", source.sourceProjectId)
+                        .put("source_workspace_id", source.sourceWorkspaceId)
+                        .put("exported_at", source.exportedAt)
+                        .put("archive_path", "csnext-imports/$workspaceId/source.csproject")
+                        .put("archive_sha256", expectedHash),
+                )
+                StudioRepository.updateCsNextConversation(
+                    workspaceId = workspaceId,
+                    conversationId = conversationId,
+                    title = source.projectName.take(120).ifBlank { "Impor Production Plan" },
+                    brief = EngineProjectPackageMapper.buildConversationBrief(source),
+                    context = importContext,
+                ) ?: error("Conversation hasil impor tidak dapat diperbarui")
+
+                Result.success(ImportedCsNextPackage(workspaceId, conversationId))
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Result.failure(error)
