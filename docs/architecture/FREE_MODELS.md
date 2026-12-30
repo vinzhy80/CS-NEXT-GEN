@@ -48,6 +48,14 @@ The provider registry is the source of truth. Do not hardcode a provider list in
 - Review each provider's prompt-retention and training policy before sending confidential Workspace data.
 - Provider connection status must come from a real probe, not a locally inferred success state.
 
+## Agent runtime and provider boundaries
+
+- **OpenCode is an agent/coding runtime, not a model provider.** Its useful patterns for CS are MCP server connections, reusable skills, scoped permissions, durable sessions, specialized agents, and recoverable tool workflows.
+- CS-NEXT-GEN keeps its own content-oriented agent runtime and execution policy. Do not launch OpenCode as a second nested orchestrator inside the Android app: that would duplicate session state, tool permissions, cancellation, persistence, and error recovery. An optional OpenCode adapter is a separate future integration and must have an explicit use case and lifecycle contract.
+- **OpenRouter is a model gateway.** Its model catalogue and endpoint metadata can drive dynamic model discovery, pricing labels, supported input modalities, and tool-capability filtering. A model is not eligible for a tool-required or media-required task unless the relevant capability is present in fresh provider evidence or passes a semantic probe.
+- **NVIDIA NIM is an inference endpoint/catalogue.** The account-visible /v1/models list is discovered dynamically. Model IDs alone do not prove billing tier, tool calling, image input, or audio input. NVIDIA models remain manual trial/paid/unknown selections and excluded from free Auto Router until account billing and each capability are independently verified.
+- A successful /models request proves catalogue access only. A successful chat probe proves basic text inference only. Neither is evidence of MCP/tool execution or multimodal understanding.
+
 ## Framework choice
 
 LiteLLM is a possible future gateway if central routing, additional providers, budgets and observability justify a separate service. LiteLLM is not a model host and does not make inference free. The current direct provider hub avoids an additional proxy/service in the embedded Android runtime while keeping provider routing behind a replaceable interface.
