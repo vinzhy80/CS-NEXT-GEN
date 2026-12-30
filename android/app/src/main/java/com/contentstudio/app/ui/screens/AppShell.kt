@@ -172,6 +172,10 @@ fun AppShell(
                 }
             }
 
+            is StudioRoute.StudioSession -> {
+                if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.Studio)
+            }
+
             is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Chat)
 
             is StudioRoute.Chat -> {
@@ -290,6 +294,7 @@ fun AppShell(
                         // not injected as a fake user message. Existing history is resumed.
                         push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty()))
                     },
+                    onOpenStudio = { sessionId -> push(StudioRoute.StudioSession(sessionId)) },
                 )
 
                 is StudioRoute.Workspace -> WorkspaceDetailsScreen(
@@ -307,6 +312,15 @@ fun AppShell(
 
                 is StudioRoute.Studio -> StudioScreen(
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
+                )
+
+                is StudioRoute.StudioSession -> StudioScreen(
+                    initialSessionId = route.sessionId,
+                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
+                    onBackFromSession = {
+                        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+                        else goRoot(StudioRoute.Studio)
+                    },
                 )
 
                 is StudioRoute.Gallery -> GalleryScreen()

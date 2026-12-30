@@ -51,7 +51,8 @@ fun CsNextWorkspaceDetailsScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onOpenChat: (String?) -> Unit,
-) {
+    onOpenStudio: (String) -> Unit = {},
+)
     val colors = StudioPalette.current
     val conversationMap by StudioRepository.csNextConversations.collectAsState()
     val conversations = conversationMap[workspaceId].orEmpty()
@@ -440,8 +441,14 @@ fun CsNextWorkspaceDetailsScreen(
                                     contentIds = selectedContentIds.toList(),
                                 )
                                 val title = session?.optString("title").orEmpty().ifBlank { "Studio" }
-                                notice = "Output ditransfer ke Studio: $title"
-                                transferTarget = null
+                                val studioId = session?.optString("id").orEmpty()
+                                if (studioId.isBlank()) {
+                                    transferError = "Transfer berhasil dibuat, tetapi ID sesi Studio tidak diterima. Buka Studio untuk menemukannya."
+                                } else {
+                                    notice = "Output Conversation berhasil dipindahkan ke Studio."
+                                    transferTarget = null
+                                    onOpenStudio(studioId)
+                                }
                             } catch (e: Exception) {
                                 transferError = e.message ?: "Transfer ke Studio gagal."
                             } finally {

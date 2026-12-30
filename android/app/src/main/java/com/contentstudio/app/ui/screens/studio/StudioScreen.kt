@@ -56,12 +56,15 @@ import org.json.JSONObject
 @Composable
 fun StudioScreen(
     modifier: Modifier = Modifier,
+    initialSessionId: String? = null,
     onOpenWorkspace: () -> Unit = {},
+    onBackFromSession: (() -> Unit)? = null,
 ) {
     val colors = StudioPalette.current
     val sessions by StudioRepository.studioSessions.collectAsState()
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<StudioSessionSummary?>(null) }
+    var initialSessionResolved by remember(initialSessionId) { mutableStateOf(initialSessionId.isNullOrBlank()) }
     var showCreate by remember { mutableStateOf(false) }
     var createTitle by remember { mutableStateOf("") }
     var createDescription by remember { mutableStateOf("") }
@@ -72,7 +75,12 @@ fun StudioScreen(
         loading = true
         error = null
         try {
-            StudioRepository.refreshStudioSessions()
+            val refreshed = StudioRepository.refreshStudioSessions()
+            if (!initialSessionResolved && !initialSessionId.isNullOrBlank()) {
+                selected = refreshed.firstOrNull { it.id == initialSessionId }
+                if (selected == null) error = "Sesi Studio hasil transfer tidak ditemukan. Perbarui daftar Studio."
+                initialSessionResolved = true
+            }
         } catch (e: Exception) {
             error = e.message ?: "Sesi Studio tidak dapat dimuat."
         } finally {
@@ -85,7 +93,7 @@ fun StudioScreen(
         StudioSessionDetail(
             session = active,
             modifier = modifier,
-            onBack = { selected = null },
+            onBack = { onBackFromSession?.invoke() ?: run { selected = null } },
         )
         return
     }
