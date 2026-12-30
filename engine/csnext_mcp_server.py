@@ -125,7 +125,7 @@ TOOLS = [
 ]
 
 READ_ONLY_TOOL_NAMES = frozenset({
-    "cs.get_context", "cs.list_research", "cs.search_public_sources",
+    "cs.get_context", "cs.propose_workspace_dna_patch", "cs.list_research", "cs.search_public_sources",
     "cs.analyze_reference_text", "cs.search_media", "cs.list_references",
     "cs.list_artifacts", "cs.list_gallery", "cs.prepare_creative_treatment",
     "cs.prepare_creative_pattern_synthesis", "cs.build_scene_media_manifest",
