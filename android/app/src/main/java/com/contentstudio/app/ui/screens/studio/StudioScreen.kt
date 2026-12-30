@@ -558,65 +558,172 @@ private fun StudioSessionDetail(
                                     cursorMs = startMs + durationMs
                                 }
                             }
-                            clipItems.forEach { clip ->
+                            clipItems.forEachIndexed { clipIndex, clip ->
                                 val clipId = clip.optString("id")
                                 val start = clip.optLong("start_ms")
                                 val duration = clip.optLong("duration_ms")
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
                                         "${clip.optString("title").ifBlank { clip.optString("clip_type") }} · ${start / 1000.0}s / ${duration / 1000.0}s",
                                         fontSize = 9.sp, color = colors.textPrimary,
-                                        modifier = Modifier.weight(1f),
                                     )
-                                    TextButton(
-                                        enabled = !studioBusy && duration >= 2_000L,
-                                        onClick = {
-                                            scope.launch {
-                                                compositionActionBusy = true
-                                                try {
-                                                    StudioRepository.studioCompositionAction(
-                                                        session.id, compositionId,
-                                                        JSONObject().put("studio_action", "clip.split")
-                                                            .put("track_id", trackId)
-                                                            .put("clip_id", clipId)
-                                                            .put("at_ms", duration / 2L),
-                                                    )
-                                                    status = "Clip berhasil dipisah."
-                                                    refresh()
-                                                } catch (e: Exception) {
-                                                    error = e.message ?: "Clip tidak dapat dipisah."
-                                                } finally {
-                                                    compositionActionBusy = false
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        TextButton(
+                                            enabled = !studioBusy && duration >= 2_000L,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.trim")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("duration_ms", (duration - 1_000L).coerceAtLeast(1_000L))
+                                                                .put("ripple", true),
+                                                        )
+                                                        status = "Durasi clip dikurangi 1 detik."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Clip tidak dapat dipangkas."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    ) { Text("Pisah") }
-                                    TextButton(
-                                        enabled = !compositionActionBusy,
-                                        onClick = {
-                                            scope.launch {
-                                                compositionActionBusy = true
-                                                try {
-                                                    StudioRepository.studioCompositionAction(
-                                                        session.id, compositionId,
-                                                        JSONObject().put("studio_action", "clip.remove")
-                                                            .put("track_id", trackId)
-                                                            .put("clip_id", clipId)
-                                                            .put("ripple", true),
-                                                    )
-                                                    status = "Clip dihapus dari timeline."
-                                                    refresh()
-                                                } catch (e: Exception) {
-                                                    error = e.message ?: "Clip tidak dapat dihapus."
-                                                } finally {
-                                                    compositionActionBusy = false
+                                            },
+                                        ) { Text("−1s") }
+                                        TextButton(
+                                            enabled = !studioBusy,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.trim")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("duration_ms", duration + 1_000L)
+                                                                .put("ripple", true),
+                                                        )
+                                                        status = "Durasi clip ditambah 1 detik."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Durasi clip tidak dapat ditambah."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
                                                 }
-                                            }
-                                        },
-                                    ) { Text("Hapus") }
+                                            },
+                                        ) { Text("+1s") }
+                                        TextButton(
+                                            enabled = !studioBusy && clipIndex > 0,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.move")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("target_track_id", trackId)
+                                                                .put("position", clipIndex - 1),
+                                                        )
+                                                        status = "Clip dipindahkan ke kiri."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Clip tidak dapat dipindahkan."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
+                                                }
+                                            },
+                                        ) { Text("←") }
+                                        TextButton(
+                                            enabled = !studioBusy && clipIndex < clipItems.lastIndex,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.move")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("target_track_id", trackId)
+                                                                .put("position", clipIndex + 1),
+                                                        )
+                                                        status = "Clip dipindahkan ke kanan."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Clip tidak dapat dipindahkan."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
+                                                }
+                                            },
+                                        ) { Text("→") }
+                                        TextButton(
+                                            enabled = !studioBusy && duration >= 2_000L,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.split")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("at_ms", duration / 2L),
+                                                        )
+                                                        status = "Clip berhasil dipisah."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Clip tidak dapat dipisah."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
+                                                }
+                                            },
+                                        ) { Text("Pisah") }
+                                        TextButton(
+                                            enabled = !studioBusy,
+                                            onClick = {
+                                                scope.launch {
+                                                    compositionActionBusy = true
+                                                    error = null
+                                                    try {
+                                                        StudioRepository.studioCompositionAction(
+                                                            session.id, compositionId,
+                                                            JSONObject().put("studio_action", "clip.remove")
+                                                                .put("track_id", trackId)
+                                                                .put("clip_id", clipId)
+                                                                .put("ripple", true),
+                                                        )
+                                                        status = "Clip dihapus dari timeline."
+                                                        refresh()
+                                                    } catch (e: Exception) {
+                                                        error = e.message ?: "Clip tidak dapat dihapus."
+                                                    } finally {
+                                                        compositionActionBusy = false
+                                                    }
+                                                }
+                                            },
+                                        ) { Text("Hapus") }
+                                    }
                                 }
                             }
                         }
