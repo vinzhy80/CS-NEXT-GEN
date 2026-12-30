@@ -350,6 +350,18 @@ fun AppShell(
 
                 is StudioRoute.WorkspaceStudio -> StudioScreen(
                     initialSessionId = route.sessionId,
+                    onOpenWorkspace = { requestedWorkspaceId ->
+                        val workspaceId = requestedWorkspaceId.ifBlank { activeCsNextWorkspaceId }
+                        if (workspaceId.isNotBlank()) {
+                            if (stack.lastOrNull() is StudioRoute.WorkspaceStudio) stack.removeAt(stack.lastIndex)
+                            if (stack.lastOrNull() is StudioRoute.WorkspaceConversation) stack.removeAt(stack.lastIndex)
+                            if (stack.lastOrNull() !is StudioRoute.CsNextWorkspace) {
+                                push(StudioRoute.CsNextWorkspace(workspaceId))
+                            }
+                        }
+                    },
+                    onNavigateToExtensions = { push(StudioRoute.Extensions) },
+                    onOpenSettings = { push(StudioRoute.Settings) },
                     onBackFromSession = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
                 )
 
