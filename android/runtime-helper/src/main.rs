@@ -565,7 +565,7 @@ mod tests {
         fs::create_dir_all(root.join("usr")).unwrap();
         fs::create_dir_all(root.join("var/lib/dpkg")).unwrap();
         fs::write(root.join("bin/sh"), b"shell").unwrap();
-        fs::write(root.join("etc/os-release"), "ID=debian\\n").unwrap();
+        fs::write(root.join("etc/os-release"), "ID=debian\n").unwrap();
         fs::write(root.join("var/lib/dpkg/status"), b"").unwrap();
         assert!(validate_guest_root(root).is_err());
     }
