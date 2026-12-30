@@ -1,6 +1,7 @@
 package com.contentstudio.app.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -70,6 +71,7 @@ fun HomeScreen(
     onOpenWorkspace: () -> Unit,
     onOpenConversation: (String, String, String) -> Unit,
     onOpenSettings: () -> Unit,
+    onNavigateToExtensions: () -> Unit = {},
 ) {
     val colors = StudioPalette.current
     val context = LocalContext.current
@@ -85,6 +87,8 @@ fun HomeScreen(
     var prompt by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("Semua") }
     var openingConversation by remember { mutableStateOf(false) }
+    var embeddedConversation by remember { mutableStateOf<Pair<String, String>?>(null) }
+    BackHandler(enabled = embeddedConversation != null) { embeddedConversation = null }
 
     val pickAttachment = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -126,6 +130,11 @@ fun HomeScreen(
         }
     }
 
+    fun openConversationInline(workspaceId: String, conversationId: String, initialPrompt: String = "") {
+        onOpenConversation(workspaceId, conversationId, initialPrompt)
+        embeddedConversation = workspaceId to conversationId
+    }
+
     fun openWorkspaceConversation(createNew: Boolean, initialPrompt: String = "") {
         if (openingConversation) return
         openingConversation = true
@@ -164,7 +173,7 @@ fun HomeScreen(
 
                 LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspace.id, selected.id)
                 if (initialPrompt.isNotBlank()) prompt = ""
-                onOpenConversation(workspace.id, selected.id, initialPrompt.trim())
+                openConversationInline(workspace.id, selected.id, initialPrompt.trim())
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {
@@ -230,6 +239,20 @@ fun HomeScreen(
                 activeMessagesLoading = false
             }
         }
+    }
+
+    embeddedConversation?.let { (workspaceId, conversationId) ->
+        ChatScreen(
+            modifier = modifier,
+            workspaceId = workspaceId,
+            conversationId = conversationId,
+            bindConversationContext = true,
+            onOpenWorkspace = { onOpenWorkspace() },
+            onNavigateToExtensions = onNavigateToExtensions,
+            onOpenSettings = onOpenSettings,
+            onBack = { embeddedConversation = null },
+        )
+        return
     }
 
     Column(
@@ -502,7 +525,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                onOpenConversation(workspace.id, conversation.id, "")
+                                openConversationInline(workspace.id, conversation.id, "")
                             }
                             .padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
