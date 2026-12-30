@@ -34,8 +34,8 @@
 ### P0 — runtime, architecture and reliability
 - `BootstrapInstaller.kt` and `LinuxRuntimeManager.kt` still install and execute the Termux bootstrap. Debian+PRoot has not been installed or selected as the active app runtime.
 - PRoot Android binary build, package extraction and ELF checks now pass in CI. The binary has not been executed on the target Android device; app integration and runtime acceptance remain NOT VERIFIED.
-- Secure rootfs download/checksum, traversal-safe extraction, app-private staging, PRoot launcher, bind mounts, DNS, process ownership, authenticated Bridge, transactional migration and rollback remain NOT IMPLEMENTED/NOT VERIFIED.
-- No Rust source or Cargo workspace exists yet. The selected candidate is a minimal `rig-core = 0.47.2` provider/model adapter with Tokio; the full Rig CLI/Bevy coding agent is excluded.
+- The Rust helper implements checksum verification, tar extraction using the tar crate's best-effort path/symlink protections, app-private staging, rootfs marker validation, activation and retained-backup rollback. Its malicious-archive regression test is pending CI; Android binary packaging and app invocation are pending. Download transport, PRoot launcher, scoped bind mounts, DNS, process ownership, authenticated Bridge integration and full data-preserving migration remain NOT IMPLEMENTED/NOT VERIFIED.
+- A small Rust `cs-runtime` helper now exists under `android/runtime-helper` for SHA-256 verification, staged Debian rootfs extraction/validation, activation and explicit rollback. Host unit tests and Android ARM64 `cargo check` passed on exact commit `6928fcd98933075c94710550d48340501002ad91`. The Android NDK-linked executable build, artifact packaging, malicious-archive security test and app integration are still pending. This helper is separate from the Rust agent worker; `rig-core = 0.47.2` + Tokio provider adapter remains unimplemented.
 - OpenRouter/NVIDIA live authentication, billing/quota state, tool-call reliability and provider-side usage accounting remain NOT VERIFIED.
 - The full Android Conversation-to-agent-to-tool path, cancellation, timeout, retry, interruption recovery and semantic output validation remain NOT VERIFIED end-to-end.
 
@@ -58,7 +58,7 @@
 
 ## Source replacement decisions
 
-- **PRoot + Debian:** required runtime direction. Rootfs build passed; Android binary workflow pending; app integration and device acceptance not done.
+- **PRoot + Debian:** required runtime direction. Debian rootfs and Android PRoot executable builds passed; a Rust rootfs installer helper is implemented and passed host/Android-target checks. Android NDK binary packaging, installer-to-app integration and device acceptance remain pending.
 - **Concat:** selected for an isolated native editing-engine spike only; no code copied or integrated. Do not import its app shell or fake engine.
 - **Rig:** minimal `rig-core` only for provider abstraction; CS retains run state, orchestration, permissions, approvals, cancellation and recovery.
 - **AutoAgents:** not selected because its multi-agent runtime overlaps CS-owned orchestration.
