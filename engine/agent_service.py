@@ -167,42 +167,92 @@ def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
 
 
 def _validate_mcp_tool_arguments(schema: dict[str, Any], arguments: Any) -> str:
-    if not isinstance(arguments, dict):
-        return "MCP tool arguments must be a JSON object"
+    """Validate MCP arguments recursively before dispatching them to a remote server."""
     parameters = schema.get("parameters") if isinstance(schema.get("parameters"), dict) else {}
-    properties = parameters.get("properties") if isinstance(parameters.get("properties"), dict) else {}
-    required = parameters.get("required") if isinstance(parameters.get("required"), list) else []
-    missing = [key for key in required if isinstance(key, str) and key not in arguments]
-    if missing:
-        return "MCP tool missing required arguments: " + ", ".join(missing[:12])
-    if parameters.get("additionalProperties") is False:
-        unknown = [key for key in arguments if key not in properties]
-        if unknown:
-            return "MCP tool received unknown arguments: " + ", ".join(unknown[:12])
-    for key, value in arguments.items():
-        spec = properties.get(key)
-        if not isinstance(spec, dict):
-            continue
+
+    def validate_value(spec: dict[str, Any], value: Any, path: str, depth: int = 0) -> str:
+        if depth > 8:
+            return f"MCP tool argument {path} exceeds the schema nesting limit"
         kind = spec.get("type")
-        valid = True
-        if kind == "string":
-            valid = isinstance(value, str)
-        elif kind == "integer":
-            valid = isinstance(value, int) and not isinstance(value, bool)
-        elif kind == "number":
-            valid = isinstance(value, (int, float)) and not isinstance(value, bool)
-        elif kind == "boolean":
-            valid = isinstance(value, bool)
-        elif kind == "array":
-            valid = isinstance(value, list)
-        elif kind == "object":
-            valid = isinstance(value, dict)
-        if not valid:
-            return f"MCP tool argument {key} must be {kind}"
+        allowed_types = kind if isinstance(kind, list) else ([kind] if isinstance(kind, str) else [])
+        if allowed_types:
+            def matches_type(expected: str) -> bool:
+                if expected == "string":
+                    return isinstance(value, str)
+                if expected == "integer":
+                    return isinstance(value, int) and not isinstance(value, bool)
+                if expected == "number":
+                    return isinstance(value, (int, float)) and not isinstance(value, bool)
+                if expected == "boolean":
+                    return isinstance(value, bool)
+                if expected == "array":
+                    return isinstance(value, list)
+                if expected == "object":
+                    return isinstance(value, dict)
+                if expected == "null":
+                    return value is None
+                return True
+            if not any(matches_type(expected) for expected in allowed_types):
+                return f"MCP tool argument {path} has an invalid type (expected {'/'.join(allowed_types)})"
+
+        if "const" in spec and value != spec["const"]:
+            return f"MCP tool argument {path} does not match its required value"
         enum = spec.get("enum")
         if isinstance(enum, list) and value not in enum:
-            return f"MCP tool argument {key} is outside its allowed values"
-    return ""
+            return f"MCP tool argument {path} is outside its allowed values"
+
+        if isinstance(value, str):
+            minimum, maximum = spec.get("minLength"), spec.get("maxLength")
+            if isinstance(minimum, int) and len(value) < minimum:
+                return f"MCP tool argument {path} is shorter than allowed"
+            if isinstance(maximum, int) and len(value) > maximum:
+                return f"MCP tool argument {path} is longer than allowed"
+            pattern = spec.get("pattern")
+            if isinstance(pattern, str):
+                try:
+                    if re.search(pattern, value) is None:
+                        return f"MCP tool argument {path} does not match its required pattern"
+                except re.error:
+                    return f"MCP tool schema for {path} contains an invalid pattern"
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            minimum, maximum = spec.get("minimum"), spec.get("maximum")
+            if isinstance(minimum, (int, float)) and value < minimum:
+                return f"MCP tool argument {path} is below its allowed minimum"
+            if isinstance(maximum, (int, float)) and value > maximum:
+                return f"MCP tool argument {path} exceeds its allowed maximum"
+        if isinstance(value, list):
+            minimum, maximum = spec.get("minItems"), spec.get("maxItems")
+            if isinstance(minimum, int) and len(value) < minimum:
+                return f"MCP tool argument {path} has too few items"
+            if isinstance(maximum, int) and len(value) > maximum:
+                return f"MCP tool argument {path} has too many items"
+            item_schema = spec.get("items")
+            if isinstance(item_schema, dict):
+                for index, item in enumerate(value[:100]):
+                    error = validate_value(item_schema, item, f"{path}[{index}]", depth + 1)
+                    if error:
+                        return error
+        if isinstance(value, dict):
+            properties = spec.get("properties") if isinstance(spec.get("properties"), dict) else {}
+            required = spec.get("required") if isinstance(spec.get("required"), list) else []
+            missing = [key for key in required if isinstance(key, str) and key not in value]
+            if missing:
+                return f"MCP tool missing required argument(s) at {path}: " + ", ".join(missing[:12])
+            if spec.get("additionalProperties") is False:
+                unknown = [key for key in value if key not in properties]
+                if unknown:
+                    return f"MCP tool received unknown argument(s) at {path}: " + ", ".join(str(key) for key in unknown[:12])
+            for key, item in list(value.items())[:100]:
+                child_schema = properties.get(key)
+                if isinstance(child_schema, dict):
+                    error = validate_value(child_schema, item, f"{path}.{key}", depth + 1)
+                    if error:
+                        return error
+        return ""
+
+    if not isinstance(arguments, dict):
+        return "MCP tool arguments must be a JSON object"
+    return validate_value(parameters, arguments, "arguments")
 
 
 def _normalize_remote_tool_calls(
