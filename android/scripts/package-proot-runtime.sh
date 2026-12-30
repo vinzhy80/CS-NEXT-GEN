@@ -3,6 +3,7 @@ set -euo pipefail
 
 TERMUX_PACKAGES_DIR="${1:?Usage: package-proot-runtime.sh TERMUX_PACKAGES_DIR OUTPUT_DIR}"
 OUTPUT_DIR="${2:?Usage: package-proot-runtime.sh TERMUX_PACKAGES_DIR OUTPUT_DIR}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TERMUX_PACKAGES_DIR="$(cd "$TERMUX_PACKAGES_DIR" && pwd)"
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
@@ -106,7 +107,7 @@ for package in proot libtalloc libandroid-shmem; do
   cp "$TERMUX_PACKAGES_DIR/packages/$package/build.sh" \
     "$WORK_DIR/compliance/termux-packages/packages/$package/"
 done
-cp android/scripts/package-proot-runtime.sh "$WORK_DIR/compliance/" 2>/dev/null || true
+cp "$SCRIPT_DIR/package-proot-runtime.sh" "$WORK_DIR/compliance/"
 
 cat > "$WORK_DIR/compliance/SOURCE_COMPLIANCE.md" <<'EOF'
 # Android ARM64 PRoot runtime source and licence bundle
@@ -130,15 +131,13 @@ EOF
 
 tar -czf "$OUTPUT_DIR/proot-android-source-compliance.tar.gz" \
   -C "$WORK_DIR/compliance" .
-sha256sum "$OUTPUT_DIR/bin/proot" "$OUTPUT_DIR/lib/"* \
-  "$OUTPUT_DIR/source/"* "$OUTPUT_DIR/proot-android-source-compliance.tar.gz" \
-  > "$OUTPUT_DIR/SHA256SUMS"
-
 cat > "$OUTPUT_DIR/manifest.json" <<EOF
 {
   "target": "android-arm64",
   "runtime": "PRoot",
   "proot_version": "5.1.107.106",
+  "libtalloc_version": "2.6.0",
+  "libandroid_shmem_version": "0.7",
   "termux_packages_commit": "$SOURCE_COMMIT",
   "loader": "embedded",
   "system_linker": "/system/bin/linker64",
@@ -151,6 +150,10 @@ cat > "$OUTPUT_DIR/manifest.json" <<EOF
   "production_accepted": false
 }
 EOF
+
+sha256sum "$OUTPUT_DIR/bin/proot" "$OUTPUT_DIR/lib/"* \
+  "$OUTPUT_DIR/source/"* "$OUTPUT_DIR/proot-android-source-compliance.tar.gz" \
+  "$OUTPUT_DIR/manifest.json" > "$OUTPUT_DIR/SHA256SUMS"
 
 echo "Android ARM64 PRoot package extraction and ELF checks PASS"
 echo "Device execution and production acceptance remain separate gates."
