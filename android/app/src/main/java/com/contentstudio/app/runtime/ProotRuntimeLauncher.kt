@@ -5,6 +5,7 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 
 /**
  * Isolated Android/Bionic PRoot launcher for the app-managed Debian rootfs.
@@ -23,6 +24,7 @@ internal class ProotRuntimeLauncher(context: Context) {
     )
 
     fun prepareRuntime(): RuntimeFiles {
+        verifyBundledAssets()
         val tools = File(appContext.noBackupFilesDir, "runtime-tools/proot")
         val bin = File(tools, "bin")
         val libraries = File(tools, "lib")
@@ -86,6 +88,41 @@ internal class ProotRuntimeLauncher(context: Context) {
         return process.start()
     }
 
+    private fun verifyBundledAssets() {
+        val checksumLines = appContext.assets.open("$PROOT_ASSET_ROOT/SHA256SUMS")
+            .bufferedReader()
+            .useLines { it.filter(String::isNotBlank).toList() }
+        require(checksumLines.isNotEmpty()) { "Manifest checksum PRoot kosong" }
+
+        checksumLines.forEach { line ->
+            val separator = line.indexOf("  ")
+            require(separator == 64) { "Format checksum PRoot tidak valid" }
+            val expected = line.substring(0, separator)
+            val relativePath = line.substring(separator + 2)
+            require(expected.matches(Regex("[A-Fa-f0-9]{64}"))) {
+                "Digest aset PRoot tidak valid"
+            }
+            require(relativePath.isNotBlank() && !relativePath.startsWith("/") &&
+                relativePath.split('/').none { it == "." || it == ".." }) {
+                "Path aset PRoot tidak valid"
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            appContext.assets.open("$PROOT_ASSET_ROOT/$relativePath").use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            check(actual.equals(expected, ignoreCase = true)) {
+                "Checksum aset PRoot tidak cocok: $relativePath"
+            }
+        }
+    }
+
     private fun requirePrivateRootfs(rootfs: File): File {
         val canonical = rootfs.canonicalFile
         val expected = File(appContext.noBackupFilesDir, "debian-runtime/rootfs").canonicalFile
@@ -141,8 +178,9 @@ internal class ProotRuntimeLauncher(context: Context) {
     }
 
     internal companion object {
-        const val PROOT_ASSET = "runtime/proot/bin/proot"
-        const val PROOT_LIBRARY_ASSET_DIR = "runtime/proot/lib"
+        const val PROOT_ASSET_ROOT = "runtime/proot"
+        const val PROOT_ASSET = "$PROOT_ASSET_ROOT/bin/proot"
+        const val PROOT_LIBRARY_ASSET_DIR = "$PROOT_ASSET_ROOT/lib"
 
         fun buildArguments(
             proot: File,
