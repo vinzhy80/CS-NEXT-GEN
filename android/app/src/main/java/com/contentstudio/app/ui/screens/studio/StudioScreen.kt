@@ -175,6 +175,10 @@ private fun StudioSessionDetail(
     var clipGainInput by remember { mutableStateOf("0.0") }
     var clipFadeInInput by remember { mutableStateOf("0") }
     var clipFadeOutInput by remember { mutableStateOf("0") }
+    var textClipTargetTrackId by remember { mutableStateOf<String?>(null) }
+    var textClipStartAtMs by remember { mutableStateOf(0L) }
+    var textClipInput by remember { mutableStateOf("") }
+    var textClipDurationInput by remember { mutableStateOf("5") }
     val studioBusy = importingMedia || compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
     fun openAssetPreview(asset: JSONObject, showDialog: Boolean = true) {
@@ -526,6 +530,22 @@ private fun StudioSessionDetail(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("${track.optString("name")} · $trackType", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        }
+                        if (trackType == "text" || trackType == "captions") {
+                            TextButton(
+                                enabled = !studioBusy && !track.optBoolean("locked", false),
+                                onClick = {
+                                    textClipTargetTrackId = trackId
+                                    textClipStartAtMs = (0 until clips.length()).mapNotNull { index ->
+                                        clips.optJSONObject(index)?.let {
+                                            it.optLong("start_ms") + it.optLong("duration_ms")
+                                        }
+                                    }.maxOrNull() ?: 0L
+                                    textClipInput = ""
+                                    textClipDurationInput = "5"
+                                },
+                            ) { Text("+ Tambah teks") }
+                        }
                             TextButton(
                                 enabled = !compositionActionBusy,
                                 onClick = {
@@ -867,6 +887,82 @@ private fun StudioSessionDetail(
 
         }
     }
+    textClipTargetTrackId?.let { targetTrackId ->
+        AlertDialog(
+            onDismissRequest = { if (!compositionActionBusy) textClipTargetTrackId = null },
+            title = { Text("Tambah teks ke timeline") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = textClipInput,
+                        onValueChange = { textClipInput = it.take(500) },
+                        label = { Text("Teks") },
+                        supportingText = { Text("${textClipInput.length}/500 karakter") },
+                        minLines = 2,
+                        maxLines = 4,
+                    )
+                    OutlinedTextField(
+                        value = textClipDurationInput,
+                        onValueChange = { value -> textClipDurationInput = value.filter(Char::isDigit).take(4) },
+                        label = { Text("Durasi (detik)") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                val durationSeconds = textClipDurationInput.toIntOrNull()
+                TextButton(
+                    enabled = !compositionActionBusy &&
+                        textClipInput.isNotBlank() &&
+                        durationSeconds != null && durationSeconds in 1..3600,
+                    onClick = {
+                        val textValue = textClipInput.trim()
+                        val durationMs = (durationSeconds ?: 5) * 1000L
+                        scope.launch {
+                            compositionActionBusy = true
+                            error = null
+                            try {
+                                StudioRepository.studioCompositionAction(
+                                    session.id,
+                                    activeCompositionId,
+                                    JSONObject()
+                                        .put("studio_action", "clip.add")
+                                        .put("track_id", targetTrackId)
+                                        .put("clip_type", "text")
+                                        .put("title", textValue.take(80))
+                                        .put("start_ms", textClipStartAtMs)
+                                        .put("duration_ms", durationMs)
+                                        .put(
+                                            "properties",
+                                            JSONObject()
+                                                .put("text", textValue)
+                                                .put("font_size", 48)
+                                                .put("font_color", "#FFFFFF")
+                                                .put("align", "center")
+                                                .put("box", false),
+                                        ),
+                                )
+                                status = "Teks ditambahkan ke timeline."
+                                textClipTargetTrackId = null
+                                refresh()
+                            } catch (e: Exception) {
+                                error = e.message ?: "Teks tidak dapat ditambahkan ke timeline."
+                            } finally {
+                                compositionActionBusy = false
+                            }
+                        }
+                    },
+                ) { Text(if (compositionActionBusy) "Menambahkan…" else "Tambah") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !compositionActionBusy,
+                    onClick = { textClipTargetTrackId = null },
+                ) { Text("Batal") }
+            },
+        )
+    }
+
     clipEditorTarget?.let { (trackId, clip) ->
         val clipType = clip.optString("clip_type")
         AlertDialog(
