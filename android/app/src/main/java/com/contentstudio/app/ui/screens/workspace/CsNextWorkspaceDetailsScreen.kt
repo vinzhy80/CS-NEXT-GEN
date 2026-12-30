@@ -70,6 +70,7 @@ fun CsNextWorkspaceDetailsScreen(
     var dnaAudience by remember { mutableStateOf("") }
     var dnaCharacter by remember { mutableStateOf("") }
     var dnaStandards by remember { mutableStateOf("") }
+    var dnaCreative by remember { mutableStateOf("") }
     var transferTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
     var transferOutputs by remember { mutableStateOf<JSONObject?>(null) }
     var transferLoading by remember { mutableStateOf(false) }
@@ -140,6 +141,7 @@ fun CsNextWorkspaceDetailsScreen(
         dnaAudience = dna.optString("audience")
         dnaCharacter = dna.optString("character")
         dnaStandards = dna.optString("content_standards")
+        dnaCreative = dna.optString("creative_dna")
     }
 
     Column(
@@ -204,7 +206,7 @@ fun CsNextWorkspaceDetailsScreen(
                 modifier = Modifier.padding(horizontal = 18.dp),
             )
             val dna = record.optJSONObject("dna") ?: JSONObject()
-            val dnaSummary = listOf(
+            val coreDnaSummary = listOf(
                 "Identitas" to dna.optString("identity"),
                 "Arah" to dna.optString("direction"),
                 "Audiens" to dna.optString("audience"),
@@ -217,22 +219,25 @@ fun CsNextWorkspaceDetailsScreen(
                     .border(1.dp, colors.border, RoundedCornerShape(10.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                Text("DNA WORKSPACE", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
-                Text(
-                    "Menjaga identitas dan standar kerja tanpa mengunci eksperimen kreatif.",
-                    fontSize = 10.sp,
-                    color = colors.textSecondary,
-                )
-                if (dnaSummary.isEmpty()) {
-                    Text("DNA belum diatur. Identitas dan arah dapat ditambahkan kapan saja.", fontSize = 11.sp, color = colors.textSecondary)
+                Text("DNA INTI", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                if (coreDnaSummary.isEmpty()) {
+                    Text("Identitas, arah, audiens, dan standar belum ditetapkan.", fontSize = 11.sp, color = colors.textSecondary)
                 } else {
-                    dnaSummary.forEach { (label, value) ->
+                    coreDnaSummary.forEach { (label, value) ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
                             Text(value, fontSize = 11.sp, color = colors.textPrimary)
                         }
                     }
                 }
+                Text("DNA KREATIF", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                Text(
+                    dna.optString("creative_dna").ifBlank {
+                        "Belum ada catatan kreatif. DNA kreatif dapat berkembang dari referensi dan eksperimen tanpa mengunci variasi."
+                    },
+                    fontSize = 11.sp,
+                    color = if (dna.optString("creative_dna").isBlank()) colors.textSecondary else colors.textPrimary,
+                )
                 TextButton(onClick = { showEditDna = true }) {
                     Text("Atur DNA Workspace")
                 }
@@ -292,6 +297,14 @@ fun CsNextWorkspaceDetailsScreen(
                     OutlinedTextField(value = dnaAudience, onValueChange = { dnaAudience = it }, label = { Text("Audiens") }, minLines = 2, maxLines = 3)
                     OutlinedTextField(value = dnaCharacter, onValueChange = { dnaCharacter = it }, label = { Text("Karakter dan gaya") }, minLines = 2, maxLines = 3)
                     OutlinedTextField(value = dnaStandards, onValueChange = { dnaStandards = it }, label = { Text("Aturan dan standar konten") }, minLines = 2, maxLines = 4)
+                    OutlinedTextField(
+                        value = dnaCreative,
+                        onValueChange = { dnaCreative = it },
+                        label = { Text("DNA Kreatif (fleksibel)") },
+                        placeholder = { Text("Preferensi kreatif, pola yang dipelajari, dan ruang eksperimen. Tidak perlu menjadi aturan kaku.") },
+                        minLines = 3,
+                        maxLines = 6,
+                    )
                 }
             },
             confirmButton = {
@@ -308,6 +321,7 @@ fun CsNextWorkspaceDetailsScreen(
                                     "audience" to dnaAudience,
                                     "character" to dnaCharacter,
                                     "content_standards" to dnaStandards,
+                                    "creative_dna" to dnaCreative,
                                 ).forEach { (key, value) ->
                                     if (value.isBlank()) dna.remove(key) else dna.put(key, value.trim())
                                 }

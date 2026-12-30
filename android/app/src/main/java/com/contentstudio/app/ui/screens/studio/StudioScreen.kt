@@ -221,6 +221,7 @@ private fun StudioSessionDetail(
     var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
     var previewUrl by remember { mutableStateOf("") }
     var previewingId by remember { mutableStateOf<String?>(null) }
+    val studioBusy = compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
     fun openAssetPreview(asset: JSONObject) {
         val assetId = asset.optString("id")
@@ -375,7 +376,7 @@ private fun StudioSessionDetail(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         TextButton(
-                            enabled = previewingId.isNullOrBlank() && tracks.length() > 0,
+                            enabled = !studioBusy && tracks.length() > 0,
                             onClick = {
                                 scope.launch {
                                     previewingId = compositionId
@@ -404,7 +405,7 @@ private fun StudioSessionDetail(
                             },
                         ) { Text(if (previewingId == compositionId) "Preview..." else "Preview") }
                         TextButton(
-                            enabled = renderingId.isNullOrBlank() && tracks.length() > 0,
+                            enabled = !studioBusy && tracks.length() > 0,
                             onClick = {
                                 scope.launch {
                                     renderingId = compositionId
@@ -428,7 +429,7 @@ private fun StudioSessionDetail(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("video", "audio", "image", "text", "graphics").forEach { type ->
                         TextButton(
-                            enabled = !compositionActionBusy,
+                            enabled = !studioBusy,
                             onClick = {
                                 scope.launch {
                                     compositionActionBusy = true
@@ -545,7 +546,7 @@ private fun StudioSessionDetail(
                                         modifier = Modifier.weight(1f),
                                     )
                                     TextButton(
-                                        enabled = !compositionActionBusy && duration >= 2_000L,
+                                        enabled = !studioBusy && duration >= 2_000L,
                                         onClick = {
                                             scope.launch {
                                                 compositionActionBusy = true
