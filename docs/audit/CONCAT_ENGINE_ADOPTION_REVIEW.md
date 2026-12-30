@@ -1,0 +1,94 @@
+# Concat editing-engine adoption review
+
+**Status: PROMISING ENGINE CANDIDATE; NOT YET APPROVED FOR INTEGRATION OR REDISTRIBUTION.**  
+**Reviewed:** 2026-12-31  
+**Upstream:** https://github.com/jub0t/Concat  
+**Reviewed upstream commit:** `09ec953ff2f3f3659065399c3db1dceb04acd150`  
+**Workspace version:** `0.2.15`  
+**CS decision:** adopt selectively behind a CS-owned adapter only after the gates below pass. Do not replace CS Workspace, Conversation, Research/Content Learning, agent orchestration or product navigation with Concat's app.
+
+## Executive decision
+
+Concat is a materially stronger editing-engine candidate than building a complete non-linear editor from scratch. The upstream repository contains a native Android Kotlin/Jetpack Compose shell and a Rust engine exposed through UniFFI. Its mobile engine uses the existing timeline/document, media, render, speech and export crates, and implements an Android Surface preview path with wgpu plus CPU fallback.
+
+However, the upstream mobile crate describes itself as a **spike**, not a production-stability guarantee. The repository also contains an in-memory FakeEngineBridge. A debug build can silently use that fake if native bindings are absent or the native library fails to load; its preview is a placeholder and its export copies the first video. A release build refuses to fall back, but CS must still explicitly assert and test `isFake == false` before accepting any editor result. Source presence or a successful Kotlin build is not proof of real editing.
+
+The best route is to reuse the Rust engine/API and selected mobile integration patterns, not Concat's app shell or branding. CS remains the product owner and keeps its own Android UI, Workspace/Conversation data model, agent and research systems, media provenance and production orchestration.
+
+## Verified upstream architecture
+
+- `src/crates/concat-mobile/Cargo.toml` is a Rust `cdylib` named `concat-mobile`; its description explicitly says “Spike: the engine behind a native phone shell”.
+- The mobile crate composes `concat-api`, `concat-core`, `concat-host`, `concat-doc`, `concat-export`, `concat-media`, `concat-render` and `concat-speech`; it exports `EditorApi`, `Preview` and events through UniFFI.
+- Android preview obtains an `ANativeWindow` from a Surface and renders through a dedicated Rust thread. The documented fallback ladder is Vulkan → OpenGL ES → CPU. The code exposes frame, playback, seek and renderer statistics, including late frames, scrub latency and fallback count.
+- Android media decoding enables hardware decode through Android MediaCodec. Audio integration uses Android NDK/AAudio context.
+- `android-native/app` is a Kotlin/Jetpack Compose phone shell. `NativeEngineBridge` wraps UniFFI; `EngineBridge` is a JSON request/reply boundary with events and per-project preview.
+- `android-native/build-rust.sh` builds the ARM64 native library with Cargo NDK, copies required shared libraries and generates Kotlin bindings. The app uses JNA for UniFFI calls.
+- The upstream Android app declares minSdk 26, compileSdk 35 and NDK 28.2.13676358. The Rust workspace requires Rust 1.95.
+- The upstream app package ID is `app.concat.editor`; CS must not reuse it.
+
+Useful source locations:
+- [Mobile crate manifest](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-mobile/Cargo.toml)
+- [Mobile engine API](https://github.com/jub0t/Concat/tree/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-mobile)
+- [Android native bridge](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/android-native/app/src/native/java/app/concat/editor/engine/NativeEngineBridge.kt)
+- [Android engine bridge contract](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt)
+- [Android build script](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/android-native/build-rust.sh)
+
+## Licensing and redistribution blockers
+
+The upstream repository's default declared licence is AGPL-3.0-or-later. It also publishes a separate **Concat Free Licence 1.0** offer for Concat's own code. That offer is not a blanket licence for third-party components.
+
+The Free Licence text states, among other conditions:
+- Closed-source shipping and real-work use are permitted only while the licensee's defined annual Revenue is below US$100,000.
+- The product must show readable “Powered By Concat” credit in the product and on its official website (if any), linking Concat's name to concatapp.com.
+- Concat branding must be removed; CS must use its own name, icon and visual identity.
+- The code may not be offered independently as an engine, library, SDK, development kit, hosted API or other toolkit. CS must not expose a reusable Concat engine service to third parties as a product.
+- Third-party notices must be retained and passed on; updates, downloads and usage reporting must use CS-owned servers.
+- If the defined Revenue reaches US$100,000, the licence gives a 90-day window to obtain a commercial licence, move to AGPL compliance or stop shipping/using the code.
+- Media-format patent rights such as H.264, HEVC and AAC are expressly not granted.
+
+The Commercial Licence page says it is not a grant by itself: a signed order and first-year payment are required. The AGPL route has its own source and network-use obligations and is not interchangeable with the Free Licence conditions.
+
+Third-party review is mandatory. Upstream `THIRD_PARTY_NOTICES.md` identifies, among other items:
+- Android FFmpeg is described as a source-built LGPL-2.1-or-later build, statically linked, using platform codecs. The Free Licence separately says LGPL users must be able to replace the shipped FFmpeg copy; the exact Android relinking/source delivery mechanism needs a technical and legal review.
+- The time-stretching code in `concat-stretch` is MPL-2.0 and its covered source files must remain available.
+- The downloadable person/background-removal model is GPL-3.0 and the Free Licence says to leave it out of a closed-source product.
+- Slint's GPL-3.0-only licence applies to the upstream desktop window. CS should not import the Slint desktop shell; confirm the Android engine dependency graph does not pull desktop-only components into the shipped binary.
+- Model weights, fonts, bundled media and every native dependency retain their own notices and terms.
+- H.264/HEVC/AAC codec and patent exposure is separate from source-code licensing.
+
+Do not mark the licence cleared merely because the Free Licence file exists. The chosen route, revenue condition, attribution acceptance, third-party source/notices, FFmpeg replacement mechanism and codec/patent position require an explicit owner/legal review before distribution.
+
+Primary upstream licence references:
+- [AGPL-3.0-or-later](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/LICENSE)
+- [Concat Free Licence 1.0](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/LICENSE-FREE.md)
+- [Commercial licence terms](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/LICENSE-COMMERCIAL.md)
+- [Third-party notices](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/THIRD_PARTY_NOTICES.md)
+
+## CS integration boundary
+
+If the gates pass, implement a CS-owned adapter around the engine API. The adapter must:
+1. Map each CS Workspace + Conversation to a stable, private Concat document/project location; never use Concat's separate project picker as the CS product's primary navigation.
+2. Preserve CS asset IDs, source provenance, rights metadata and conversation context when media is imported, replaced, rendered or exported.
+3. Keep editing commands and timeline state in the engine; keep AI planning, reference learning, research, asset acquisition and production orchestration in CS-owned backend services.
+4. Expose actual editing controls and preview in CS Studio. Chat can invoke actions but must not replace the visible timeline, layers, audio controls or review surface.
+5. Use the native bridge only. Fail closed if the native engine is missing; never show FakeEngineBridge output as real editing or export.
+6. Bound render jobs, cancellation, memory, temp storage and background execution; persist jobs and recover them after process/app restart.
+7. Keep all engine/MCP/API endpoints private to the app. Do not expose a third-party hosted engine API.
+8. Avoid bundling optional local AI models unless their runtime, memory, licence and device cost have been independently accepted. The engine should remain usable for ordinary editing without a local LLM.
+
+## Required proof before adoption
+
+- [ ] Pin an upstream commit and produce a complete dependency/licence/SBOM inventory for the exact Android ARM64 build.
+- [ ] Build the Rust engine and generated UniFFI bindings reproducibly for Android ARM64 using the CS toolchain.
+- [ ] Verify the binary actually loads on Android 13/API 33 ARM64 and reports `isFake == false`.
+- [ ] Exercise project create/open/save, media import, trim/split/track operations, undo/redo, seek, playback, preview, render, cancel and export with real files.
+- [ ] Verify Vulkan/GLES fallback behavior and memory/thermal performance on the target Snapdragon 870 class device; collect measured latency, dropped-frame and peak-RAM evidence.
+- [ ] Verify MediaCodec decode, audio output, rotation/resizing and Surface detach/re-attach across background/foreground and process death.
+- [ ] Test large source media, low-storage behavior, corrupt input, render interruption and restart recovery.
+- [ ] Establish CS Workspace/Conversation adapter and provenance round-trip tests.
+- [ ] Complete the selected licence route, third-party notices/source obligations and codec/patent review.
+- [ ] Only then update the product acceptance gate with exact commit/device/test evidence.
+
+## Current recommendation
+
+**Proceed with a bounded technical spike, not a product integration or APK build.** Concat is worth testing as the editing engine because it already has a real Rust media/timeline/export stack and an Android native bridge path. It is not yet proven on the target phone, and the mobile crate is explicitly a spike. Keep CS's own UX and backend architecture; take only the engine/API and the minimum native bridge pieces that pass the above gates.
