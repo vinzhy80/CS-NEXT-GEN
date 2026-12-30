@@ -4866,6 +4866,23 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ── Workspace Conversation editing context ───────────────────────────────
+  const csNextConversationStudioMatch = pathname.match(
+    /^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)\/studio$/
+  );
+  if (req.method === 'POST' && csNextConversationStudioMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'bind_studio_session_to_conversation',
+        workspace_id: decodeURIComponent(csNextConversationStudioMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationStudioMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal membuka editor Conversation' });
+    }
+  }
+
   // ── Standalone Studio API ────────────────────────────────────────────────
   const csNextStudioSessionsMatch = pathname.match(/^\/csnext\/studio\/sessions$/);
   if (req.method === 'GET' && csNextStudioSessionsMatch) {
