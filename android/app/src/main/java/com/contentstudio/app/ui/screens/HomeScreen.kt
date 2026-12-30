@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -66,6 +67,7 @@ import org.json.JSONObject
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    onOpenNavigation: () -> Unit,
     onOpenWorkspace: () -> Unit,
     onOpenConversation: (String, String, String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -250,7 +252,13 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
+                HomeIconAction(
+                    icon = Icons.Outlined.Menu,
+                    label = "Buka navigasi",
+                    colors = colors,
+                    onClick = onOpenNavigation,
+                )
+                Column(modifier = Modifier.weight(1f).padding(start = 11.dp)) {
                     Text(
                         "Beranda",
                         color = colors.textPrimary,
@@ -258,7 +266,7 @@ fun HomeScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "Aktivitas dan percakapan",
+                        "Ruang kerja konten",
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp),
