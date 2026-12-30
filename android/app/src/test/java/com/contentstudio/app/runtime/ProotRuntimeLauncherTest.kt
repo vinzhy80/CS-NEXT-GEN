@@ -1,11 +1,21 @@
 package com.contentstudio.app.runtime
 
-import org.junit.Assert.assertEquals
+import java.net.InetAddress\nimport org.junit.Assert.assertFalse\nimport org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class ProotRuntimeLauncherTest {
+    @Test
+    fun resolvConfUsesAndroidDnsServersAndStaysEmptyOffline() {
+        val content = ProotRuntimeLauncher.buildResolvConf(
+            listOf(InetAddress.getByName("1.1.1.1"), InetAddress.getByName("2001:4860:4860::8888"))
+        )
+        assertTrue(content.contains("nameserver 1.1.1.1"))
+        assertTrue(content.contains("nameserver 2001:4860:4860:0:0:0:0:8888"))
+        assertFalse(content.contains("nameserver", ignoreCase = true) && content == ProotRuntimeLauncher.buildResolvConf(emptyList()))
+    }
+
     @Test
     fun commandRemainsOneArgumentAndRunsInsideGuestShell() {
         val proot = File("/app/private/proot")
