@@ -48,16 +48,19 @@ The build script now removes bulky manpages and non-licence documentation but re
 - Rootfs archive: 288,181,710 bytes; uncompressed tree: 824,992,420 bytes; archive SHA-256 `86356e3ebbdcd2da77268acfaa35a11497ff68323573f90eff4fa6fc71e791d3`.
 - Installed media acquisition package: `yt-dlp 2025.04.30-1`; its version command passed during native ARM64 smoke validation.
 - Native ARM64 smoke checks: Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI passed.
-- Review the exact `debian-trixie-arm64.packages.txt` and `debian-trixie-arm64.copyright-files.txt` attached to artifact `18286843914`. The package list differs from v1; all source-package mappings and notices must be reviewed again.
+- Exact v2 package inventory: **356 binary packages** and **348 retained copyright files** (including one nested example notice). Across those files, the raw `License:` fields contain **491 distinct non-empty expressions**; this is not an SPDX-normalized count and includes per-file alternatives, exceptions, examples and custom terms.
+- Nine binary packages lack a package-named copyright directory; source notices are retained for `gcc-14` (`gcc-14-base/copyright`), `ncurses` (`ncurses-base/copyright`), `python3.13` (`python3.13/copyright`) and `python3-defaults` (`python3/copyright`). The affected binaries are `libatomic1`, `libgcc-s1`, `libgfortran5`, `libgomp1`, `libstdc++6`, `libncursesw6`, `libpython3.13-stdlib`, `python3.13-venv` and `python3-venv`.
+- yt-dlp is GPL-2+ (with public-domain material also identified in its notice). Its Debian runtime dependencies add notices including LGPL-2.1+, GPL-2, MPL-2.0, Apache, BSD, Expat, CC-BY-SA and public-domain terms (for example chardet, mutagen, certifi, requests, idna and websockets). These require package/source-level review; the rootfs artifact does not itself contain the corresponding Debian source archives.
+- Review the exact `debian-trixie-arm64.packages.txt` and `debian-trixie-arm64.copyright-files.txt` attached to artifact `18286843914`; do not reuse the v1 package review.
 
 Redistribution remains NOT CLEARED. The temporary Actions artifact is not a production endpoint.
 
 ## Distribution gate — still open
 
-1. Review the exact 333-package inventory and all retained copyright notices, including embedded code and licence exceptions.
+1. Review the exact v2 356-package inventory and all 348 retained copyright notices, including embedded code and licence exceptions.
 2. Confirm all corresponding source archives and source-offer obligations for GPL/LGPL components are satisfied in the actual distribution model.
 3. Review FFmpeg build configuration, codec/library licences and applicable H.264/HEVC/AAC patent rights separately.
 4. Preserve required notices, licence texts and source-compliance materials in the app/release distribution.
-5. Publish only through a durable, versioned release endpoint with a signed or APK-pinned manifest. The current GitHub Actions artifact is temporary and expires; it is not a production download URL.
+5. Publish only through a durable, versioned release endpoint with a signed or APK-pinned manifest. The current GitHub Actions artifact is temporary and expires; it is not a production download URL. The v2 artifact is not cleared for redistribution.
 
 **Do not embed, publish or distribute this rootfs until the package-level review is completed.** The earlier artifact from workflow `52816085575` predates the copyright-preservation fix and is not for redistribution. The Node-enabled artifact from workflow `52830318259` is superseded by this DNS-clean build.
