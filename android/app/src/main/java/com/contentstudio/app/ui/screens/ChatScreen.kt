@@ -173,7 +173,7 @@ fun ChatScreen(
     val sessions by ChatController.sessions.collectAsState()
     val activeSessionId by ChatController.activeSessionId.collectAsState()
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
-    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextConversationId.collectAsState()
     val workspaceSummaries by StudioRepository.csNextWorkspaces.collectAsState()
     val conversationSummaries by StudioRepository.csNextConversations.collectAsState()
     val activeWorkspaceLabel = workspaceSummaries.firstOrNull { it.id == activeCsNextWorkspaceId }?.name
