@@ -1032,7 +1032,9 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                         "Model ini bukan bagian dari allowlist Free Tier CS-NEXT-GEN. "
                         "Anggap berbayar sampai harga dan billing project diverifikasi."
                     ),
-                    capabilities=_caps(),
+                    tool_call_candidate=bool(item.get("tool_call_candidate")),
+                    tool_call_verified=_tool_call_verified(item),
+                    capabilities=_caps(tools=_tool_call_verified(item)),
                     multimodal=False,
                 ))
         return result
@@ -1192,7 +1194,9 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                     auto_free=False,
                     billing_tier_status="paid_or_unknown",
                     multimodal=False,
-                    capabilities=_caps(),
+                    tool_call_candidate=bool(item.get("tool_call_candidate")),
+                    tool_call_verified=_tool_call_verified(item),
+                    capabilities=_caps(tools=_tool_call_verified(item)),
                     billing_note=(
                         f"Model {provider}/{model_id} tidak termasuk allowlist Free Plan. "
                         "Pemilihan otomatis dinonaktifkan untuk mencegah biaya tak terduga."
@@ -1674,6 +1678,7 @@ def _tool_probe_candidate(provider: str, models: List[Dict[str, Any]],
             and isinstance(item.get("pricing_evidence"), dict)
             and _price_is_zero(item["pricing_evidence"].get("prompt"))
             and _price_is_zero(item["pricing_evidence"].get("completion"))
+            and _openrouter_price_evidence_is_fresh(item["pricing_evidence"])
         ), None)
     if provider == "gemini":
         return next((item for item in models

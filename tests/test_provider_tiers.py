@@ -1,6 +1,9 @@
 import io
+import io
 import json
+import time
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 from engine import provider_config as pc
@@ -39,7 +42,8 @@ class ProviderTierTests(unittest.TestCase):
         self.assertTrue(pc.GROQ_FREE_CHAT_MODELS.issubset(set(models)))
         for model_id in pc.GROQ_TOOL_MODELS:
             self.assertTrue(models[model_id]["auto_free"])
-            self.assertTrue(models[model_id]["capabilities"]["tools"])
+            self.assertTrue(models[model_id]["tool_call_candidate"])
+            self.assertFalse(models[model_id]["capabilities"]["tools"])
 
         provider = next(row for row in pc.list_providers(cfg) if row["id"] == "groq")
         route = select_best_route(
@@ -51,17 +55,18 @@ class ProviderTierTests(unittest.TestCase):
             },
             {"providers": [provider], "fallback_order": ["groq"]},
         )
-        self.assertEqual(route["provider"], "groq")
-        self.assertIn(route["model"], pc.GROQ_TOOL_MODELS)
-        self.assertTrue(route["fallback_chain"])
+        self.assertEqual(route["provider"], "")
+        self.assertEqual(route["model"], "")
+        self.assertFalse(route["fallback_chain"])
 
     def test_groq_free_plan_models_are_auto_routable_with_verified_tools(self):
         cfg = pc.default_config()
         cfg["keys"]["groq"] = "test-key"
+        verified_at = time.time()
         cfg["verified_models"]["groq"] = [
-            {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B"},
-            {"id": "openai/gpt-oss-120b", "label": "GPT OSS 120B"},
-            {"id": "qwen/qwen3.8-27b", "label": "Qwen 3.8 27B"},
+            {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B", "tool_call_verified": True, "tool_call_probe_at": verified_at},
+            {"id": "openai/gpt-oss-120b", "label": "GPT OSS 120B", "tool_call_verified": True, "tool_call_probe_at": verified_at},
+            {"id": "qwen/qwen3.8-27b", "label": "Qwen 3.8 27B", "tool_call_verified": True, "tool_call_probe_at": verified_at},
             {"id": "unknown/paid-model", "label": "Unknown model"},
         ]
 
@@ -336,6 +341,8 @@ class ProviderTierTests(unittest.TestCase):
                 "input_modalities": ["text", "image", "audio"],
                 "supported_parameters": ["tools"],
             },
+            "tool_call_verified": True,
+            "tool_call_probe_at": time.time(),
         }]
         with patch.object(pc, "_openrouter_price_evidence_is_fresh", return_value=True):
             model = pc.get_model("openrouter", "provider/vision-audio:free", cfg)
@@ -431,6 +438,94 @@ class ProviderTierTests(unittest.TestCase):
             {"providers": [provider], "fallback_order": ["openrouter"]},
         )
         self.assertEqual(route["provider"], "")
+
+
+class ProviderToolProbeTests(unittest.TestCase):
+    def test_openai_compatible_tool_call_probe_requires_valid_function_arguments(self):
+        response = {
+            "choices": [{
+                "message": {
+                    "tool_calls": [{
+                        "function": {"name": "cs_probe", "arguments": "{\"ok\":true}"}
+                    }]
+                }
+            }]
+        }
+        with patch.object(pc.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())):
+            result = pc._probe_tool_call("groq", "openai/gpt-oss-20b", "test-key",
+                                         "https://api.groq.com/openai/v1")
+        self.assertEqual(result, (True, "verified", ""))
+
+    def test_tool_probe_does_not_accept_text_only_response(self):
+        response = {"choices": [{"message": {"content": "I can call tools"}}]}
+        with patch.object(pc.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())):
+            ok, status, _ = pc._probe_tool_call("nvidia", "nvidia/test-model", "test-key",
+                                                "https://integrate.api.nvidia.com/v1")
+        self.assertFalse(ok)
+        self.assertEqual(status, "unsupported")
+
+    def test_tool_probe_classifies_rate_limit_as_inconclusive(self):
+        error = urllib.error.HTTPError(
+            "https://api.groq.com/openai/v1/chat/completions", 429,
+            "Too Many Requests", {}, io.BytesIO(b"rate limit"),
+        )
+        with patch.object(pc.urllib.request, "urlopen", side_effect=error):
+            ok, status, _ = pc._probe_tool_call("groq", "openai/gpt-oss-20b", "test-key",
+                                                "https://api.groq.com/openai/v1")
+        self.assertFalse(ok)
+        self.assertEqual(status, "rate_limited")
+
+    def test_gemini_function_call_probe(self):
+        response = {
+            "candidates": [{
+                "content": {"parts": [{
+                    "functionCall": {"name": "cs_probe", "args": {"ok": True}}
+                }]}
+            }]
+        }
+        with patch.object(pc.urllib.request, "urlopen", return_value=io.BytesIO(json.dumps(response).encode())):
+            result = pc._probe_tool_call("gemini", "gemini-3.8-flash", "test-key",
+                                         "https://generativelanguage.googleapis.com/v1beta")
+        self.assertEqual(result, (True, "verified", ""))
+
+    def test_selected_nvidia_model_can_be_manually_verified_without_becoming_auto_free(self):
+        cfg = pc.default_config()
+        cfg["keys"]["nvidia"] = "test-key"
+        cfg["verified_models"]["nvidia"] = [{
+            "id": "nvidia/test-chat-model",
+            "label": "NVIDIA test model",
+            "tool_call_verified": True,
+            "tool_call_probe_at": time.time(),
+        }]
+        model = pc.get_model("nvidia", "nvidia/test-chat-model", cfg)
+        self.assertTrue(model["capabilities"]["tools"])
+        self.assertFalse(model["free"])
+        self.assertFalse(model["auto_free"])
+
+    def test_groq_provider_probe_persists_verified_tool_capability(self):
+        cfg = pc.default_config()
+        cfg["keys"]["groq"] = "test-key"
+
+        def fake_urlopen(request, timeout=15):
+            if request.get_method() == "GET":
+                payload = {"data": [{"id": "openai/gpt-oss-20b", "context_window": 32768}]}
+            elif b'"tools"' in (request.data or b""):
+                payload = {"choices": [{"message": {"tool_calls": [{
+                    "function": {"name": "cs_probe", "arguments": "{\"ok\":true}"}
+                }]}}]}
+            else:
+                payload = {"choices": [{"message": {"content": "ok"}}]}
+            return io.BytesIO(json.dumps(payload).encode())
+
+        with patch.object(pc, "load_config", return_value=cfg):
+            with patch.object(pc, "save_config", return_value=True):
+                with patch.object(pc.urllib.request, "urlopen", side_effect=fake_urlopen):
+                    result = pc.verify_and_fetch_models("groq", api_key="test-key", probe_inference=True)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["tool_call_verified"], result)
+        self.assertEqual(result["tool_call_probe_model"], "openai/gpt-oss-20b")
+        model = pc.get_model("groq", "openai/gpt-oss-20b", cfg)
+        self.assertTrue(model["capabilities"]["tools"])
 
 
 if __name__ == "__main__":
