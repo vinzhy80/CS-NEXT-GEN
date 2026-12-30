@@ -193,6 +193,7 @@ fun AppShell(
         is StudioRoute.WorkspaceList,
         is StudioRoute.Workspace,
         is StudioRoute.CsNextWorkspace,
+        is StudioRoute.WorkspaceConversation,
         is StudioRoute.Gallery -> true
 
         else -> false
@@ -297,7 +298,7 @@ fun AppShell(
                         ChatController.setCsNextWorkspaceContext(route.id, conversationId)
                         // Workspace/Conversation scope is carried by the authenticated bridge,
                         // not injected as a fake user message. Existing history is resumed.
-                        push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty()))
+                        push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty(), fromWorkspace = true))
                     },
                     onOpenStudio = { conversationId ->
                         appScope.launch {
@@ -398,6 +399,7 @@ fun AppShell(
                     is StudioRoute.WorkspaceList,
                     is StudioRoute.CsNextWorkspace -> StudioTab.WORKSPACE
                     is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
+                    is StudioRoute.WorkspaceConversation -> if (route.fromWorkspace) StudioTab.WORKSPACE else StudioTab.HOME
                     is StudioRoute.Gallery -> StudioTab.GALLERY
                     else -> StudioTab.HOME
                 },
