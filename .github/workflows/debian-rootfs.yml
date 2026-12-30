@@ -1,6 +1,11 @@
 name: Build Debian ARM64 runtime rootfs
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/scripts/build-debian-rootfs.sh"
+      - ".github/workflows/debian-rootfs.yml"
   workflow_dispatch:
 
 permissions:
