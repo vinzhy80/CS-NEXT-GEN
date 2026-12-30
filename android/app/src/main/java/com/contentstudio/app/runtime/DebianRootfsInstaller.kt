@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 
 /**
  * App-private installer adapter for the Rust Debian rootfs helper.
@@ -174,9 +175,13 @@ internal class DebianRootfsInstaller(context: Context) {
 
     private fun readBoundedLog(file: File): String {
         if (!file.isFile) return "(tidak ada log)"
-        return file.inputStream().bufferedReader().use { reader ->
-            val text = reader.readText()
-            if (text.length <= MAX_LOG_CHARS) text else text.takeLast(MAX_LOG_CHARS)
+        return RandomAccessFile(file, "r").use { input ->
+            val length = input.length()
+            val start = (length - MAX_LOG_CHARS).coerceAtLeast(0L)
+            input.seek(start)
+            val bytes = ByteArray((length - start).toInt())
+            input.readFully(bytes)
+            String(bytes, Charsets.UTF_8)
         }
     }
 
