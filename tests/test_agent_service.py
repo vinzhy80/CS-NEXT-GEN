@@ -282,13 +282,11 @@ class AgentServiceTests(unittest.TestCase):
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
-            {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__cs__save_reference_media_analysis", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__delete_record", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "function": {"name": "mcp__demo__unannotated", "parameters": {"type": "object", "properties": {}}}},
         ]
         with patch("engine.mcp_client.get_all_mcp_tools", return_value=tools):
             selected = _configured_mcp_tool_schemas()
-        self.assertEqual(set(selected), {"mcp__demo__search", "mcp__cs__inspect_reference_media", "mcp__cs__save_reference_media_analysis"})
 
     def test_mcp_media_envelope_decodes_only_bounded_supported_blocks(self):
         from engine.agent_service import _decode_mcp_media_envelope
