@@ -390,7 +390,6 @@ object StudioRepository {
             JSONObject(),
         )
         if (!response.isOk) throw IllegalStateException(response.error)
-        refreshStudioSessions()
         response.optJSONObject("result")
     }
 
