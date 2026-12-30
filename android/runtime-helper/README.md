@@ -8,7 +8,9 @@ worker and does not implement provider orchestration.
 
 ```text
 cs-runtime install <rootfs.tar.gz> <expected-sha256> <destination>
+cs-runtime validate <destination>
 cs-runtime rollback <destination>
+cs-runtime finalize <destination>
 ```
 
 `install` verifies the complete archive SHA-256 before extraction, stages
