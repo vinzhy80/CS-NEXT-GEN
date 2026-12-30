@@ -42,9 +42,9 @@ The build script now removes bulky manpages and non-licence documentation but re
 
 ## Latest yt-dlp-enabled rootfs build (v2)
 
-- Workflow: [Build Debian ARM64 runtime rootfs #52863470264](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863470264)
-- Exact commit: `39c1a9bf67a2bf172fde6c08e5e717b6145d8bab`
-- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18286843914`, ZIP size 285,474,938 bytes, artifact SHA-256 `228ff0e50ede9cc0ca9f3892445f8d390971a2622d7c60e81f7bcdb6de68e719`, expires 2027-01-13.
+- Workflow: [Build Debian ARM64 runtime rootfs #52865027616](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863470264)
+- Exact commit: `a798fc17dfb4bfe64406c23e4d4d3182a9973814`
+- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18286729717`, ZIP size 285,477,621 bytes, artifact SHA-256 `6e317cd166851fbe91db60b505c1fe7c3c12c341a533af2e5943097875cc1740`, expires 2027-01-13.
 - Rootfs archive: 288,181,710 bytes; uncompressed tree: 824,992,420 bytes; archive SHA-256 `86356e3ebbdcd2da77268acfaa35a11497ff68323573f90eff4fa6fc71e791d3`.
 - Installed media acquisition package: `yt-dlp 2025.04.30-1`; its version command passed during native ARM64 smoke validation.
 - Native ARM64 smoke checks: Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI passed.
