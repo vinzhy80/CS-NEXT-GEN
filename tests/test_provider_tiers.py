@@ -287,6 +287,8 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNotNone(model)
         self.assertFalse(model["free"])
         self.assertFalse(model["auto_free"])
+        self.assertEqual(model["billing_tier_status"], "trial")
+        self.assertIn("prototyping", model["billing_note"].lower())
         route = _route_for(
             {
                 "id": "nvidia", "label": "NVIDIA NIM", "kind": "direct",
