@@ -385,6 +385,8 @@ object LinuxRuntimeManager {
     @Volatile
     private var setupInProgress = false
     private var bridgeProcess: Process? = null
+    private val mikaLauncherLock = Any()
+    private var mikaSandboxLauncher: MikaSandboxLauncher? = null
     private var appContext: Context? = null
     private val bridgeTokenLock = Any()
     private val bridgeTokenFileName = "content-studio-bridge.token"
@@ -1189,7 +1191,10 @@ object LinuxRuntimeManager {
                 val debianRootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
                 if (hasMikaDebianRuntime(context)) {
                     appendLog("[runtime] Starting the authenticated Bridge inside Debian through Mika mikarun/PRoot.")
-                    DebianBridgeRuntime(context, MikaSandboxLauncher(context)).start(
+                    val launcher = synchronized(mikaLauncherLock) {
+                        mikaSandboxLauncher ?: MikaSandboxLauncher(context).also { mikaSandboxLauncher = it }
+                    }
+                    DebianBridgeRuntime(context, launcher).start(
                         rootfs = debianRootfs,
                         persistentHome = File(paths.homeDir),
                         bridgeToken = bridgeAuthToken(context),
