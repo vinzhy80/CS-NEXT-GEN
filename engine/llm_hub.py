@@ -405,16 +405,17 @@ def _raise_for_http(provider: str, exc: "urllib.error.HTTPError") -> None:
 
 
 def _post_json(provider: str, url: str, headers: Dict[str, str],
-               payload: Dict[str, Any], timeout: float = 180.0) -> Dict[str, Any]:
+               payload: Dict[str, Any], timeout: float = 180.0,
+               model: str = "") -> Dict[str, Any]:
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            ut.update_from_headers(provider, _headers_to_dict(resp.headers))
+            ut.update_from_headers(provider, _headers_to_dict(resp.headers), model=model)
             body = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         try:
-            ut.update_from_headers(provider, _headers_to_dict(exc.headers))
+            ut.update_from_headers(provider, _headers_to_dict(exc.headers), model=model)
         except Exception:
             pass
         _raise_for_http(provider, exc)
@@ -455,7 +456,8 @@ def _raise_if_stream_error(provider: str, event: Dict[str, Any]) -> None:
 
 def _post_sse(provider: str, url: str, headers: Dict[str, str],
               payload: Dict[str, Any], timeout: float = 300.0,
-              terminal_check: Optional[Callable[[Dict[str, Any]], bool]] = None):
+              terminal_check: Optional[Callable[[Dict[str, Any]], bool]] = None,
+              model: str = ""):
     """Baca SSE, teruskan heartbeat provider, dan tolak EOF tanpa terminal event."""
     data = json.dumps(payload).encode("utf-8")
     send_headers = dict(headers)
@@ -465,7 +467,7 @@ def _post_sse(provider: str, url: str, headers: Dict[str, str],
         resp = urllib.request.urlopen(req, timeout=timeout)
     except urllib.error.HTTPError as exc:
         try:
-            ut.update_from_headers(provider, _headers_to_dict(exc.headers))
+            ut.update_from_headers(provider, _headers_to_dict(exc.headers), model=model)
         except Exception:
             pass
         _raise_for_http(provider, exc)
@@ -473,7 +475,7 @@ def _post_sse(provider: str, url: str, headers: Dict[str, str],
         raise HubError(0, f"Koneksi gagal: {exc}", provider)
     with resp:
         try:
-            ut.update_from_headers(provider, _headers_to_dict(resp.headers))
+            ut.update_from_headers(provider, _headers_to_dict(resp.headers), model=model)
         except Exception:
             pass
         ctype = str(resp.headers.get("content-type") or "").lower()
@@ -730,7 +732,8 @@ def _parse_tool_call_arguments(raw_args: Any, provider: str, tool_name: str) -> 
     return arguments
 
 def _stream_openai(url: str, headers: Dict[str, str], payload: Dict[str, Any],
-                   provider: str, on_delta: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+                   provider: str, on_delta: Optional[Callable[[str], None]] = None,
+                   model: str = "") -> Dict[str, Any]:
     cleaner = _StreamCleaner()
     content_parts: List[str] = []
     reasoning_parts: List[str] = []
@@ -748,7 +751,7 @@ def _stream_openai(url: str, headers: Dict[str, str], payload: Dict[str, Any],
             except Exception:
                 pass
 
-    for event in _post_sse(provider, url, headers, payload):
+    for event in _post_sse(provider, url, headers, payload, model=model):
         model = str(event.get("model") or model)
         usage = event.get("usage") or {}
         if usage:
@@ -1865,11 +1868,11 @@ def direct_chat(provider: str, model: str, handoff: Dict[str, Any], user_prompt:
                     parsed = _stream_gemini(url, headers, payload, on_delta=on_delta)
                 else:
                     payload["stream"] = True
-                    parsed = _stream_openai(url, headers, payload, provider, on_delta=on_delta)
+                    parsed = _stream_openai(url, headers, payload, provider, on_delta=on_delta, model=model)
             else:
                 url, headers = _endpoint(provider, model, cfg)
                 data = _post_json(provider, url, headers, payload,
-                                   timeout=request_timeout)
+                                   timeout=request_timeout, model=model)
                 if provider == "gemini":
                     parsed = _parse_gemini_response(data)
                 else:
@@ -2790,7 +2793,9 @@ def run_agent_turn(
                     if exc.retry_after:
                         ut.mark_retry_after(pid, exc.retry_after)
                     elif exc.status == 429:
-                        ut.mark_retry_after(pid, 60)
+                        # Groq rate limits are model-scoped; do not cool down
+                        # every other available model in the same account.
+                        ut.mark_retry_after(pid, 60, model=mid)
                     elif exc.status in (401, 403):
                         # Kredensial ditolak: cooldown 15 menit atau sampai tes manual sukses.
                         ut.mark_retry_after(pid, 900)
