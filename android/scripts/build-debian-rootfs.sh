@@ -37,7 +37,7 @@ mkdir -p "$OUT_DIR" "$ROOTFS"
 sudo debootstrap \
   --arch=arm64 \
   --variant=minbase \
-  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,nodejs,npm,procps,python3,python3-pip,python3-venv,sed,tar,unzip,xz-utils \
+  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,procps,python3,python3-pip,python3-venv,sed,tar,unzip,xz-utils \
   "$DEBIAN_SUITE" "$ROOTFS" "$DEBIAN_MIRROR"
 
 # Configure only the guest's baseline. Android-specific mounts, DNS and
@@ -56,8 +56,6 @@ sudo chroot "$ROOTFS" /bin/bash -euc '
   test "$(dpkg --print-architecture)" = "arm64"
   python3 -c "import json, ssl, sqlite3, ctypes; print(\"python-ok\")"
   python3 -m pip --version
-  node --version
-  npm --version
   git --version
   ffmpeg -hide_banner -version >/dev/null
   ffprobe -hide_banner -version >/dev/null
