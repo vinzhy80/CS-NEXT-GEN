@@ -687,7 +687,9 @@ private fun StudioSessionDetail(
                             Text("COPILOT STUDIO", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary, letterSpacing = 0.7.sp)
                             Text("Instruksi langsung ke timeline dan aset", fontSize = 10.sp, color = colors.textMuted, modifier = Modifier.padding(top = 2.dp))
                         }
-                        TextButton(onClick = { activePane = "chat" }) { Text("Riwayat chat") }
+                        if (!integratedConversation) {
+                            TextButton(onClick = { activePane = "chat" }) { Text("Riwayat chat") }
+                        }
                     }
                     messages.lastOrNull { it.optString("role") == "assistant" }?.let { latest ->
                         Text(
