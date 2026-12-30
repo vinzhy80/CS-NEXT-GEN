@@ -66,8 +66,8 @@ def build_agent_context(
     """Build agent context from one Workspace and one of its Projects."""
     if not isinstance(current_instruction, str) or not current_instruction.strip():
         raise WorkspaceError("Instruksi pengguna wajib diisi")
-    if agent_interface not in {"chat", "mcp"}:
-        raise WorkspaceError("agent_interface harus chat atau mcp")
+    if agent_interface not in {"chat", "mcp", "studio"}:
+        raise WorkspaceError("agent_interface harus chat, mcp, atau studio")
     if isinstance(max_chars, bool) or not isinstance(max_chars, int) or not 2_000 <= max_chars <= MAX_CONTEXT_CHARS:
         raise WorkspaceError(f"Batas konteks harus 2000–{MAX_CONTEXT_CHARS} karakter")
 
@@ -518,7 +518,15 @@ def build_agent_context(
         },
     }
 
-    if agent_interface == "mcp":
+    if agent_interface == "studio":
+        interface_rules = (
+            "Kamu sedang berada di Studio editing yang terhubung ke Workspace/Conversation ini. "
+            "Gunakan konteks Workspace, DNA, brief, referensi, riset, knowledge, dan provenance sebagai konteks kerja baca-saja. "
+            "Untuk perubahan media/timeline, gunakan hanya tool Studio yang tersedia pada sesi aktif. "
+            "Jangan membuat/mengubah Workspace, Conversation, DNA, Research, atau menerbitkan konten dari Studio. "
+            "Jika materi belum ditransfer ke Studio, jelaskan aset/komposisi mana yang perlu dibawa melalui alur transfer resmi; jangan mengarang bahwa aset sudah tersedia. "
+        )
+    elif agent_interface == "mcp":
         interface_rules = (
             "Before creative work, use cs.get_context with the exact Workspace/Conversation IDs and current_instruction. "
             "Use only tools in the active scoped MCP catalog. discover candidate sources from limited public indexes; "
