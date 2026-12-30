@@ -44,3 +44,16 @@ destination is absent; it never overwrites an active destination.
 The CI workflow runs host tests, checks the Android ARM64 Rust target, and
 builds/packages the Android executable. A CI build is not a physical-device
 execution test.
+
+## Current Debian rootfs build input
+
+The current CI-built Debian Trixie ARM64 rootfs archive is 249,048,741 bytes,
+with an uncompressed footprint of 701,818,772 bytes. Its SHA-256 is
+`ceb01d17b748681fddb96adfcc1964d0c750a375a69becc31978089ad080525f`.
+It was produced by workflow
+[52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575)
+on source commit `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7`. The Actions
+artifact is temporary and is not a production download endpoint. Before the
+app can download this rootfs, publish a durable release asset and complete the
+Debian package redistribution/licence review; the installer must continue to
+require a checksum pinned in the signed APK/release metadata.
