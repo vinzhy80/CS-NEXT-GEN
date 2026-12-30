@@ -371,12 +371,18 @@ fun CsNextWorkspaceDetailsScreen(
                     onClick = {
                         scope.launch {
                             try {
-                                StudioRepository.createCsNextConversation(
+                                val created = StudioRepository.createCsNextConversation(
                                     workspaceId, conversationTitle.trim(), conversationBrief.trim()
                                 )
+                                val createdId = created?.optString("id").orEmpty()
                                 conversationTitle = ""
                                 conversationBrief = ""
                                 showCreateConversation = false
+                                if (createdId.isNotBlank()) {
+                                    onOpenChat(createdId)
+                                } else {
+                                    notice = "Conversation dibuat. Pilih dari daftar untuk membukanya."
+                                }
                             } catch (e: Exception) {
                                 error = e.message ?: "Conversation tidak dapat dibuat."
                             }
