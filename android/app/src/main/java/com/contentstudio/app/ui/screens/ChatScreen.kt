@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.contentstudio.app.runtime.ActionPlanCardData
 import com.contentstudio.app.runtime.ChatController
+import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.runtime.ChatMessageItem
 import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.ui.components.StudioMarkdownText
@@ -170,6 +171,19 @@ fun ChatScreen(
     val activeSessionId by ChatController.activeSessionId.collectAsState()
     val activeCsNextWorkspaceId by LinuxRuntimeManager.activeCsNextWorkspaceId.collectAsState()
     val activeCsNextConversationId by LinuxRuntimeManager.activeCsNextProjectId.collectAsState()
+    val workspaceSummaries by StudioRepository.csNextWorkspaces.collectAsState()
+    val conversationSummaries by StudioRepository.csNextConversations.collectAsState()
+    val activeWorkspaceLabel = workspaceSummaries.firstOrNull { it.id == activeCsNextWorkspaceId }?.name
+        ?: activeCsNextWorkspaceId.take(8)
+    val activeConversationLabel = conversationSummaries[activeCsNextWorkspaceId].orEmpty()
+        .firstOrNull { it.id == activeCsNextConversationId }?.title
+        ?: if (activeCsNextConversationId.isBlank()) "Workspace" else "Conversation"
+    LaunchedEffect(activeCsNextWorkspaceId) {
+        if (activeCsNextWorkspaceId.isNotBlank()) {
+            StudioRepository.refreshCsNextWorkspaces()
+            StudioRepository.refreshCsNextConversations(activeCsNextWorkspaceId)
+        }
+    }
     val visibleSessions = remember(sessions, activeCsNextWorkspaceId, activeCsNextConversationId) {
         sessions.filter { item ->
             if (activeCsNextWorkspaceId.isBlank()) {
@@ -352,31 +366,37 @@ fun ChatScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Active CS-next Workspace; opens its DNA and Project controls.
+            // Persistent context indicator: the Chat surface belongs to the selected Workspace Conversation.
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(MatteSurface)
                     .clickable(enabled = activeCsNextWorkspaceId.isNotBlank()) {
                         onOpenWorkspace(activeCsNextWorkspaceId)
                     }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(
-                    text = if (activeCsNextWorkspaceId.isNotBlank()) {
-                        "Workspace · ${activeCsNextWorkspaceId.take(8)}"
-                    } else {
-                        "Pilih Workspace"
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (activeCsNextWorkspaceId.isNotBlank()) TextPrimary else TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 150.dp)
-                )
+                Column(modifier = Modifier.widthIn(max = 205.dp)) {
+                    Text(
+                        text = if (activeCsNextWorkspaceId.isNotBlank()) activeWorkspaceLabel.ifBlank { "Workspace" } else "Chat umum",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (activeCsNextWorkspaceId.isNotBlank()) {
+                        Text(
+                            text = activeConversationLabel.ifBlank { "Conversation" },
+                            fontSize = 9.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
 
             // Right: New Chat & History (no border box)
