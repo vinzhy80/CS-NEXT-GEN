@@ -80,6 +80,8 @@ sudo find "$ROOTFS" -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
 
 sudo chroot "$ROOTFS" dpkg-query -W -f='${binary:Package}\t${Version}\n' |
   sort > "$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.packages.txt"
+sudo find "$ROOTFS/usr/share/doc" -type f -name copyright -printf '%P\n' |
+  sort > "$OUT_DIR/debian-${DEBIAN_SUITE}-arm64.copyright-files.txt"
 
 # Preserve symlinks, hardlinks, file modes and numeric ownership. Normalize
 # timestamps and gzip metadata for a stable, verifiable artifact.
