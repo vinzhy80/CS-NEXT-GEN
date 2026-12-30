@@ -95,6 +95,29 @@ class AgentServiceTests(unittest.TestCase):
 
         return open_request
 
+    def test_auto_agent_adapter_keeps_router_fallback_chain(self):
+        from engine.agent_service import HubModelAdapter
+
+        with patch("engine.provider_config.load_config", return_value={}), \
+             patch("engine.task_router.select_best_route", return_value={
+                 "provider": "groq",
+                 "model": "openai/gpt-oss-20b",
+                 "fallback_chain": [
+                     {"provider": "groq", "model": "openai/gpt-oss-120b"},
+                     {"provider": "groq", "model": "qwen/qwen3.8-27b"},
+                 ],
+             }), \
+             patch("engine.provider_config.is_configured", return_value=True), \
+             patch("engine.provider_config.resolve_key", return_value="test-key"), \
+             patch("engine.provider_config.get_model", return_value={"capabilities": {"tools": True}}):
+            adapter = HubModelAdapter(provider="auto")
+
+        self.assertEqual(adapter.routes, [
+            ("groq", "openai/gpt-oss-20b"),
+            ("groq", "openai/gpt-oss-120b"),
+            ("groq", "qwen/qwen3.8-27b"),
+        ])
+
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
         opener = self._opener([
             _openai_reply(tool_name="csnext_workspace", arguments={
