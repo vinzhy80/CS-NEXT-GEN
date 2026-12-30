@@ -3,6 +3,7 @@ package com.contentstudio.app.runtime
 import android.content.Context
 import android.system.Os
 import android.system.OsConstants
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -89,6 +90,16 @@ internal class ProotRuntimeLauncher(context: Context) {
     }
 
     private fun verifyBundledAssets() {
+        val manifestText = appContext.assets.open("$PROOT_ASSET_ROOT/manifest.json")
+            .bufferedReader()
+            .use { it.readText() }
+        val manifest = JSONObject(manifestText)
+        require(manifest.optString("system_linker") == "/system/bin/linker64")
+        require(manifest.optString("runpath") == "\$ORIGIN/../lib")
+        require(manifest.has("termux_app_dependency") && !manifest.optBoolean("termux_app_dependency")) {
+            "PRoot APK asset masih bergantung pada Termux"
+        }
+
         val checksumLines = appContext.assets.open("$PROOT_ASSET_ROOT/SHA256SUMS")
             .bufferedReader()
             .useLines { it.filter(String::isNotBlank).toList() }
