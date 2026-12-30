@@ -94,7 +94,22 @@ class StudioSessionTests(StudioBase):
             workspace["id"], conversation["id"], str(source_image),
             "Aset Conversation", asset_type="image",
         )
-        from engine.csnext_api import _internal_studio_asset_path
+        staged_upload = self.base / "incoming" / "picker-upload.png"
+        shutil.copy2(source_image, staged_upload)
+        from engine.csnext_api import _internal_import_conversation_media, _internal_studio_asset_path
+
+        upload_result = _internal_import_conversation_media({
+            "workspace_id": workspace["id"],
+            "conversation_id": conversation["id"],
+            "source_path": str(staged_upload),
+            "title": "Media dari picker",
+            "asset_type": "image",
+        })
+        self.assertEqual(upload_result["session_id"], session["id"])
+        self.assertIn(
+            upload_result["asset"]["id"],
+            [item["id"] for item in studio.list_studio_assets(session["id"])],
+        )
 
         resolved = _internal_studio_asset_path({
             "studio_id": session["id"],
