@@ -27,7 +27,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 ## Progress summary
 - WS1 audit/architecture: baseline full test suite PASS (597 tests), architecture correction ongoing (Conversation model implemented; Debian rootfs gap remains).
 - WS2 Workspace/Conversation: backend domain, bridge, Chat tool, JS routes and Android Conversation UI implemented. Android compile NOT VERIFIED locally.
-- WS3 runtime/agent orchestration: durable `AgentOrchestrator` run service with HubModelAdapter and scoped allowlisted tool implemented and unit-tested. Android Chat loop still uses the earlier llm_hub path (partial).
+- WS3 runtime/agent orchestration: PARTIAL — CS-next tool tasks in Android `llm_hub.py` invoke `agent_service.start_agent_run` and the durable `AgentOrchestrator`; ordinary chat remains direct-streaming, and unsupported provider/attachment paths use bounded fallback. Mocked-provider routing, tool handoff and durable persistence are covered by regression tests.
 - WS4 integrated Studio: PARTIAL — Android now exposes Studio from a selected Workspace Conversation; an authenticated API binds an editing session to that Conversation's existing backing project/assets/compositions, and integrated mode hides the duplicate editing Chat. Full timeline/media controls, render/QC lifecycle and end-to-end Android verification remain incomplete.
 - WS5/WS6: existing research/scraping/content-learning/production modules remain covered by existing tests; Conversation-scoped aliases connect them to the new model.
 - WS7: Python tests, compileall and JS syntax checks run locally. APK build/device/Debian runtime NOT VERIFIED in this environment.
@@ -50,7 +50,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 **Priority:** P0/P1  
 **Scope:** Integrate the Android Chat/runtime path with bounded agent execution, allowlisted tools, durable jobs, progress, cancellation, retry, recovery, provider routing and approval gates. Preserve loopback authentication and render worker lifecycle.  
 **Acceptance:** Real end-to-end tool execution from Android; safe scope enforcement; interruption/restart recovery; no arbitrary shell/path access; no silent paid routing.  
-**Status:** PARTIAL — durable agent run service and bridge actions pass mocked-provider tests; Android Chat loop is not yet migrated to it in this checkpoint.
+**Status:** PARTIAL — Android CS-next tool requests invoke the durable AgentOrchestrator through `llm_hub.py`; ordinary chat and unsupported provider/attachment paths remain on the direct hub path. Device/live-provider recovery and cancellation acceptance remain NOT VERIFIED.
 
 ### WS4 — Integrated Studio and professional editing
 **Priority:** P1  
