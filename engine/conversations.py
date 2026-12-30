@@ -447,23 +447,26 @@ def append_conversation_message(
 
 def list_conversation_messages(
     workspace_id: str, conversation_id: str, *,
-    limit: int = 100, since_seq: int = 0,
+    limit: int = 100, since_seq: int = 0, tail: bool = False,
 ) -> dict[str, Any]:
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
         raise WorkspaceError("limit harus berupa bilangan bulat 1–500")
     if isinstance(since_seq, bool) or not isinstance(since_seq, int) or since_seq < 0:
         raise WorkspaceError("since_seq harus berupa bilangan bulat >= 0")
+    if not isinstance(tail, bool):
+        raise WorkspaceError("tail harus berupa boolean")
     directory = _conversation_dir(workspace_id, conversation_id)
     record = _read_conversation(directory)
     if record.get("workspace_id") != workspace_id or record.get("id") != conversation_id.lower():
         raise WorkspaceError("Conversation tidak cocok dengan Workspace")
-    messages = [item for item in _read_messages(directory) if item.get("seq", 0) > since_seq]
-    selected = messages[:limit]
+    all_messages = _read_messages(directory)
+    messages = [item for item in all_messages if item.get("seq", 0) > since_seq]
+    selected = messages[-limit:] if tail else messages[:limit]
     return {
         "conversation_id": conversation_id,
         "messages": selected,
         "count": len(selected),
-        "total": len(_read_messages(directory)),
+        "total": len(all_messages),
         "last_seq": selected[-1]["seq"] if selected else since_seq,
         "has_more": len(messages) > len(selected),
     }
