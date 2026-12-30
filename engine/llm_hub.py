@@ -1131,6 +1131,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
             "AI tidak dapat mengubah status content menjadi approved; approval harus berasal dari aksi UI pengguna. "
             "AI juga tidak boleh menulis DNA Workspace; perubahan DNA hanya disimpan melalui UI Workspace."
+        "Untuk pekerjaan multi-langkah yang perlu berjalan lintas giliran atau menunggu persetujuan, gunakan start_agent_run dalam scope Workspace/Conversation aktif; pantau dengan list_agent_runs/get_agent_run dan lanjutkan dengan resume_agent_run bila statusnya membutuhkan kelanjutan. Jangan gunakan durable run untuk pertanyaan biasa atau tugas satu langkah. Jangan pernah menyetujui agent run sendiri; approval hanya boleh dilakukan pengguna melalui Inbox UI.\n"
         ),
         "parameters": {"type": "object", "properties": {
             "operation": {"type": "string", "enum": [
@@ -1154,7 +1155,9 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "build_edit_from_plan", "list_edits", "get_edit", "quality_check",
                 "submit_render", "list_render_jobs", "get_render", "cancel_render", "retry_render",
                 "create_content", "list_content", "get_content", "update_content",
-                "create_manual_publication_package", "list_exports", "create_archive_export"
+                "create_manual_publication_package", "list_exports", "create_archive_export",
+                "start_agent_run", "list_agent_runs", "get_agent_run",
+                "resume_agent_run", "cancel_agent_run"
             ]},
             "workspace_id": {"type": "string"},
             "workspace_name": {"type": "string"},
@@ -1231,7 +1234,12 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "format": {"type": "string"},
             "language": {"type": "string"},
             "media_asset_ids": {"type": "array", "items": {"type": "string"}},
-            "platform_variants": {"type": "array", "items": {"type": "object"}}
+            "platform_variants": {"type": "array", "items": {"type": "object"}},
+            "prompt": {"type": "string"},
+            "run_id": {"type": "string"},
+            "provider": {"type": "string"},
+            "model": {"type": "string"},
+            "approved": {"type": "boolean"}
         }, "required": ["operation"], "additionalProperties": False}}},
 ]
 
