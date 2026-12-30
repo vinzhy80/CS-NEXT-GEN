@@ -2791,7 +2791,10 @@ def run_agent_turn(
             if isinstance(exc, HubError):
                 try:
                     if exc.retry_after:
-                        ut.mark_retry_after(pid, exc.retry_after)
+                        ut.mark_retry_after(
+                            pid, exc.retry_after,
+                            model=mid if exc.status == 429 else "",
+                        )
                     elif exc.status == 429:
                         # Groq rate limits are model-scoped; do not cool down
                         # every other available model in the same account.
