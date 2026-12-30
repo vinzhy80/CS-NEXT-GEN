@@ -43,6 +43,24 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Install Rust toolchain and Android target
+        run: |
+          rustup toolchain install 1.82.0 --profile minimal
+          rustup default 1.82.0
+          rustup target add aarch64-linux-android
+
+      - name: Build and stage the Debian installer helper
+        working-directory: android/runtime-helper
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          cargo build --locked --release --target aarch64-linux-android
+          "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" target/aarch64-linux-android/release/cs-runtime
+          mkdir -p ../app/src/main/assets/runtime
+          cp target/aarch64-linux-android/release/cs-runtime ../app/src/main/assets/runtime/cs-runtime-android-arm64
+          chmod 700 ../app/src/main/assets/runtime/cs-runtime-android-arm64
+
       - name: Build and validate ARM64 APK
         run: bash android/scripts/build-apk-local.sh
 
