@@ -747,41 +747,71 @@ object LinuxRuntimeManager {
                 _setupStage.value = 1
                 _setupMessage.value = "Menyiapkan sistem dasar Linux..."
                 val paths = BootstrapInstaller.getPaths(context)
-                if (hasMikaDebianRuntime(context)) {
-                    appendLog("[1/4] Mika Debian runtime terverifikasi; melewati bootstrap Termux.")
-                    if (!RuntimeSetupGate.runAfterConfirmedShutdown(::shutdownServerCleanly) {
+                if (hasMikaNativeRuntime(context)) {
+                    val installer = DebianRootfsInstaller(context)
+                    var rootfsActivated = false
+                    try {
+                        if (!RuntimeSetupGate.runAfterConfirmedShutdown(::shutdownServerCleanly) {}) {
+                            throw RuntimeException("Bridge lama belum dipastikan berhenti; aktivasi Debian dibatalkan.")
+                        }
+
+                        if (!hasMikaDebianRuntime(context)) {
+                            _setupStage.value = 1
+                            _setupMessage.value = "Mengunduh dan memverifikasi Debian ARM64..."
+                            appendLog("[1/4] Mengunduh Debian Trixie ARM64; checksum SHA-256 dipatok.")
+                            installer.downloadAndInstall { downloaded, total ->
+                                val percent = if (total > 0L) ((downloaded * 100L) / total).toInt() else 0
+                                _setupMessage.value = "Mengunduh Debian runtime: $percent%"
+                            }
+                            rootfsActivated = true
+                        } else {
+                            appendLog("[1/4] Debian rootfs v2 dan komponen native Mika terdeteksi.")
+                        }
+
                         val home = File(paths.homeDir)
                         if (!home.exists() && !home.mkdirs()) {
                             throw IllegalStateException("Tidak dapat menyiapkan home privat Debian.")
                         }
                         extractStudioCore(context, File(home, "ContentStudio").absolutePath)
                         File(home, "ContentStudio/workspaces").mkdirs()
-                    }) {
-                        throw RuntimeException("Bridge lama belum dipastikan berhenti; aktivasi Debian dibatalkan.")
-                    }
 
-                    _setupStage.value = 4
-                    _setupMessage.value = "Menyalakan Bridge pada Debian..."
-                    appendLog("[4/4] Menjalankan Bridge melalui Mika mikarun/PRoot.")
-                    if (!startBackgroundNodeServers(context, paths)) {
-                        throw RuntimeException("Bridge Debian gagal dimulai.")
-                    }
-                    var healthOk = false
-                    for (attempt in 1..20) {
-                        val health = refreshHealth()
-                        if (health != null && health.optString("status") == "ok") {
-                            healthOk = true
-                            break
+                        _setupStage.value = 4
+                        _setupMessage.value = "Menyalakan Bridge pada Debian..."
+                        appendLog("[4/4] Menjalankan Bridge melalui Mika mikarun/PRoot.")
+                        if (!startBackgroundNodeServers(context, paths)) {
+                            throw RuntimeException("Bridge Debian gagal dimulai.")
                         }
-                        delay(500)
+                        var healthOk = false
+                        for (attempt in 1..20) {
+                            val health = refreshHealth()
+                            if (health != null && health.optString("status") == "ok") {
+                                healthOk = true
+                                break
+                            }
+                            delay(500)
+                        }
+                        if (!healthOk) {
+                            throw RuntimeException("Bridge Debian pada port $BRIDGE_PORT tidak merespons.")
+                        }
+
+                        val previousRootfs = File(context.noBackupFilesDir, "debian-runtime/.rootfs.previous")
+                        if (previousRootfs.exists()) installer.finalizeAfterHealthCheck()
+                        rootfsActivated = false
+                        _isReady.value = true
+                        _setupMessage.value = "Runtime Debian & Bridge siap."
+                        appendLog("[OK] Setup Debian selesai. Bridge aktif di 127.0.0.1:$BRIDGE_PORT")
+                        return@launch
+                    } catch (error: Exception) {
+                        val previousRootfs = File(context.noBackupFilesDir, "debian-runtime/.rootfs.previous")
+                        if (previousRootfs.exists()) {
+                            runCatching { installer.rollback() }
+                                .onFailure { appendLog("[rollback-error] ${it.message}") }
+                        } else if (rootfsActivated) {
+                            runCatching { installer.recoverInterruptedActivation() }
+                                .onFailure { appendLog("[recovery-error] ${it.message}") }
+                        }
+                        throw error
                     }
-                    if (!healthOk) {
-                        throw RuntimeException("Bridge Debian pada port $BRIDGE_PORT tidak merespons.")
-                    }
-                    _isReady.value = true
-                    _setupMessage.value = "Runtime Debian & Bridge siap."
-                    appendLog("[OK] Setup Debian selesai. Bridge aktif di 127.0.0.1:$BRIDGE_PORT")
-                    return@launch
                 }
 
                 appendLog("[1/4] Memastikan Bridge lama berhenti sebelum setup pada ${paths.prefixDir}")
@@ -1191,13 +1221,20 @@ object LinuxRuntimeManager {
         return !isProcessAlive(proc)
     }
 
+    private fun hasMikaNativeRuntime(context: Context): Boolean {
+        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
+        return listOf("libmikarun.so", "libproot.so", "libproot_loader.so").all { name ->
+            File(nativeDir, name).let { it.isFile && it.canExecute() }
+        }
+    }
+
     private fun hasMikaDebianRuntime(context: Context): Boolean {
         val rootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
-        val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-        return rootfs.isDirectory && File(rootfs, "etc/os-release").isFile &&
-            listOf("libmikarun.so", "libproot.so", "libproot_loader.so").all { name ->
-                File(nativeDir, name).let { it.isFile && it.canExecute() }
-            }
+        return hasMikaNativeRuntime(context) &&
+            rootfs.isDirectory &&
+            File(rootfs, "etc/os-release").isFile &&
+            listOf("usr/bin/node", "usr/bin/python3", "usr/bin/yt-dlp", "usr/bin/ffmpeg")
+                .all { File(rootfs, it).canExecute() }
     }
 
     private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
