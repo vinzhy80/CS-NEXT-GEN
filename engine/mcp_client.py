@@ -28,6 +28,9 @@ import urllib.error
 from typing import Dict, Any, List, Optional, Tuple
 from engine.runtime import get_root_dir
 
+MAX_MCP_RESPONSE_BYTES = 1_000_000
+MAX_MCP_TOOL_OUTPUT_CHARS = 32_000
+MAX_MCP_TOOLS_PER_SERVER = 64
 _MCP_TOOL_NAME_MAP: Dict[str, Tuple[str, str]] = {}
 
 
@@ -144,7 +147,9 @@ def _send_jsonrpc(url: str, headers: Dict[str, str], method: str, params: Option
     )
 
     with urllib.request.urlopen(req, timeout=8) as resp:
-        resp_bytes = resp.read()
+        resp_bytes = resp.read(MAX_MCP_RESPONSE_BYTES + 1)
+        if len(resp_bytes) > MAX_MCP_RESPONSE_BYTES:
+            raise ValueError(f"MCP response exceeds {MAX_MCP_RESPONSE_BYTES} byte limit")
         resp_text = resp_bytes.decode("utf-8")
 
         # Jika server merespons dalam format SSE (data: {...})
@@ -193,6 +198,8 @@ def get_server_tools(server_name: str, server_info: Dict[str, Any], include_anno
         converted_tools = []
 
         for t in tools_raw:
+            if len(converted_tools) >= MAX_MCP_TOOLS_PER_SERVER:
+                break
             raw_name = t.get("name", "")
             if not raw_name:
                 continue
@@ -305,9 +312,13 @@ def call_tool(server_name: str, tool_name: str, arguments: Optional[Dict[str, An
                     "Gunakan klien MCP yang mendukung image/audio untuk inspeksi multimodal.]"
                 )
             joined = "\n".join(texts)
+            if len(joined) > MAX_MCP_TOOL_OUTPUT_CHARS:
+                joined = joined[:MAX_MCP_TOOL_OUTPUT_CHARS] + "\n[Output dipotong oleh adapter: batas ukuran hasil MCP tercapai.]"
             return ("[ERR MCP] " if res_obj.get("isError") is True else "") + joined
 
         encoded = json.dumps(res_obj, ensure_ascii=False)
+        if len(encoded) > MAX_MCP_TOOL_OUTPUT_CHARS:
+            encoded = encoded[:MAX_MCP_TOOL_OUTPUT_CHARS] + "\n[Output dipotong oleh adapter: batas ukuran hasil MCP tercapai.]"
         return "[ERR MCP] " + encoded if res_obj.get("isError") is True else encoded
 
     except (urllib.error.URLError, TimeoutError, OSError) as e:
