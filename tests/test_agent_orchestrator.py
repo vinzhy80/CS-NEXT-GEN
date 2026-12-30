@@ -1,5 +1,6 @@
 import json
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -78,6 +79,34 @@ class AgentOrchestratorTests(unittest.TestCase):
         agent = AgentOrchestrator(self.store, lambda m, t: {"type": "final", "content": "x"})
         cancelled = agent.cancel(run.run_id)
         self.assertEqual(cancelled.status, "cancelled")
+
+    def test_concurrent_resume_does_not_execute_model_twice(self):
+        entered = threading.Event()
+        release = threading.Event()
+        calls = []
+        def model(messages, tools):
+            calls.append(1)
+            entered.set()
+            self.assertTrue(release.wait(3))
+            return {"type": "final", "content": "once"}
+        agent = AgentOrchestrator(self.store, model)
+        now = time.time()
+        run = AgentRun("c2e1d2a8-7b4c-4e9d-9a5c-2d3f4a5b6c7d", "workspace-a", None,
+                       "running", "test", now, now)
+        self.store.save(run)
+        results = []
+        first = threading.Thread(target=lambda: results.append(agent.resume(run.run_id)))
+        second = threading.Thread(target=lambda: results.append(agent.resume(run.run_id)))
+        first.start()
+        self.assertTrue(entered.wait(2))
+        second.start()
+        release.set()
+        first.join(3)
+        second.join(3)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([item.status for item in results], ["completed", "completed"])
 
     def test_workspace_scoped_listing(self):
         agent = AgentOrchestrator(self.store, lambda m, t: {"type": "final", "content": "x"})
