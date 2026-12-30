@@ -57,7 +57,6 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
     blocked = (
         "shell", "terminal", "filesystem", "file_system", "run_command",
         "execute_command", "run_code", "powershell", "bash", "python_exec",
-        "inspect_reference_media", "save_reference_media_analysis",
         "arbitrary command", "execute command", "run arbitrary code",
     )
     result: dict[str, dict[str, Any]] = {}
@@ -294,6 +293,47 @@ def _normalize_remote_tool_calls(
         call["validation_error"] = validation_error
     return parsed
 
+
+def _decode_mcp_media_envelope(content: str) -> dict[str, Any] | None:
+    """Decode only the explicit bounded envelope emitted by the MCP client."""
+    if not isinstance(content, str) or not content.startswith('{"__cs_mcp_content__"'):
+        return None
+    try:
+        value = json.loads(content)
+    except (TypeError, ValueError):
+        return None
+    blocks = value.get("__cs_mcp_content__") if isinstance(value, dict) else None
+    if not isinstance(blocks, list) or not blocks:
+        return None
+    clean = []
+    for block in blocks:
+        if not isinstance(block, dict) or block.get("type") not in {"image", "audio"}:
+            continue
+        data, mime = block.get("data"), str(block.get("mimeType") or "").lower()
+        if not isinstance(data, str) or not data:
+            continue
+        if block["type"] == "image" and mime in {"image/jpeg", "image/png", "image/webp", "image/gif"} and len(data) <= 500_000:
+            clean.append({"type": "image", "mimeType": mime, "data": data})
+        elif block["type"] == "audio" and mime in {"audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4"} and len(data) <= 5_600_000:
+            clean.append({"type": "audio", "mimeType": mime, "data": data})
+    if not clean:
+        return None
+    return {"blocks": clean, "text": str(value.get("text") or "")[:100_000], "isError": value.get("isError") is True}
+
+
+def _provider_media_capabilities(provider: str, model: str, cfg: dict[str, Any]) -> tuple[bool, bool]:
+    """Return explicit image/audio support; never silently downgrade media to text."""
+    if provider == "gemini":
+        return True, True
+    try:
+        from engine import provider_config as pc
+        info = pc.get_model(provider, model, cfg)
+        caps = info.get("capabilities") if isinstance(info, dict) else None
+        if not isinstance(caps, dict):
+            return False, False
+        return (caps.get("vision") is True or caps.get("images") is True, caps.get("audio_input") is True or caps.get("audio") is True)
+    except Exception:
+        return False, False
 
 class HubModelAdapter:
     """One-call model adapter backed by the existing configured provider hub."""
