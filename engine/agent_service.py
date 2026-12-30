@@ -315,7 +315,21 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
         if not isinstance(args, dict):
             raise ValueError("Argumen pencarian media harus berupa objek JSON")
         from engine import llm_hub
-        # Reuse the same validated media provider pipeline used by ordinary Chat.
+        # Generic media discovery fans out across all supported asset families;
+        # never let an unspecified request silently degrade to video-only search.
+        media_type = str(args.get("media_type") or "video").strip().lower()
+        if media_type == "auto":
+            results = {}
+            for family in ("video", "photo", "audio"):
+                payload = dict(args)
+                payload["media_type"] = family
+                try:
+                    results[family] = llm_hub._execute_tool(
+                        "search_stock_media", payload, workspace_id,
+                    )
+                except Exception as exc:
+                    results[family] = f"[ERR] {family}: {str(exc)[:240]}"
+            return json.dumps(results, ensure_ascii=False)
         return llm_hub._execute_tool("search_stock_media", args, workspace_id)
 
     return [

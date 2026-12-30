@@ -191,6 +191,30 @@ class AgentServiceTests(unittest.TestCase):
                 messages = [{"role": "user", "content": prompt}]
                 self.assertEqual(agent_service._required_media_search_type(messages), expected)
 
+    def test_generic_media_search_fans_out_to_video_photo_and_audio(self):
+        tools = agent_service._build_tools(self.workspace["id"], "")
+        search = next(item for item in tools if item.name == "search_stock_media")
+        with patch(
+            "engine.llm_hub._execute_tool",
+            side_effect=lambda name, args, workspace: f"{args['media_type']} results",
+        ) as execute:
+            result = search.handler({
+                "query": "creative assets",
+                "media_type": "auto",
+                "source": "auto",
+                "limit": 3,
+            })
+        self.assertEqual(
+            [call.args[1]["media_type"] for call in execute.call_args_list],
+            ["video", "photo", "audio"],
+        )
+        decoded = json.loads(result)
+        self.assertEqual(decoded, {
+            "video": "video results",
+            "photo": "photo results",
+            "audio": "audio results",
+        })
+
     def test_agent_tool_rejects_cross_workspace_scope(self):
         other = create_workspace("Other WS")
         opener = self._opener([
