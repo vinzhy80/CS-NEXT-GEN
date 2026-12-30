@@ -109,9 +109,23 @@ internal object EngineProjectImporter {
     }
 
     private fun atomicWrite(destination: File, content: String) {
-        val root = File(destination.parentFile, "").canonicalFile
-        check(root.exists() || root.mkdirs()) { "Direktori arsip impor tidak dapat dibuat" }
-        require(root.isDirectory && !root.isSymbolicLink()) { "Direktori arsip impor tidak aman" }
+        val parent = destination.parentFile?.absoluteFile
+            ?: error("Direktori arsip impor tidak valid")
+        val importRoot = parent.parentFile
+            ?: error("Direktori induk arsip impor tidak valid")
+        check(importRoot.exists() || importRoot.mkdirs()) {
+            "Direktori arsip impor tidak dapat dibuat"
+        }
+        require(!java.nio.file.Files.isSymbolicLink(importRoot.toPath())) {
+            "Direktori induk arsip impor tidak aman"
+        }
+        check(parent.exists() || parent.mkdirs()) {
+            "Direktori Workspace arsip impor tidak dapat dibuat"
+        }
+        require(!java.nio.file.Files.isSymbolicLink(parent.toPath())) {
+            "Direktori Workspace arsip impor tidak aman"
+        }
+        val root = parent.canonicalFile
         val target = File(root, destination.name).canonicalFile
         require(target.parentFile == root) { "Path arsip impor tidak aman" }
         require(!target.exists()) { "Arsip impor sudah ada; tidak akan ditimpa" }
@@ -127,14 +141,6 @@ internal object EngineProjectImporter {
         }
     }
 
-    private fun File.isSymbolicLink(): Boolean =
-        try {
-            val path = toPath()
-            java.nio.file.Files.isSymbolicLink(path)
-        } catch (_: Exception) {
-            true
-        }
-
     private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
