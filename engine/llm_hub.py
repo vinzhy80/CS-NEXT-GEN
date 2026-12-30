@@ -958,18 +958,39 @@ def _csnext_context_block() -> str:
         if description:
             parts.append("Deskripsi Workspace: " + description[:600])
         dna = ws.get("dna") if isinstance(ws.get("dna"), dict) else {}
-        summary = {
-            key: dna[key] for key in (
-                "content_type", "aspect_ratio", "tone", "language", "visual_style_anchor",
-                "mechanics_summary", "pacing_profile", "sources_priority", "layout_pattern",
-                "audio_modality", "visual_continuity",
-            ) if dna.get(key)
-        }
-        if summary:
+        core_keys = (
+            "identity", "niche", "positioning", "audience",
+            "editorial_principles", "editorial_principle", "standards",
+            "content_standards", "boundaries",
+        )
+        creative_keys = (
+            "content_type", "aspect_ratio", "tone", "language",
+            "visual_style_anchor", "visual_style", "mechanics_summary",
+            "pacing_profile", "sources_priority", "layout_pattern",
+            "audio_modality", "visual_continuity", "format_preferences",
+        )
+        nested_core = dna.get("core_dna") if isinstance(dna.get("core_dna"), dict) else (
+            dna.get("core") if isinstance(dna.get("core"), dict) else {}
+        )
+        nested_creative = dna.get("creative_dna") if isinstance(dna.get("creative_dna"), dict) else (
+            dna.get("creative") if isinstance(dna.get("creative"), dict) else {}
+        )
+        core = nested_core or {key: dna[key] for key in core_keys if dna.get(key)}
+        creative = nested_creative or {key: dna[key] for key in creative_keys if dna.get(key)}
+        consumed = set(core_keys) | set(creative_keys) | {"core", "core_dna", "creative", "creative_dna"}
+        other = {key: value for key, value in dna.items() if key not in consumed and value not in (None, "", [], {})}
+        if core:
             parts.append(
-                "DNA Workspace (preferensi, bukan aturan mutlak): "
-                + json.dumps(summary, ensure_ascii=False)[:1200]
+                "CORE DNA WORKSPACE (identitas, niche, positioning, audiens, prinsip editorial, standar, batasan; jangan ubah tanpa persetujuan): "
+                + json.dumps(core, ensure_ascii=False)[:2200]
             )
+        if creative:
+            parts.append(
+                "CREATIVE DNA WORKSPACE (preferensi kreatif yang fleksibel, bukan preset wajib): "
+                + json.dumps(creative, ensure_ascii=False)[:2200]
+            )
+        if other:
+            parts.append("Konteks DNA Workspace tambahan: " + json.dumps(other, ensure_ascii=False)[:1000])
     except Exception:
         parts.append("Workspace CS-next aktif (ID " + ws_id + ")")
     conv_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
@@ -1012,6 +1033,9 @@ def _base_system_prompt(mode: str = "director") -> str:
         "Untuk Workspace CS-next, gunakan tool csnext_workspace dan ID Workspace/Conversation yang tepat. Conversation adalah unit kerja durable di dalam Workspace; gunakan list_conversations/create_conversation dan conversation_id. Sebelum mengembangkan konsep, naskah, atau produksi, ambil get_agent_context agar DNA, brief, referensi, riset, knowledge, aset, dan provenance menjadi konteks. Jangan mencampur data Workspace CS-next dengan folder Workspace legacy.\n"
         "Analisis referensi untuk mengambil teknik dan pola, lalu buat karya orisinal; jangan menyalin ekspresi atau mengulang topik referensi secara otomatis.\n"
         "Jangan memaksakan tahapan, format jawaban, checklist, approval, atau prosedur internal yang tidak diperlukan. Persetujuan akhir tetap diperlukan sebelum publikasi eksternal.\n"
+        "Jangan gunakan template jawaban generik, pembuka/penutup baku, atau checklist berulang. Pilih bentuk respons berdasarkan tujuan, konteks, dan hasil yang benar-benar diminta.\n"
+        "Jika pengguna meminta tindakan atau hasil, kerjakan dengan tool yang tersedia alih-alih berhenti pada rencana atau penjelasan. Jangan mengulang brief atau memberi daftar opsi generik kecuali diminta.\n"
+        "Koreksi dan penolakan terbaru pengguna adalah constraint aktif berprioritas tinggi: ubah pendekatan dan jangan mengulangi pola yang sudah ditolak. Jangan meminta ulang informasi yang sudah ada di riwayat atau Workspace.\n"
         "Jika metode gagal, evaluasi hasil dan coba alternatif yang masuk akal. Jangan mengarang hasil atau status.\n"
         "Jaga data, kredensial, dan batas Workspace. Jangan melakukan biaya berbayar tanpa persetujuan; jangan fallback berbayar diam-diam.\n"
         "Untuk run_studio_cli, gunakan schema tool yang tersedia dan kirim setiap token CLI sebagai item argv terpisah.\n"
