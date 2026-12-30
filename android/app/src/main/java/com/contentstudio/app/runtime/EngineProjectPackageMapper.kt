@@ -141,4 +141,74 @@ internal object EngineProjectPackageMapper {
         }.trim(),
         agentPresets = "Diimpor dari Content Studio Web; DNA lengkap tersimpan di source/web-import.json",
     )
+
+    /** Workspace DNA stores provenance separately from editable Core/Creative DNA. */
+    fun toWorkspaceDna(source: EngineProjectPackage): JSONObject = JSONObject().apply {
+        put("source_import", JSONObject().apply {
+            put("application", "Content Studio Web")
+            put("schema_version", EngineProjectPackageContract.SCHEMA_VERSION)
+            put("exported_at", source.exportedAt)
+            put("source_workspace_id", source.sourceWorkspaceId)
+            put("source_workspace_name", source.sourceWorkspaceName)
+            put("source_workspace_summary", source.sourceWorkspaceSummary)
+            put("source_dna_profile", source.sourceDnaProfile)
+            put("source_project_id", source.sourceProjectId)
+            put("project_id", source.projectId)
+            put("project_name", source.projectName)
+            put("project_brief", source.projectBrief)
+            put("references", JSONArray(source.references))
+            put("plan", JSONObject().apply {
+                put("aspect_ratio", source.plan.aspectRatio)
+                put("estimated_duration_seconds", source.plan.estimatedDurationSeconds)
+                put("summary", source.plan.summary)
+                put("assumptions", JSONArray(source.plan.assumptions))
+                put("scenes", JSONArray().apply {
+                    source.plan.scenes.forEach { scene ->
+                        put(JSONObject().apply {
+                            put("id", scene.id)
+                            put("title", scene.title)
+                            put("purpose", scene.purpose)
+                            put("visual_direction", scene.visualDirection)
+                            put("narration_intent", scene.narrationIntent)
+                            put("duration_seconds", scene.durationSeconds)
+                        })
+                    }
+                })
+                put("video_settings", source.plan.videoSettings?.let { settings ->
+                    JSONObject().apply {
+                        put("camera_style", settings.cameraStyle)
+                        put("lens", settings.lens)
+                        put("camera_movement", settings.cameraMovement)
+                        put("lighting", settings.lighting)
+                        put("frame_rate", settings.frameRate)
+                    }
+                } ?: JSONObject.NULL)
+            })
+        })
+    }
+
+    /** Human-readable handoff brief; the exact original package is retained separately. */
+    fun buildConversationBrief(source: EngineProjectPackage): String = buildString {
+        appendLine("Impor production plan dari Content Studio Web.")
+        appendLine("Project: ${source.projectName}")
+        appendLine("Brief: ${source.projectBrief}")
+        appendLine("Workspace sumber: ${source.sourceWorkspaceName}")
+        appendLine("DNA sumber: ${source.sourceDnaProfile}")
+        appendLine("Ringkasan: ${source.plan.summary}")
+        appendLine("Format: video ${source.plan.aspectRatio}, ${source.plan.estimatedDurationSeconds} detik")
+        appendLine()
+        appendLine("Scene plan (arahan, bukan naskah final):")
+        source.plan.scenes.forEachIndexed { index, scene ->
+            appendLine("${index + 1}. ${scene.title} (${scene.durationSeconds}s)")
+            appendLine("Tujuan: ${scene.purpose}")
+            appendLine("Visual: ${scene.visualDirection}")
+            appendLine("Intent narasi: ${scene.narrationIntent}")
+        }
+        appendLine()
+        appendLine("Referensi:")
+        source.references.forEach { appendLine("- $it") }
+        appendLine()
+        appendLine("Catatan: paket .csproject asli disimpan utuh sebagai arsip impor lokal. Scene plan tidak otomatis dianggap sebagai naskah final atau aset visual.")
+    }.trim().take(7_900)
+
 }
