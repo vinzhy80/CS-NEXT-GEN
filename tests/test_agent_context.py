@@ -349,6 +349,19 @@ class AgentContextTests(unittest.TestCase):
                 current_instruction="Jangan bocorkan konteks.",
             )
 
+    def test_agent_instructions_use_conversation_not_project_as_user_concept(self):
+        result = build_agent_context(
+            self.workspace_id,
+            self.project_id,
+            current_instruction="Continue this Conversation.",
+        )
+        prompt = result["system_prompt"]
+        self.assertIn("Workspace/Conversation IDs", prompt)
+        self.assertIn("Conversation brief/overrides", prompt)
+        self.assertIn("conversation_id", prompt)
+        self.assertNotIn("Workspace/Project IDs", prompt)
+        self.assertNotIn("brief Project", prompt)
+
     def test_context_does_not_force_script_or_scene_pipeline(self):
         result = build_agent_context(
             self.workspace_id,
