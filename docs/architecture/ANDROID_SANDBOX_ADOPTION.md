@@ -58,3 +58,8 @@ Reference source commit: `b524369f11a7f215c864af778e7ebbad8d71a4cd` (Mika main, 
 - Callback bridge validates peer UID and one-time token, rejects oversized/malformed requests, rate-limits progress, and closes/cancels work at run end.
 - Device tests cover process cleanup, network isolation, workspace confinement, symlink escape, host-socket access, and Android 13/API 33 ARM64 behavior.
 - Main Chat/Conversation and Studio continue to work through the new bridge before Node is removed.
+
+
+## Concat source review (2026-12-31)
+
+The candidate was inspected directly at upstream commit `09ec953ff2f3f3659065399c3db1dceb04acd150` (workspace version 0.2.15). The Android Kotlin/Compose shell calls a Rust `concat-mobile` cdylib through UniFFI; the crate itself explicitly describes this mobile path as a spike. Its debug build can fall back to `FakeEngineBridge`, whose preview/export are not real editing. CS must require the native bridge and prove `isFake == false` before accepting any result. The Free Licence 1.0 has a defined under-US$100,000 revenue condition, mandatory Powered By Concat attribution, no standalone engine/toolkit/API offering, and third-party obligations; the AGPL/commercial paths and FFmpeg/MPL/GPL/model/codec obligations remain distinct. A detailed source, licence, integration and device-test review is recorded in [CONCAT_ENGINE_ADOPTION_REVIEW.md](../audit/CONCAT_ENGINE_ADOPTION_REVIEW.md). Recommendation: bounded ARM64 technical spike only; no wholesale app/UI adoption and no distribution approval.
