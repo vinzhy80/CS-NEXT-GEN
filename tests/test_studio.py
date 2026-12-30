@@ -371,7 +371,7 @@ class StudioBridgeTests(StudioBase):
                        "studio.chat.message.append", "studio.chat.turn"):
             self.assertNotIn(action, CAPABILITIES["domain_operations"])
         self.assertTrue(CAPABILITIES["implemented"]["conversation_bound_studio"])
-        self.assertFalse(CAPABILITIES["implemented"]["standalone_studio_compatibility_api"])
+        self.assertFalse(CAPABILITIES["implemented"]["standalone_studio_product_surface"])
         self.assertFalse(CAPABILITIES["implemented"]["studio_workspace_transfer"])
         session = dispatch("studio.session.create", {"title": "Bridge Studio"})
         listed = dispatch("studio.session.list", {})
