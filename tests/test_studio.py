@@ -1,4 +1,4 @@
-"""Tests for standalone Studio sessions, transfer, editing and rendering."""
+"""Tests for Conversation-bound editing sessions, legacy migration and rendering."""
 from __future__ import annotations
 
 import json
@@ -73,6 +73,38 @@ class StudioSessionTests(StudioBase):
         self.assertEqual(updated["status"], "archived")
         with self.assertRaises(Exception):
             studio.get_studio_session("not-a-uuid")
+
+    def test_conversation_bound_session_uses_workspace_assets_and_timeline_in_place(self):
+        workspace = create_workspace("Integrated Workspace")
+        conversation = create_conversation(workspace["id"], "Integrated Conversation", "Brief produksi")
+        composition = create_edit_project(workspace["id"], conversation["id"], "Timeline Asli", {
+            "deliverable_type": "video",
+            "tracks": [],
+        })
+
+        session = studio.bind_studio_session_to_conversation(workspace["id"], conversation["id"])
+        again = studio.bind_studio_session_to_conversation(workspace["id"], conversation["id"])
+
+        self.assertEqual(session["id"], again["id"])
+        self.assertEqual(session["backing_scope"], "conversation")
+        self.assertEqual(session["backing_workspace_id"], workspace["id"])
+        self.assertEqual(session["backing_project_id"], conversation["id"])
+        self.assertEqual(
+            [item["id"] for item in studio.list_studio_compositions(session["id"])],
+            [composition["id"]],
+        )
+        created = studio.create_studio_composition(session["id"], "Edit Terintegrasi")
+        self.assertEqual(created["title"], "Edit Terintegrasi")
+        self.assertEqual(
+            {item["id"] for item in studio.list_studio_compositions(session["id"])},
+            {composition["id"], created["id"]},
+        )
+
+        bound = dispatch("studio.session.bind_conversation", {
+            "workspace_id": workspace["id"],
+            "conversation_id": conversation["id"],
+        })
+        self.assertEqual(bound["id"], session["id"])
 
     def test_editing_chat_persists_and_validates(self):
         session = studio.create_studio_session("Studio Chat")
