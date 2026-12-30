@@ -65,7 +65,6 @@ fun StudioScreen(
     val sessions by StudioRepository.studioSessions.collectAsState()
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<StudioSessionSummary?>(null) }
-    var initialSessionResolved by remember(initialSessionId) { mutableStateOf(initialSessionId.isNullOrBlank()) }
     var showCreate by remember { mutableStateOf(false) }
     var createTitle by remember { mutableStateOf("") }
     var createDescription by remember { mutableStateOf("") }
@@ -79,11 +78,9 @@ fun StudioScreen(
             val refreshed = StudioRepository.refreshStudioSessions()
             if (initialSessionId.isNullOrBlank()) {
                 selected = null
-                initialSessionResolved = true
             } else {
                 selected = refreshed.firstOrNull { it.id == initialSessionId }
                 if (selected == null) error = "Sesi Studio hasil transfer tidak ditemukan. Perbarui daftar Studio."
-                initialSessionResolved = true
             }
         } catch (e: Exception) {
             error = e.message ?: "Sesi Studio tidak dapat dimuat."
