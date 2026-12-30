@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -73,6 +74,8 @@ fun CsNextWorkspaceDetailsScreen(
     var dnaStandards by remember { mutableStateOf("") }
     var dnaCreative by remember { mutableStateOf("") }
     var transferTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
+    var deleteTarget by remember { mutableStateOf<CsNextConversationSummary?>(null) }
+    var deletingConversationId by remember { mutableStateOf<String?>(null) }
     var transferOutputs by remember { mutableStateOf<JSONObject?>(null) }
     var transferLoading by remember { mutableStateOf(false) }
     var transferError by remember { mutableStateOf<String?>(null) }
@@ -280,6 +283,7 @@ fun CsNextWorkspaceDetailsScreen(
                     conversation = conversation,
                     onOpen = { onOpenChat(conversation.id) },
                     onTransfer = { openTransfer(conversation) },
+                    onDelete = { deleteTarget = conversation },
                 )
             }
         }
@@ -470,6 +474,47 @@ fun CsNextWorkspaceDetailsScreen(
             },
         )
     }
+    if (deleteTarget != null) {
+        val target = deleteTarget!!
+        AlertDialog(
+            onDismissRequest = { if (deletingConversationId == null) deleteTarget = null },
+            title = { Text("Hapus Conversation?") },
+            text = {
+                Text(
+                    "“${target.title}” beserta pesan dan seluruh data kerja khusus Conversation ini akan dihapus permanen. Aset dan referensi bersama di Workspace tetap dipertahankan."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = deletingConversationId == null,
+                    onClick = {
+                        if (deletingConversationId != null) return@TextButton
+                        deletingConversationId = target.id
+                        scope.launch {
+                            try {
+                                StudioRepository.deleteCsNextConversation(workspaceId, target.id)
+                                notice = "Conversation berhasil dihapus."
+                                error = null
+                            } catch (e: Exception) {
+                                error = e.message ?: "Conversation gagal dihapus."
+                            } finally {
+                                deletingConversationId = null
+                                deleteTarget = null
+                            }
+                        }
+                    },
+                ) { Text(if (deletingConversationId == target.id) "Menghapus..." else "Hapus permanen") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = deletingConversationId == null,
+                    onClick = { deleteTarget = null },
+                ) { Text("Batal") }
+            },
+        )
+    }
+
+
 }
 
 @Composable
@@ -477,6 +522,7 @@ private fun CsNextConversationCard(
     conversation: CsNextConversationSummary,
     onOpen: () -> Unit,
     onTransfer: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val colors = StudioPalette.current
     Column(
@@ -502,7 +548,10 @@ private fun CsNextConversationCard(
                 fontSize = 9.sp,
                 color = colors.textSecondary,
             )
-            TextButton(onClick = onTransfer) { Text("Ke Studio") }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onTransfer) { Text("Ke Studio") }
+                TextButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = null); Text("Hapus") }
+            }
         }
     }
 }

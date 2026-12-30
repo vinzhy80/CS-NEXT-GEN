@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import tempfile
 import threading
@@ -23,6 +24,7 @@ from engine.projects import (
     PROJECT_STATUSES,
     create_project,
     get_project,
+    _project_dir,
     list_projects,
     update_project,
 )
@@ -329,6 +331,58 @@ def update_conversation(
     _write_conversation(directory, record)
     return record
 
+
+
+@serialized_update(lambda args, kwargs: _workspace_dir(args[0]) / ".conversations-delete.lock")
+def delete_conversation(workspace_id: str, conversation_id: str) -> dict[str, Any]:
+    """Permanently remove one Conversation and its private work tree.
+
+    Workspace-level library assets/references/accounts remain intact; only their
+    links to this Conversation are removed. Active render jobs block deletion.
+    """
+    directory = _conversation_dir(workspace_id, conversation_id)
+    record = _read_conversation(directory)
+    if record.get("workspace_id") != workspace_id or record.get("id") != conversation_id.lower():
+        raise WorkspaceError("Conversation tidak cocok dengan Workspace")
+    project_dir = _project_dir(workspace_id, conversation_id)
+
+    from engine import render_queue
+    from engine.workspace_library import list_project_reference_links, unlink_reference_from_project
+    from engine.workspace_accounts import list_project_account_links, unlink_account_from_project
+
+    with render_queue._QUEUE_LOCK:
+        active_jobs = [
+            job for job in render_queue.list_render_jobs(workspace_id, conversation_id, limit=100)
+            if job.get("status") in render_queue.ACTIVE_STATUSES
+        ]
+        if active_jobs:
+            raise WorkspaceError("Conversation tidak dapat dihapus saat render masih berjalan. Tunggu atau batalkan render terlebih dahulu.")
+
+        with _lock_for(directory):
+            reference_links = list_project_reference_links(workspace_id, conversation_id)
+            account_links = list_project_account_links(workspace_id, conversation_id)
+            for item in reference_links:
+                reference = item.get("reference") if isinstance(item, dict) else {}
+                reference_id = str((reference or {}).get("id") or "").strip()
+                if reference_id:
+                    unlink_reference_from_project(workspace_id, conversation_id, reference_id)
+            for item in account_links:
+                account = item.get("account") if isinstance(item, dict) else {}
+                account_id = str((account or {}).get("id") or "").strip()
+                if account_id:
+                    unlink_account_from_project(workspace_id, conversation_id, account_id)
+
+            # Both directories were resolved through symlink-safe domain helpers.
+            # shutil.rmtree does not follow symlinks found inside the work tree.
+            shutil.rmtree(project_dir)
+            shutil.rmtree(directory)
+
+    return {
+        "deleted": conversation_id.lower(),
+        "workspace_id": workspace_id,
+        "deleted_work_data": True,
+        "shared_workspace_assets_preserved": True,
+    }
 
 def _read_messages(directory: Path) -> list[dict[str, Any]]:
     path = directory / "messages.json"

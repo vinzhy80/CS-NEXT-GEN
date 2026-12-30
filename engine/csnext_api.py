@@ -53,6 +53,15 @@ def _internal_studio_asset_path(payload: dict) -> dict:
     return {"path": relative}
 
 
+
+def _internal_delete_conversation(payload: dict) -> dict:
+    """Authenticated UI-only destructive operation; not exposed as an agent tool."""
+    from engine.conversations import delete_conversation
+
+    workspace_id = str(payload.get("workspace_id") or "").strip()
+    conversation_id = str(payload.get("conversation_id") or "").strip()
+    return delete_conversation(workspace_id, conversation_id)
+
 def main() -> int:
     try:
         raw = sys.stdin.read(1_000_001)
@@ -64,6 +73,10 @@ def main() -> int:
         os.environ["CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER"] = "1"
         if payload.get("operation") == "internal_studio_asset_stream_path":
             parsed = _internal_studio_asset_path(payload)
+            print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
+            return 0
+        if payload.get("operation") == "internal_delete_conversation":
+            parsed = _internal_delete_conversation(payload)
             print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
             return 0
         from engine.csnext_tools import execute_csnext_tool

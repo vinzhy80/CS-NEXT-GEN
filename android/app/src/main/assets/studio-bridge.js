@@ -4782,6 +4782,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   const csNextConversationMatch = pathname.match(/^\/csnext\/workspaces\/([^/]+)\/conversations\/([^/]+)$/);
+  if (req.method === 'DELETE' && csNextConversationMatch) {
+    try {
+      const result = await runCsNextApi({
+        operation: 'internal_delete_conversation',
+        workspace_id: decodeURIComponent(csNextConversationMatch[1]),
+        conversation_id: decodeURIComponent(csNextConversationMatch[2]),
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal menghapus CS-next Conversation' });
+    }
+  }
+
   if (req.method === 'GET' && csNextConversationMatch) {
     try {
       const result = await runCsNextApi({

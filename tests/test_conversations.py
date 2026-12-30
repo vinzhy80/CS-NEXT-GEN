@@ -19,7 +19,7 @@ from engine.projects import create_project, get_project
 from engine.workspaces import WorkspaceError, create_workspace, update_workspace_dna
 from engine.conversations import (
     append_conversation_message, create_conversation, ensure_default_conversation,
-    get_conversation, list_conversation_messages, list_conversations,
+    get_conversation, list_conversation_messages, list_conversations, delete_conversation,
     migrate_legacy_projects, update_conversation,
 )
 
@@ -113,6 +113,38 @@ class ConversationPersistenceTests(unittest.TestCase):
         self.assertEqual(backing["status"], "research")
         with self.assertRaises(WorkspaceError):
             update_conversation(workspace["id"], conversation["id"], status="published")
+
+
+    def test_delete_conversation_removes_private_work_tree_and_preserves_workspace(self):
+        workspace = create_workspace("Conv Delete")
+        conversation = create_conversation(workspace["id"], "Delete Me", "Private work")
+        append_conversation_message(workspace["id"], conversation["id"], "user", "Hapus seluruh percakapan")
+        root = Path(self.temp.name) / "workspaces" / workspace["id"]
+        conversation_dir = root / "conversations" / conversation["id"]
+        project_dir = root / "projects" / conversation["id"]
+        self.assertTrue(conversation_dir.is_dir())
+        self.assertTrue(project_dir.is_dir())
+
+        result = delete_conversation(workspace["id"], conversation["id"])
+
+        self.assertEqual(result["deleted"], conversation["id"])
+        self.assertFalse(conversation_dir.exists())
+        self.assertFalse(project_dir.exists())
+        with self.assertRaises(WorkspaceError):
+            get_conversation(workspace["id"], conversation["id"])
+        # Listing may provision a fresh default Conversation, but must not
+        # resurrect the deleted ID or its history.
+        listed = list_conversations(workspace["id"])
+        self.assertNotIn(conversation["id"], [item["id"] for item in listed])
+        self.assertTrue((root / "workspace.json").is_file() or root.is_dir())
+
+    def test_delete_conversation_is_workspace_scoped(self):
+        first = create_workspace("Conv Delete A")
+        second = create_workspace("Conv Delete B")
+        conversation = create_conversation(first["id"], "A only")
+        with self.assertRaises(WorkspaceError):
+            delete_conversation(second["id"], conversation["id"])
+        self.assertEqual(get_conversation(first["id"], conversation["id"])["id"], conversation["id"])
 
     def test_legacy_projects_migrate_to_conversations_without_data_loss(self):
         workspace = create_workspace("Conv Legacy")

@@ -357,6 +357,17 @@ object StudioRepository {
         response.optJSONObject("result")
     }
 
+
+    suspend fun deleteCsNextConversation(workspaceId: String, conversationId: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.deleteBlocking(
+                "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}"
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            refreshCsNextConversations(workspaceId)
+            response.optJSONObject("result")
+        }
+
     suspend fun getConversationOutputs(workspaceId: String, conversationId: String): JSONObject? =
         withContext(Dispatchers.IO) {
             val response = StudioApiClient.getBlocking(
