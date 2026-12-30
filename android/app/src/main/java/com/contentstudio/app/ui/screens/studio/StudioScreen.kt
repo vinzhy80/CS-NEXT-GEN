@@ -289,6 +289,28 @@ private fun StudioSessionDetail(
         }
     }
 
+    fun sendEditingInstruction() {
+        val text = chatInput.trim()
+        if (text.isBlank() || sending) return
+        sending = true
+        error = null
+        status = null
+        scope.launch {
+            try {
+                val turn = StudioRepository.sendStudioChatTurn(session.id, text)
+                if (chatInput == text) chatInput = ""
+                val executed = turn?.optJSONArray("tool_steps")?.length() ?: 0
+                status = if (executed > 0) "$executed operasi Studio tercatat." else "Balasan editing tersimpan."
+                refresh()
+            } catch (e: Exception) {
+                error = e.message ?: "Chat editing gagal diproses. Coba lagi."
+                refresh()
+            } finally {
+                sending = false
+            }
+        }
+    }
+
     LaunchedEffect(session.id) { refresh() }
 
     LaunchedEffect(compositions) {
@@ -520,6 +542,51 @@ private fun StudioSessionDetail(
                 if (tracks.length() == 0) {
                     Text("Timeline masih kosong. Tambahkan track, lalu masukkan aset.", fontSize = 11.sp, color = colors.textSecondary)
                 }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("COPILOT STUDIO", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary, letterSpacing = 0.7.sp)
+                            Text("Instruksi langsung ke timeline dan aset", fontSize = 10.sp, color = colors.textMuted, modifier = Modifier.padding(top = 2.dp))
+                        }
+                        TextButton(onClick = { activePane = "chat" }) { Text("Riwayat chat") }
+                    }
+                    messages.lastOrNull { it.optString("role") == "assistant" }?.let { latest ->
+                        Text(
+                            latest.optString("content"),
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = colors.textSecondary,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = chatInput,
+                        onValueChange = { chatInput = it },
+                        enabled = !sending,
+                        label = { Text("Minta perubahan pada komposisi…") },
+                        minLines = 1,
+                        maxLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        enabled = chatInput.trim().isNotBlank() && !sending && !studioBusy,
+                        onClick = { sendEditingInstruction() },
+                    ) { Text(if (sending) "Memproses…" else "Kirim ke Copilot") }
+                }
                 for (trackIndex in 0 until tracks.length()) {
                     val track = tracks.optJSONObject(trackIndex) ?: continue
                     val trackId = track.optString("id")
@@ -745,27 +812,7 @@ private fun StudioSessionDetail(
             )
             TextButton(
                 enabled = chatInput.trim().isNotBlank() && !sending,
-                onClick = {
-                    val text = chatInput.trim()
-                    if (text.isBlank() || sending) return@TextButton
-                    sending = true
-                    error = null
-                    status = null
-                    scope.launch {
-                        try {
-                            val turn = StudioRepository.sendStudioChatTurn(session.id, text)
-                            if (chatInput == text) chatInput = ""
-                            val executed = turn?.optJSONArray("tool_steps")?.length() ?: 0
-                            status = if (executed > 0) "$executed operasi Studio tercatat." else "Balasan editing tersimpan."
-                            refresh()
-                        } catch (e: Exception) {
-                            error = e.message ?: "Chat editing gagal diproses. Coba lagi."
-                            refresh()
-                        } finally {
-                            sending = false
-                        }
-                    }
-                },
+                onClick = { sendEditingInstruction() },
             ) { Text(if (sending) "Memproses..." else "Kirim") }
             }
         }
