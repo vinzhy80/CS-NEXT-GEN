@@ -2,102 +2,68 @@ package com.contentstudio.app.runtime
 
 import android.content.Context
 import android.net.Uri
-import com.contentstudio.app.data.StudioSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
+import java.security.MessageDigest
 import java.util.UUID
 
+internal data class ImportedCsNextPackage(
+    val workspaceId: String,
+    val conversationId: String,
+)
+
 /**
- * Imports a validated .csproject into a new, isolated local Workspace.
- * Validation happens before Workspace creation; any later failure rolls back
- * only the Workspace created by this import operation.
+ * Imports a validated Web package into the current Workspace -> Conversation model.
+ * The original package is retained byte-for-byte in app-private storage; no legacy
+ * Project Board workspace is created or opened by this import path.
  */
 internal object EngineProjectImporter {
-    suspend fun importPackage(context: Context, uri: Uri): Result<String> = withContext(Dispatchers.IO) {
-        var createdWorkspaceName: String? = null
-        try {
-            val rawJson = readBoundedContentUri(context, uri)
-            val source = EngineProjectPackageContract.parse(rawJson)
+    suspend fun importPackage(context: Context, uri: Uri): Result<ImportedCsNextPackage> =
+        withContext(Dispatchers.IO) {
+            try {
+                val rawJson = readBoundedContentUri(context, uri)
+                val source = EngineProjectPackageContract.parse(rawJson)
 
-            val createResponse = StudioRepository.createWorkspace(uniqueWorkspaceName(source.projectName))
-            if (createResponse.optString("status") != "ok") {
-                error(createResponse.optString("error", "Workspace baru gagal dibuat"))
-            }
-            val created = createResponse.optJSONObject("workspace")
-                ?.optString("name")
-                ?.trim()
-                .orEmpty()
-            require(created.isNotEmpty()) { "Bridge tidak mengembalikan nama Workspace yang dibuat" }
-            createdWorkspaceName = created
-
-            val importedAt = java.text.SimpleDateFormat(
-                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-                java.util.Locale.US,
-            ).apply {
-                timeZone = java.util.TimeZone.getTimeZone("UTC")
-            }.format(java.util.Date())
-
-            val nativeProject = EngineProjectPackageMapper.toNativeProject(source, created, importedAt)
-            LinuxRuntimeManager.saveProject(created, nativeProject).getOrThrow()
-
-            val workspaceDir = LinuxRuntimeManager.getWorkspaceDir(context, created).canonicalFile
-            require(workspaceDir.isDirectory) { "Direktori Workspace hasil impor tidak ditemukan" }
-            atomicWriteInsideWorkspace(workspaceDir, "source/web-import.json", rawJson)
-            atomicWriteInsideWorkspace(
-                workspaceDir,
-                "scripts/main.txt",
-                EngineProjectPackageMapper.buildMainScript(source),
-            )
-
-            val guide = EngineProjectPackageMapper.toWorkspaceGuide(source)
-            StudioSettings.saveGuide(created, guide)
-            LinuxRuntimeManager.saveWorkspaceGuide(context, created, guide)
-
-            val savedProject = LinuxRuntimeManager.getProject(created).getOrThrow()
-            EngineProjectImportVerification.verifyProject(savedProject, source, created)
-            EngineProjectImportVerification.verifyWorkspaceFiles(
-                workspaceDir = workspaceDir,
-                rawPackage = rawJson,
-                expectedScript = EngineProjectPackageMapper.buildMainScript(source),
-                expectedGuide = guide,
-            )
-            require(StudioSettings.loadGuide(created) == guide) {
-                "Workspace guide di SharedPreferences tidak cocok dengan paket sumber"
-            }
-            StudioRepository.refreshWorkspaces()
-            Result.success(created)
-        } catch (error: Exception) {
-            val created = createdWorkspaceName
-            var rollbackFailure: String? = null
-            if (created != null) {
-                val rollback = runCatching { StudioRepository.deleteWorkspace(created) }.getOrNull()
-                if (rollback?.optString("status") == "ok") {
-                    StudioRepository.refreshWorkspaces()
-                } else {
-                    rollbackFailure = rollback?.optString("error")
-                        ?.takeIf { it.isNotBlank() } ?: "Bridge tidak mengonfirmasi rollback"
+                val createdWorkspace = StudioRepository.createCsNextWorkspace(
+                    name = uniqueWorkspaceName(source.projectName),
+                    description = "Diimpor dari Content Studio Web · ${source.projectName}",
+                    dna = EngineProjectPackageMapper.toWorkspaceDna(source),
+                ) ?: error("Bridge tidak mengembalikan Workspace hasil impor")
+                val workspaceId = createdWorkspace.optString("id").trim()
+                require(workspaceId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+                    "ID Workspace hasil impor tidak valid"
                 }
-            }
 
-            if (error is CancellationException) throw error
-            if (rollbackFailure != null) {
-                Result.failure(
-                    IllegalStateException(
-                        "${error.message ?: "Impor gagal"}. Workspace sementara '$created' perlu diperiksa: $rollbackFailure",
-                        error,
-                    ),
-                )
-            } else {
+                val createdConversation = StudioRepository.createCsNextConversation(
+                    workspaceId = workspaceId,
+                    title = source.projectName.take(120).ifBlank { "Impor Production Plan" },
+                    brief = EngineProjectPackageMapper.buildConversationBrief(source),
+                ) ?: error("Bridge tidak mengembalikan Conversation hasil impor")
+                val conversationId = createdConversation.optString("id").trim()
+                require(conversationId.matches(Regex("[0-9a-fA-F-]{36}"))) {
+                    "ID Conversation hasil impor tidak valid"
+                }
+
+                val archive = File(context.filesDir, "csnext-imports/$workspaceId/source.csproject")
+                atomicWrite(archive, rawJson)
+                val expectedHash = sha256(rawJson.toByteArray(Charsets.UTF_8))
+                require(sha256(archive.readBytes()) == expectedHash) {
+                    "Verifikasi arsip .csproject gagal"
+                }
+
+                ImportedCsNextPackage(workspaceId, conversationId).let { Result.success(it) }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
                 Result.failure(error)
             }
         }
-    }
 
     private fun readBoundedContentUri(context: Context, uri: Uri): String {
         require(uri.scheme == "content") {
@@ -142,28 +108,33 @@ internal object EngineProjectImporter {
         return "WebImport_${slug}_${UUID.randomUUID().toString().replace("-", "").take(12)}"
     }
 
-    private fun atomicWriteInsideWorkspace(root: File, relativePath: String, content: String) {
-        val canonicalRoot = root.canonicalFile
-        val destination = File(canonicalRoot, relativePath).canonicalFile
-        require(destination.path.startsWith(canonicalRoot.path + File.separator)) {
-            "Path impor keluar dari direktori Workspace"
-        }
-        val parent = destination.parentFile ?: error("Direktori tujuan tidak valid")
-        check(parent.exists() || parent.mkdirs()) { "Direktori tujuan tidak dapat dibuat" }
-        require(parent.canonicalFile.path.startsWith(canonicalRoot.path + File.separator)) {
-            "Direktori tujuan impor tidak aman"
-        }
-        require(!destination.exists()) { "File tujuan impor sudah ada; tidak akan ditimpa" }
-
-        val temporary = File(parent, ".${destination.name}.${UUID.randomUUID()}.part")
+    private fun atomicWrite(destination: File, content: String) {
+        val root = File(destination.parentFile, "").canonicalFile
+        check(root.exists() || root.mkdirs()) { "Direktori arsip impor tidak dapat dibuat" }
+        require(root.isDirectory && !root.isSymbolicLink()) { "Direktori arsip impor tidak aman" }
+        val target = File(root, destination.name).canonicalFile
+        require(target.parentFile == root) { "Path arsip impor tidak aman" }
+        require(!target.exists()) { "Arsip impor sudah ada; tidak akan ditimpa" }
+        val temporary = File(root, ".${target.name}.${UUID.randomUUID()}.part")
         try {
             FileOutputStream(temporary).use { output ->
                 output.write(content.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            check(temporary.renameTo(destination)) { "File impor tidak dapat disimpan secara atomik" }
+            check(temporary.renameTo(target)) { "Arsip impor tidak dapat disimpan secara atomik" }
         } finally {
             if (temporary.exists()) temporary.delete()
         }
     }
+
+    private fun File.isSymbolicLink(): Boolean =
+        try {
+            val path = toPath()
+            java.nio.file.Files.isSymbolicLink(path)
+        } catch (_: Exception) {
+            true
+        }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
