@@ -38,6 +38,8 @@ internal class DebianBridgeRuntime(
             "CONTENT_STUDIO_BRIDGE_TOKEN" to bridgeToken,
             "CSNEXT_IMPORT_DIR" to "/root/.cs-next/incoming",
             "PYTHONUNBUFFERED" to "1",
+            "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
+            "SSL_CERT_DIR" to "/etc/ssl/certs",
         )
         return proot.start(
             rootfs = rootfs,
