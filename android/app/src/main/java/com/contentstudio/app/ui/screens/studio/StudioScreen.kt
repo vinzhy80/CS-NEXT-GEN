@@ -370,7 +370,7 @@ private fun StudioSessionDetail(
             val activeSettings = compositions.firstOrNull { it.optString("id") == activeCompositionId }
                 ?.optJSONObject("data")?.optJSONObject("settings")
             val (canvasAspectRatio, canvasAspectLabel) = studioAspectRatio(activeSettings)
-            StudioPreviewStage(
+            StudioMediaPreviewStage(
                 aspectRatio = canvasAspectRatio,
                 aspectLabel = canvasAspectLabel,
                 title = compositions.firstOrNull { it.optString("id") == activeCompositionId }
@@ -1129,7 +1129,7 @@ private fun studioAspectRatio(settings: JSONObject?): Pair<Float, String> {
 }
 
 @Composable
-private fun StudioPreviewStage(
+private fun StudioMediaPreviewStage(
     aspectRatio: Float,
     aspectLabel: String,
     title: String,
@@ -1150,8 +1150,8 @@ private fun StudioPreviewStage(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("PRATINJAU KOMPOSISI", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = colors.textPrimary)
-                Text("Canvas aktif · perubahan tersimpan pada Conversation", fontSize = 10.sp, color = colors.textSecondary)
+                Text("PRATINJAU MEDIA", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = colors.textPrimary)
+                Text("Aset terpilih ditampilkan pada rasio output Conversation", fontSize = 10.sp, color = colors.textSecondary)
             }
             Box(
                 modifier = Modifier
@@ -1214,7 +1214,7 @@ private fun StudioPreviewStage(
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     Text(
-                        if (trackCount > 0) "KOMPOSISI SIAP DIPREVIEW" else "CANVAS KOSONG",
+                        if (previewMedia != null) "MEDIA TERPILIH" else "BELUM ADA MEDIA DIPILIH",
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.1.sp,
@@ -1231,8 +1231,8 @@ private fun StudioPreviewStage(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
                 Text(
-                    if (trackCount > 0) "Jalankan Preview untuk melihat hasil render aktual"
-                    else "Tambahkan media ke timeline untuk mulai menyusun",
+                    if (previewMedia != null) "Pratinjau aset ini saja; komposisi timeline belum dirender di area ini"
+                    else "Pilih aset dari daftar untuk melihat pratinjau media",
                     fontSize = 10.sp,
                     color = Color.White.copy(alpha = 0.58f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1245,8 +1245,8 @@ private fun StudioPreviewStage(
                     .padding(horizontal = 11.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("LIVE CANVAS", fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.72f))
-                Text("$aspectLabel  ·  00:00", fontSize = 8.sp, color = Color.White.copy(alpha = 0.62f))
+                Text("MEDIA PREVIEW", fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.72f))
+                Text("Rasio output · $aspectLabel", fontSize = 8.sp, color = Color.White.copy(alpha = 0.62f))
             }
         }
         Row(
