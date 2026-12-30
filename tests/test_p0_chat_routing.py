@@ -188,11 +188,13 @@ class StudioChatTurnTests(unittest.TestCase):
         self.assertEqual([m["role"] for m in messages], ["user"])
 
 
-class StudioChatBridgeTests(unittest.TestCase):
-    def test_bridge_exposes_studio_chat_turn(self):
+class IntegratedStudioCapabilityTests(unittest.TestCase):
+    def test_bridge_exposes_conversation_bound_editor_not_a_second_chat(self):
         from engine.bridge import CAPABILITIES
-        self.assertIn("studio.chat.turn", CAPABILITIES["domain_operations"])
-        self.assertTrue(CAPABILITIES["implemented"]["studio_ai_editing_chat"])
+        self.assertIn("studio.session.bind_conversation", CAPABILITIES["domain_operations"])
+        self.assertNotIn("studio.chat.turn", CAPABILITIES["domain_operations"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_bound_studio"])
+        self.assertFalse(CAPABILITIES["implemented"]["studio_ai_editing_chat"])
         self.assertTrue(CAPABILITIES["implemented"]["durable_agent_runs_in_chat_loop"])
 
 
