@@ -243,5 +243,33 @@ class ProviderTierTests(unittest.TestCase):
         self.assertEqual(models[0]["billing_tier_status"], "unknown")
 
 
+    def test_auto_router_excludes_unreliable_horde_and_kilo_but_keeps_manual_route(self):
+        providers = [
+            {
+                "id": provider_id, "label": provider_id.title(), "kind": "no-auth",
+                "configured": True,
+                "models": [{
+                    "id": f"{provider_id}-free", "free": True, "auto_free": True,
+                    "capabilities": {"tools": True},
+                }],
+            }
+            for provider_id in ("horde", "kilo")
+        ]
+        profile = {
+            "task_type": "fast_chat",
+            "requires_multimodal": False,
+            "requires_tools": False,
+            "requires_reasoning": False,
+        }
+        route = select_best_route(
+            profile, {"providers": providers, "fallback_order": ["horde", "kilo"]}
+        )
+        self.assertEqual(route["provider"], "")
+        # Exclusion is an Auto Router policy, not a removal of manual access.
+        manual = _route_for(providers[0], [], profile)
+        self.assertIsNotNone(manual)
+        self.assertEqual(manual["provider"], "horde")
+
+
 if __name__ == "__main__":
     unittest.main()
