@@ -16,7 +16,10 @@ The gate may change to `status: ACCEPTED` only after every required criterion be
 - [ ] Media acquisition/import, provenance/rights, asset lifecycle and content-production orchestration pass end-to-end tests.
 - [ ] Studio provides the approved professional editing capabilities required by the product, with real backend parity; composition preview is not misrepresented as a live editor canvas.
 - [ ] Actual render, QC and export validate produced files, survive failure/restart and preserve provenance.
-- [ ] Runtime matches the approved embedded Debian-compatible ARM64 userspace/PRoot requirement, or the product owner explicitly changes that requirement.
+- [ ] PRoot Android ARM64 executable and all non-platform dependencies build reproducibly, pass ELF checks, have a matching source/licence bundle, and do not depend on the Termux app or Termux prefix.
+- [ ] Debian rootfs download, checksum verification, traversal-safe extraction, app-private staging, PRoot launch, required bind mounts, DNS/TLS and process cleanup pass.
+- [ ] Runtime migration is transactional, preserves Workspace/Conversation/assets/Bridge credentials, and can roll back to the existing runtime without data loss.
+- [ ] Runtime matches the approved app-managed Debian Trixie ARM64 userspace under bundled Android PRoot requirement, or the product owner explicitly changes that requirement.
 - [ ] Python, JavaScript, Kotlin/JVM and packaging checks pass on the exact candidate commit.
 - [ ] Security review confirms loopback-only authenticated bridge, private credential storage, safe tool allowlists, bounded payloads and approval boundaries.
 
@@ -34,7 +37,9 @@ No criterion is accepted based on documentation, source-file presence, mocked te
 
 Current state: BLOCKED.
 
-- Latest provider/agent code checkpoint: `b2ef03049251e99bf95dc955aee28c13e6d563e6`; Python validation run [52806680093](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52806680093) passed (688 tests, 1 skipped). This verifies source-level and mocked integration behavior only.
-- The prior APK workflow run #295 on commit `d5acdbe8fdc6e57d1efaeb8e0615979506ba270e` proves packaging only. It does not satisfy product or device acceptance.
-- Documentation-only status reconciliation commits after the tested code checkpoint do not change the code test result and are not a new APK candidate.
-- Do not dispatch another APK build until every required criterion above has exact-commit evidence and the gate is explicitly accepted.
+- Python validation [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683) passed on exact code commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. This verifies Python unit/contract tests only.
+- Android source/JVM validation [run #52819139238](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819139238) passed on exact code commit `dc3dd6d2530421a5fe40dd5b8db3ced3e40661ac`. This compiles Kotlin and runs JVM tests; it does not assemble or install an APK.
+- Debian Trixie ARM64 rootfs build [run #52816085575](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52816085575) passed on `db696a11d4f51e41b73d1ae2cfdca0419b2de7c7` and uploaded a rootfs artifact. This does not verify PRoot or Android runtime integration.
+- Android ARM64 PRoot package workflow [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861) is IN PROGRESS on `b6744a5c3c4958488596debbbd1660451a2c4255`. No PRoot binary PASS is claimed.
+- The active app runtime remains Termux-based. Debian+PRoot installation, migration/rollback, Bridge operation inside the guest and target-device acceptance are NOT VERIFIED.
+- The legacy `android/scripts/build-apk-local.sh` still packages Termux bootstrap and is not an approved candidate build path. Do not dispatch an APK build until this gate is accepted.
