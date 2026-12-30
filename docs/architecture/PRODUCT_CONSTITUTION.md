@@ -20,12 +20,10 @@ The Workspace Conversation supports research, reference discovery and analysis, 
 ### Conversation — durable work context
 Conversation is the user-facing unit of work within a Workspace. It retains relevant instructions, decisions, context, artifacts and progress. Do not create a separate user-facing Project layer that duplicates or conflicts with Workspace/Conversation. Existing Project data/code is legacy implementation material: migrate or adapt it behind the scenes where useful, preserve user data and provenance, and remove redundant product concepts from the user experience.
 
-### Studio — standalone editing/post-production
-Studio is independent of Workspace; it is not nested inside Workspace and is not a second content-production pipeline. Studio has its own dedicated editing Chat for instructions and collaboration.
+### Studio — integrated creative and editing environment
+Studio is part of the Workspace content-production experience, not an independent top-level product, duplicate Workspace or separate production pipeline. The user's Conversation is the AI collaboration surface for the active Workspace and remains connected to its DNA, references, research, assets, production state and outputs. Do not create a second standalone Studio Chat or move the working conversation outside its Workspace context.
 
-A user may explicitly transfer selected or approved Workspace content into Studio for additional editing. Transfer must preserve source Workspace and Conversation identity, provenance, media, metadata and relevant context. Studio must also support work that begins directly in Studio without requiring a Workspace production sequence.
-
-Studio is a flexible professional editing environment. Image editing, video editing, audio editing and graphics are independent capabilities that can be used separately or combined. A shared composition/timeline coordinates layers and tracks when needed. Do not force a fixed sequence such as image edit → video edit → render. Rendering and export are finalization operations, not mandatory creative stages before editing.
+Editing capabilities (image, video, audio, graphics, timeline, compositing, effects, rendering and export) must be available as contextual work surfaces within that same Workspace/Conversation flow. They are independently invocable when the requested deliverable needs them; do not impose a fixed sequence or require a separate Studio session as a transfer step. Preserve asset provenance and Workspace/Conversation identity throughout editing.
 
 ## 3. Responsibilities: backend and frontend
 - Backend performs actual discovery, research, scraping, media acquisition/preparation, image processing, editing operations, compositing, rendering, persistence and job orchestration.
