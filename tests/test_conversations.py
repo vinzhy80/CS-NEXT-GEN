@@ -79,15 +79,23 @@ class ConversationPersistenceTests(unittest.TestCase):
             workspace["id"], conversation["id"], "assistant", "Berikut konsepnya.",
             metadata={"tool_calls": 2},
         )
-        self.assertEqual((one["seq"], two["seq"]), (1, 2))
+        three = append_conversation_message(
+            workspace["id"], conversation["id"], "user", "Tampilkan versi terbaru.",
+        )
+        self.assertEqual((one["seq"], two["seq"], three["seq"]), (1, 2, 3))
         reopened = list_conversation_messages(workspace["id"], conversation["id"])
-        self.assertEqual([m["role"] for m in reopened["messages"]], ["user", "assistant"])
+        self.assertEqual([m["role"] for m in reopened["messages"]], ["user", "assistant", "user"])
         self.assertEqual(reopened["messages"][0]["metadata"]["attachments"], ["a.png"])
         paged = list_conversation_messages(
             workspace["id"], conversation["id"], limit=1, since_seq=1,
         )
         self.assertEqual([m["seq"] for m in paged["messages"]], [2])
         self.assertEqual(paged["last_seq"], 2)
+        tail = list_conversation_messages(
+            workspace["id"], conversation["id"], limit=1, tail=True,
+        )
+        self.assertEqual([m["seq"] for m in tail["messages"]], [3])
+        self.assertEqual(tail["last_seq"], 3)
         with self.assertRaises(WorkspaceError):
             append_conversation_message(workspace["id"], conversation["id"], "root", "no")
         with self.assertRaises(WorkspaceError):
