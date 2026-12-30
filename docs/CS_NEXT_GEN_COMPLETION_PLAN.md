@@ -210,3 +210,31 @@ This correction is a product-specification update, not an implementation-complet
 
 
 - 2026-12-31 Asia/Jakarta — Conversation-scoped Studio and active-scope naming validated. Commit `b2820dbe00628f6ac613d5bfa6a5fca8a279d943` changes Studio navigation to carry Workspace ID + Conversation ID directly; Studio binds its editor session from that durable context instead of requiring a pre-created session ID. Commit `bc1f6fc328058eef1c0c5a45d124b82cd4deb2b0` aligns the drawer Studio route with that contract. Commit `a0319edc71c0bfda6fd11b2e8343892d62c6d884` adds `activeCsNextConversationId` and migrates SharedPreferences to `active_conversation_id` while reading/writing the legacy `active_project_id` key for backward compatibility; `54524c51`, `f0ceef0`, `92948b9` and `4a2a409` move AppShell, Home, Chat and ChatController to the Conversation property. Commit `c5328f67` removes user-facing Project wording in ChatScreen, replacing the old script-save label with Workspace and the media action callback with Conversation terminology. **Evidence:** Android source/JVM workflow `52820880552` on exact commit `4a2a4098d6c2b094ede6bf44f7e5466520c10683`: **PASS**, `BUILD SUCCESSFUL` in 2m 3s; no APK assembly. Backward-compatible legacy storage aliases remain intentionally; no persisted user data was deleted. **Next:** build the transactional Debian rootfs installer and PRoot runtime adapter; retain the old runtime for rollback until device acceptance. No APK build.
+
+---
+
+## Verified checkpoint — 2026-12-31
+
+### Sudah
+- Studio route now carries `workspaceId + conversationId`; session binding happens inside Studio rather than making the session ID the route identity.
+- Android source-validation workflow passed for the Conversation-bound Studio route (run `52820844112`).
+- Provider capability verification now distinguishes a catalogue hint from a live tool-call probe, records probe status/time, expires stale evidence, and does not treat quota/rate-limit failures as proof of unsupported tools.
+- Python validation passed after the provider-probe implementation (run `52821994424`; 699 tests passed, 1 skipped).
+- Debian ARM64 rootfs artifact build passed (run `52816085575`).
+- Termux PRoot ARM64 artifact build passed (run `52819051861`), retained as fallback only.
+- A stronger Android sandbox source has been evaluated and selected for adaptation: Mika PRoot 5.4.0, Android patches, process launcher, rootfs extraction, and Unix-socket callback bridge. See `docs/architecture/ANDROID_SANDBOX_ADOPTION.md`.
+
+### Belum
+- Mika-derived PRoot native build has not yet been ported into CS or built by CS CI.
+- Debian rootfs has not yet been downloaded, installed, or executed by the Android app.
+- JSONL stdio bridge has not replaced the Node localhost HTTP server; main Chat still uses the current Node → Python operator/LLM Hub path.
+- AgentService is not yet the single canonical Chat agent; duplicate agent/provider paths and missing content tool coverage remain.
+- Rust/Tokio/Rig worker is documented only; no Rust source or Cargo workspace exists.
+- NVIDIA provider UI/model verification is not yet complete; live tool-call probe UI feedback is pending.
+- Conversation terminology migration is incomplete in legacy internal APIs and Gallery grouping.
+- Concat has not been integrated; license/codec/performance/ARM64 audit remains a gate.
+- Studio visual redesign and end-to-end content-generation parity are not accepted.
+- No final APK build or product acceptance has been performed.
+
+### Gate
+Do not build the final APK until runtime integration, bridge parity, provider/tool routing, Conversation consistency, content pipeline, UI, and end-to-end acceptance all pass. Artifact builds and source CI are not product acceptance.

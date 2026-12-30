@@ -50,3 +50,15 @@ A successful package build is not proof that PRoot works on Android devices. Bef
 - Only then make Debian+PRoot the active runtime and consider APK packaging.
 
 **Current product state:** the Debian rootfs has an exact-commit CI build artifact. The Android PRoot workflow passed on exact code commit `b6744a5c3c4958488596debbbd1660451a2c4255`; artifact `cs-proot-android-arm64` (ID `18270556570`, ZIP SHA-256 `240b9240d8fe51eafb91d0029174f1a623598eead3e644fb31a2fb4aa0c5c840`) contains the PRoot executable, runtime libraries, manifest, checksums and source-compliance bundle. PRoot installation, secure extraction, runtime command adapter, migration/rollback and physical-device acceptance remain incomplete. No APK build is authorized by this document.
+
+---
+
+## Status update — 2026-12-31
+
+The Termux-based PRoot ARM64 build completed successfully in workflow run `52819051861` and produced artifact `cs-proot-android-arm64` (1,838,867 bytes). The Debian ARM64 rootfs build completed successfully in workflow run `52816085575` and produced artifact `cs-debian-trixie-arm64-rootfs` (246,742,399 bytes). Both artifacts were temporary GitHub Actions artifacts and neither is integrated into the Android app.
+
+**Target decision changed:** use the selected Mika PRoot 5.4.0 Android sandbox approach documented in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md), not the Termux PRoot package builder. Keep the Debian rootfs workflow. The existing Termux build is retained only as a fallback/reference until the replacement passes its own build and smoke gates.
+
+License note: PRoot source is GPL-2.0-or-later; talloc source headers identify LGPL-3.0-or-later. Do not infer the talloc license solely from the Termux package metadata; include the upstream source license and record the packaging metadata discrepancy. Mika's `mikarun.c` is Apache-2.0 according to its source header/NOTICE, despite an outdated MIT comment in the reference build script.
+
+Still **not done**: native runtime integrated into CS APK; Debian rootfs downloaded/verified/installed by app; process runner and JSONL bridge integrated; Android device tests executed; Python/Node bridge parity; product acceptance. No final APK build is authorized by this status.

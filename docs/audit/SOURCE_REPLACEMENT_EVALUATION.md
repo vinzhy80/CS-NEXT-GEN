@@ -148,3 +148,15 @@ OpenCode is not listed as a provider because it is a coding-agent application/ru
 - The app bootstrap source still identifies itself as a relocated Termux bootstrap. The approved Debian-compatible ARM64/PRoot target is therefore **not accepted**.
 - Android source/JVM validation run [#52810203023](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52810203023) passed on commit `080217ad2ebcac171f0e5ef52550cf7ba09b7fbe`; Python validation run [#52810915512](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52810915512) passed on `da0f81f2bbe1b41a68e93949680624bc232f33a8`. These are different commits and do not prove live provider, PRoot, media engine or device acceptance.
 - The authoritative product gate remains `BLOCKED`. Do not package an APK until every criterion in `docs/audit/PRODUCT_ACCEPTANCE_GATE.md` is evidenced on one exact candidate commit.
+
+---
+
+## Additional Android runtime source evaluated — Mika
+
+**Selected for adaptation:** [xiaoyc/mika](https://github.com/xiaoyc/mika), reference commit `b524369f11a7f215c864af778e7ebbad8d71a4cd`. Its Android sandbox provides PRoot 5.4.0 with Android-specific patches, a native process launcher, bounded process execution, a transactional rootfs installer, constrained binds, and a per-run authenticated Unix-domain callback bridge. Its latest CI run `50009888110` passed.
+
+This is a component-level adoption, not an app/framework replacement. Do not import Mika's UI, local AI agent, or Alpine rootfs. Keep CS's Debian ARM64 rootfs, Python Content Engine, Workspace/Conversation/DNA model, provider policy, MCP tools, and content pipeline. The new runtime target and its exact acceptance gates are documented in [ANDROID_SANDBOX_ADOPTION.md](../architecture/ANDROID_SANDBOX_ADOPTION.md).
+
+Important qualification: Mika's CI compiles its Android device-test sources but does not execute them; therefore its CI pass is not proof of successful runtime execution on CS's target device. CS must run its own sandbox tests before integration is accepted.
+
+The prior Termux PRoot build is a successful fallback artifact only; it is no longer the selected target. Concat remains a separate editing-engine candidate and must pass its license, dependency, codec/patent, Android ARM64, performance, and adapter audit before any source is copied.

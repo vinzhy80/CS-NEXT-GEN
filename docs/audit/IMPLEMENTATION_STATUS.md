@@ -72,3 +72,15 @@
 Source presence, mocks, catalogue discovery, documentation, upstream CI, source compilation or artifact upload do not prove live service or device acceptance. Every PASS must identify the exact commit, workflow/device, test case and result. Use PASS, FAIL, NOT VERIFIED and SKIPPED accurately.
 
 **Overall product status: NOT READY. APK acceptance: BLOCKED.** The canonical completion tracker remains the single source for chronological workstream checkpoints and exact next actions.
+
+---
+
+## 2026-12-31 evidence update
+
+- Studio Conversation-bound route: Android source validation passed (workflow `52820844112`).
+- Provider tool-call probe and expiry logic: Python validation passed (workflow `52821994424`, 699 passed, 1 skipped).
+- Debian ARM64 rootfs artifact: build passed (workflow `52816085575`); not installed in app.
+- Termux PRoot ARM64 artifact: build passed (workflow `52819051861`); fallback only, not integrated.
+- Selected replacement for Android sandbox target: Mika PRoot 5.4.0 approach. Its reference CI passed (run `50009888110`), but its device tests are compiled rather than executed. CS implementation/device validation remain NOT DONE.
+- Rust agent runtime: architecture decision documented; implementation NOT DONE.
+- Final APK: NOT BUILT; acceptance gate remains blocked.

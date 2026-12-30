@@ -63,3 +63,11 @@ The approved migration direction is documented in `docs/architecture/RUST_AGENT_
 - CS keeps ownership of provider/cost policy, approvals, tool authorization, durable run lifecycle, Workspace/Conversation state and domain operations. Rig must not create a competing orchestration layer.
 - Kotlin remains the Android UI. Existing Python domain modules, provider catalogue and MCP server remain in place during migration and are replaced only after contract parity.
 - No Rust code has been integrated at this checkpoint. Do not describe CS as Rust-based yet.
+
+---
+
+## Android runtime boundary (2026-12-31)
+
+The selected Android sandbox implementation is recorded in [ANDROID_SANDBOX_ADOPTION.md](ANDROID_SANDBOX_ADOPTION.md). Use Mika's PRoot 5.4.0/Android patches and process launcher as the runtime reference, while retaining CS's Debian ARM64 rootfs and content-domain backend. The existing Node HTTP bridge remains the active path until the JSONL stdio bridge has feature parity; do not remove Node early.
+
+The agent runtime remains a staged migration: one CS-owned orchestrator and provider policy, Rust/Tokio/Rig as an isolated spike, Python Content Engine as the domain system. The main chat currently still follows the legacy Node → Python operator/LLM Hub path; the newer AgentService is not yet the canonical Chat path. Consolidation and durable Conversation context remain required.
