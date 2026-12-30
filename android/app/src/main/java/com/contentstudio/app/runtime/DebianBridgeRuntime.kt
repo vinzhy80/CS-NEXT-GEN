@@ -13,7 +13,7 @@ import java.io.FileOutputStream
  */
 internal class DebianBridgeRuntime(
     context: Context,
-    private val proot: ProotRuntimeLauncher,
+    private val sandbox: MikaSandboxLauncher,
 ) {
     private val appContext = context.applicationContext
 
@@ -33,7 +33,7 @@ internal class DebianBridgeRuntime(
         }
 
         val binds = listOf(
-            ProotRuntimeLauncher.BindMount(home, "/root"),
+            MikaSandboxLauncher.BindMount(home, "/root"),
         )
         val guestEnvironment = mapOf(
             "PREFIX" to "/usr",
@@ -44,11 +44,13 @@ internal class DebianBridgeRuntime(
             "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
             "SSL_CERT_DIR" to "/etc/ssl/certs",
         )
-        return proot.start(
+        return sandbox.start(
             rootfs = rootfs,
-            guestCommand = "exec node /root/studio-bridge.js",
+            command = listOf("/usr/bin/node", "/root/studio-bridge.js"),
             binds = binds,
             guestEnvironment = guestEnvironment,
+            allowNetwork = true,
+            timeoutSeconds = 0,
             logFile = logFile,
         )
     }
