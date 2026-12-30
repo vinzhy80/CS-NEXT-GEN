@@ -76,14 +76,21 @@ def build_agent_context(
     project = get_project(workspace_id, project_id)
     # Conversation transcript is first-class working context, not merely a
     # renamed Project brief. Read only the latest bounded user/assistant turns.
-    transcript_meta = list_conversation_messages(workspace_id, project_id, limit=1)
+    try:
+        transcript_meta = list_conversation_messages(workspace_id, project_id, limit=1)
+    except WorkspaceError as exc:
+        # Legacy Project-only records remain readable during migration. They
+        # have no Conversation transcript until the migration creates one.
+        if str(exc) != "Conversation tidak ditemukan":
+            raise
+        transcript_meta = {"total": 0, "messages": []}
     transcript_total = int(transcript_meta.get("total", 0))
     transcript = list_conversation_messages(
         workspace_id,
         project_id,
         limit=12,
         since_seq=max(0, transcript_total - 12),
-    )
+    ) if transcript_total else {"messages": []}
     conversation_messages = [
         {
             "seq": item.get("seq"),
