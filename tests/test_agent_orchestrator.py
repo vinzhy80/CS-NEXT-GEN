@@ -108,6 +108,36 @@ class AgentOrchestratorTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual([item.status for item in results], ["completed", "completed"])
 
+    def test_concurrent_resume_is_serialized_across_orchestrator_instances(self):
+        entered = threading.Event()
+        release = threading.Event()
+        calls = []
+        def model(messages, tools):
+            calls.append(1)
+            entered.set()
+            self.assertTrue(release.wait(3))
+            return {"type": "final", "content": "once"}
+        second_store = JsonRunStore(Path(self.tmp.name) / "runs")
+        first_agent = AgentOrchestrator(self.store, model)
+        second_agent = AgentOrchestrator(second_store, model)
+        now = time.time()
+        run = AgentRun("7d31e6a1-0a2c-4f0d-8f11-2a0c9b7e4d52", "workspace-a", None,
+                       "running", "test", now, now)
+        self.store.save(run)
+        results = []
+        first = threading.Thread(target=lambda: results.append(first_agent.resume(run.run_id)))
+        second = threading.Thread(target=lambda: results.append(second_agent.resume(run.run_id)))
+        first.start()
+        self.assertTrue(entered.wait(2))
+        second.start()
+        release.set()
+        first.join(3)
+        second.join(3)
+        self.assertFalse(first.is_alive())
+        self.assertFalse(second.is_alive())
+        self.assertEqual(len(calls), 1)
+        self.assertEqual([item.status for item in results], ["completed", "completed"])
+
     def test_workspace_scoped_listing(self):
         agent = AgentOrchestrator(self.store, lambda m, t: {"type": "final", "content": "x"})
         agent.start("workspace-a", "a")
