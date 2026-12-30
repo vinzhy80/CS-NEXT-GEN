@@ -44,6 +44,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.runtime.StudioRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.contentstudio.app.ui.theme.StudioPalette
 
@@ -65,10 +66,20 @@ fun HomeScreen(
     var prompt by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
-        runCatching {
+        try {
             StudioRepository.refreshCsNextWorkspaces().forEach { workspace ->
-                runCatching { StudioRepository.refreshCsNextConversations(workspace.id) }
+                try {
+                    StudioRepository.refreshCsNextConversations(workspace.id)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // Keep the last known-good Home list; retry when the user opens the Workspace.
+                }
             }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // A failed refresh must not turn Home into a crash or a false empty state.
         }
     }
 
@@ -110,6 +121,8 @@ fun HomeScreen(
 
                 LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspace.id, selected.id)
                 onOpenConversation(workspace.id, selected.id, initialPrompt.trim())
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (error: Exception) {
                 Toast.makeText(
                     context,
