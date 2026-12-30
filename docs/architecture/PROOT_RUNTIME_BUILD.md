@@ -39,7 +39,7 @@ A successful cross-build is not proof that the binary executes on the target pho
 
 ## Debian rootfs
 
-CS continues to build its own Debian Trixie ARM64 rootfs; Mika's Alpine rootfs is not used. The latest native ARM64 rootfs/Bridge smoke build is [run #52833706559](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52833706559), exact source commit `f7f68f91c978805f472967178057d3ee4d81ff4f`. It verified Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI. Archive SHA-256: `f94971a71feb4d9e3def7823005a26eebb24f228d06817029602969bb22f770a`. Package/copyright inventories are included.
+CS continues to build its own Debian Trixie ARM64 rootfs; Mika's Alpine rootfs is not used. The latest yt-dlp-enabled rootfs v2 smoke build is [run #52863470264](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863470264), exact source commit `39c1a9bf67a2bf172fde6c08e5e717b6145d8bab`. It installed yt-dlp `2025.04.30-1` and verified Python, pip, Git, Node built-ins, authenticated Node Bridge and Python Agent Hub CLI. Artifact ID `18286843914`; archive size 288,181,710 bytes; expanded tree 824,992,420 bytes; archive SHA-256 `86356e3ebbdcd2da77268acfaa35a11497ff68323573f90eff4fa6fc71e791d3`. `media_fetcher.py` now prefers the verified user cache and falls back to the runtime's system yt-dlp package. Package/copyright inventories are included.
 
 This temporary GitHub Actions artifact is not a durable production download endpoint. Rootfs redistribution is **NOT CLEARED** pending package-level licence/source-offer and codec/patent review. Do not publish the Debian release or embed the rootfs before that review.
 
