@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.StatFs
 import android.system.Os
 import android.system.OsConstants
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -143,7 +144,13 @@ internal class DebianRootfsInstaller(context: Context) {
             .redirectOutput(logFile)
             .start()
 
-        if (!waitForProcess(process, INSTALL_TIMEOUT_MINUTES * 60_000L)) {
+        val completed = try {
+            waitForProcess(process, INSTALL_TIMEOUT_MINUTES * 60_000L)
+        } catch (cancelled: CancellationException) {
+            stopProcess(process)
+            throw cancelled
+        }
+        if (!completed) {
             stopProcess(process)
             error("Instalasi Debian melewati batas waktu; runtime sebelumnya dipertahankan")
         }
@@ -168,7 +175,13 @@ internal class DebianRootfsInstaller(context: Context) {
             .redirectOutput(logFile)
             .start()
 
-        if (!waitForProcess(process, 2 * 60_000L)) {
+        val completed = try {
+            waitForProcess(process, 2 * 60_000L)
+        } catch (cancelled: CancellationException) {
+            stopProcess(process)
+            throw cancelled
+        }
+        if (!completed) {
             stopProcess(process)
             error("Rollback Debian melewati batas waktu")
         }
@@ -210,7 +223,13 @@ internal class DebianRootfsInstaller(context: Context) {
             .redirectOutput(logFile)
             .start()
 
-        if (!waitForProcess(process, 2 * 60_000L)) {
+        val completed = try {
+            waitForProcess(process, 2 * 60_000L)
+        } catch (cancelled: CancellationException) {
+            stopProcess(process)
+            throw cancelled
+        }
+        if (!completed) {
             stopProcess(process)
             error("Finalisasi runtime Debian melewati batas waktu")
         }
@@ -268,17 +287,19 @@ internal class DebianRootfsInstaller(context: Context) {
         return canonical
     }
 
-    private fun waitForProcess(process: Process, timeoutMs: Long): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            return process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-        }
+    private suspend fun waitForProcess(process: Process, timeoutMs: Long): Boolean {
         val deadline = System.nanoTime() + timeoutMs * 1_000_000L
         while (System.nanoTime() < deadline) {
-            try {
-                process.exitValue()
-                return true
-            } catch (_: IllegalThreadStateException) {
-                Thread.sleep(250)
+            currentCoroutineContext().ensureActive()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (process.waitFor(250, java.util.concurrent.TimeUnit.MILLISECONDS)) return true
+            } else {
+                try {
+                    process.exitValue()
+                    return true
+                } catch (_: IllegalThreadStateException) {
+                    Thread.sleep(250)
+                }
             }
         }
         return try {
