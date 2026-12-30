@@ -176,6 +176,7 @@ fun AppShell(
                 }
             }
             StudioTab.GALLERY -> goRoot(StudioRoute.Gallery)
+            StudioTab.SETTINGS -> goRoot(StudioRoute.Settings)
         }
     }
 
@@ -222,6 +223,7 @@ fun AppShell(
         is StudioRoute.WorkspaceStudio -> StudioTab.STUDIO
         is StudioRoute.WorkspaceConversation -> if (route.fromWorkspace) StudioTab.WORKSPACE else StudioTab.HOME
         is StudioRoute.Gallery -> StudioTab.GALLERY
+        is StudioRoute.Settings -> StudioTab.SETTINGS
         else -> StudioTab.HOME
     }
 
