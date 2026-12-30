@@ -1,4 +1,4 @@
-"""Assemble bounded, Workspace-scoped context for agent execution.
+"""Assemble bounded, Workspace-and-Conversation-scoped context for agent execution.
 
 This module prepares context only. It does not call a model or claim that
 research, tool execution, or content generation has occurred.
@@ -63,7 +63,7 @@ def build_agent_context(
     max_chars: int = MAX_CONTEXT_CHARS,
     agent_interface: str = "chat",
 ) -> dict[str, Any]:
-    """Build agent context from one Workspace and one of its Projects."""
+    """Build agent context from one Workspace and one of its Conversations."""
     if not isinstance(current_instruction, str) or not current_instruction.strip():
         raise WorkspaceError("Instruksi pengguna wajib diisi")
     if agent_interface not in {"chat", "mcp", "studio"}:
@@ -578,7 +578,7 @@ def build_agent_context(
     prompt = rules + "\n\nACTIVE WORKSPACE CONTEXT (JSON):\n" + encoded
     if len(prompt) > max_chars:
         raise WorkspaceError(
-            "Konteks Workspace/Project terlalu besar untuk batas saat ini; ringkas atau pilih materi yang relevan sebelum menjalankan agent"
+            "Konteks Workspace/Conversation terlalu besar untuk batas saat ini; ringkas atau pilih materi yang relevan sebelum menjalankan agent"
         )
 
     return {
