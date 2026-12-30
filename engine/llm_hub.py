@@ -1162,12 +1162,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "list_conversations", "create_conversation", "get_conversation", "update_conversation",
                 "list_conversation_messages", "append_conversation_message", "migrate_legacy_projects",
                 "list_conversation_outputs", "list_assets",
-                "list_studio_sessions", "create_studio_session", "get_studio_session", "update_studio_session",
-                "list_studio_messages", "append_studio_message", "transfer_to_studio",
-                "list_studio_assets", "get_studio_asset", "list_studio_compositions",
-                "create_studio_composition", "get_studio_composition", "update_studio_composition",
-                "studio_composition_action", "studio_captions", "studio_render_timeline",
-                "studio_verify_render", "studio_render_media",
+                # Studio editing is controlled by the contextual editor UI. The
+                # Conversation agent must not create a second Studio session/chat.
                 "discover_sources", "discover_media", "capture_reference",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
