@@ -16,8 +16,11 @@ files in a temporary directory beside the destination, extracts the gzip TAR
 with the Rust `tar` crate's best-effort path/symlink protections, validates
 minimum Debian rootfs markers, and only then attempts activation. If a prior
 destination exists it is moved to a sibling `.<name>.previous` directory and
-retained. `rollback` restores that retained directory only when the active
-destination is absent; it never overwrites an active destination.
+retained. `rollback` restores the retained directory in either recovery
+state: if activation stopped before the new rootfs was renamed into place
+(destination absent), it restores the backup directly; if a new rootfs is
+active, it moves that failed runtime aside before restoring the backup. It
+never overwrites a non-directory or symlink destination.
 
 ## Safety and current limitations
 
