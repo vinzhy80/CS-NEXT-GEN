@@ -163,7 +163,7 @@ private fun StudioSessionDetail(
     var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
     var previewUrl by remember { mutableStateOf("") }
     var previewingId by remember { mutableStateOf<String?>(null) }
-    val studioBusy = compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
+    val studioBusy = importingMedia || compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
     fun openAssetPreview(asset: JSONObject) {
         val assetId = asset.optString("id")
