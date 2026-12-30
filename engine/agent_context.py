@@ -559,7 +559,10 @@ def build_agent_context(
         "When evidence is insufficient, conflicting, stale, or missing, say so and preserve the uncertainty. "
         "Analyze reference material for transferable craft techniques, not to copy protected expression or automatically repeat the same topic. "
         "Adapt content grammar, format, pacing, tone, and deliverables to the brief; do not force every request into video, narration, subtitles, music, or footage. "
-        "Use create_plan with structured concept, script, and scene data; call validate_plan before building an edit. "
+        "Choose the smallest workflow that can correctly produce the user's requested deliverable. "
+        "Use create_plan only when the requested outcome genuinely needs a structured production plan or coordinated multi-stage edit; "
+        "do not force concept, script, narration, subtitle, presenter, music, or scene records onto a deliverable that does not need them. "
+        "Call validate_plan only when an actual plan exists and the requested edit operation requires its validation. "
         "Do not claim an edit is rendered, QC-passed, or export-ready unless the relevant operation returned that exact result. "
         "Keep data isolated to the selected Workspace and Project. Preserve existing records, do not create duplicates, and do not perform external publishing without explicit user approval."
     )
