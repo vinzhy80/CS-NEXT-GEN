@@ -86,6 +86,33 @@ internal class DebianRootfsInstaller(context: Context) {
         destination
     }
 
+    /**
+     * Remove the retained previous runtime only after the caller has completed
+     * guest, Bridge, media and persistence health checks successfully.
+     */
+    suspend fun finalizeAfterHealthCheck(): File = withContext(Dispatchers.IO) {
+        val runtimeHome = File(appContext.noBackupFilesDir, "debian-runtime")
+        val destination = File(runtimeHome, "rootfs")
+        val helper = ensureHelper()
+        val logFile = File(runtimeHome, "finalize.log")
+        val process = ProcessBuilder(helper.absolutePath, "finalize", destination.absolutePath)
+            .directory(runtimeHome)
+            .redirectErrorStream(true)
+            .redirectOutput(logFile)
+            .start()
+
+        if (!waitForProcess(process, 2 * 60_000L)) {
+            stopProcess(process)
+            error("Finalisasi runtime Debian melewati batas waktu")
+        }
+        val output = readBoundedLog(logFile)
+        check(process.exitValue() == 0) {
+            "Finalisasi runtime Debian gagal (exit ${process.exitValue()}): $output"
+        }
+        check(destination.isDirectory) { "Rootfs Debian tidak ditemukan setelah finalisasi" }
+        destination
+    }
+
     private fun ensureHelper(): File {
         val toolsDir = File(appContext.noBackupFilesDir, "runtime-tools")
         if (!toolsDir.exists() && !toolsDir.mkdirs()) {
