@@ -28,7 +28,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 - WS1 audit/architecture: baseline full test suite PASS (597 tests), architecture correction ongoing (Conversation model implemented; Debian rootfs gap remains).
 - WS2 Workspace/Conversation: backend domain, bridge, Chat tool, JS routes and Android Conversation UI implemented. Android compile NOT VERIFIED locally.
 - WS3 runtime/agent orchestration: durable `AgentOrchestrator` run service with HubModelAdapter and scoped allowlisted tool implemented and unit-tested. Android Chat loop still uses the earlier llm_hub path (partial).
-- WS4 standalone Studio: backend domain, bridge, JS routes, authenticated media download and Android Studio tab implemented. Editing Chat persists messages; AI-driven editing turn and full professional multi-track UI remain partial.
+- WS4 integrated Studio: NOT ACCEPTED / NOT IMPLEMENTED. Existing backend and Android UI still expose standalone Studio sessions and a separate editing Chat. The implementation must be redesigned around Workspace Conversation context; the old standalone boundary is rejected.
 - WS5/WS6: existing research/scraping/content-learning/production modules remain covered by existing tests; Conversation-scoped aliases connect them to the new model.
 - WS7: Python tests, compileall and JS syntax checks run locally. APK build/device/Debian runtime NOT VERIFIED in this environment.
 
@@ -80,7 +80,7 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 - WS1 establishes the actual baseline and architecture constraints; implementation must begin immediately after each finding is confirmed.
 - WS2 and WS3 form the durable product/runtime foundation and can progress in coordinated slices.
 - WS5 and WS6 feed Workspace production and can be developed alongside WS2/WS3 where interfaces are clear.
-- WS4 can be implemented alongside research/production only after its standalone boundary and transfer contract are respected.
+- WS4 must be implemented as contextual editing surfaces within Workspace/Conversation. Do not preserve the legacy standalone Studio boundary or require Workspace-to-Studio transfer.
 - WS7 validates each vertical slice continuously and performs broad final acceptance after integration.
 - Do not wait for all seven workstreams to finish before running tests or building a test APK.
 
@@ -133,7 +133,7 @@ Current non-negotiable interaction model:
 - Beranda is the primary home and integrated assistant surface; there is no separate Chat bottom-navigation destination.
 - Bottom navigation order: Beranda, Workspace, Studio, Galeri.
 - Workspace owns its durable Conversation, DNA, references, context and outputs. Conversation is not standalone and does not replace Workspace.
-- Studio is a separate editing/post-production environment with its own editing conversation and visual editing controls.
+- Studio is the integrated creative/editing capability within Workspace. Its controls and previews remain attached to the active Workspace Conversation; no separate Studio Chat or standalone Studio destination.
 - Research/Content Learning are backend capabilities, not standalone frontend destinations.
 - New CS-NEXT-GEN UI is the target. Do not restore old CS UI or treat earlier CS-NEXT-GEN UI as the target. Use historical code only to detect regressions and selectively preserve useful capabilities.
 - Flexible intent-led production: do not force scripts, narration, subtitles, presenter, music, scenes or a fixed pipeline when not required by the deliverable.
