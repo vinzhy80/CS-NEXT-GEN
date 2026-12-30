@@ -20,6 +20,51 @@ class ProotRuntimeLauncherTest {
     }
 
     @Test
+    fun resolvConfFiltersInvalidServersAndLimitsTheList() {
+        val content = ProotRuntimeLauncher.buildResolvConf(
+            listOf(
+                InetAddress.getByName("1.1.1.1"),
+                InetAddress.getByName("224.0.0.1"),
+                InetAddress.getByName("169.254.1.1"),
+                InetAddress.getByName("8.8.8.8"),
+                InetAddress.getByName("9.9.9.9"),
+                InetAddress.getByName("8.8.4.4"),
+            )
+        )
+        val nameservers = content.lineSequence().filter { it.startsWith("nameserver ") }.toList()
+        assertEquals(3, nameservers.size)
+        assertTrue(nameservers.any { it == "nameserver 1.1.1.1" })
+        assertTrue(nameservers.none { it.contains("224.0.0.1") || it.contains("169.254.1.1") })
+    }
+
+    @Test
+    fun guestEnvironmentRejectsNewlinesAndInvalidNames() {
+        val common = arrayOf(
+            File("/app/private/proot"),
+            File("/app/private/rootfs"),
+            "true",
+            emptyList<ProotRuntimeLauncher.BindMount>(),
+        )
+        listOf(
+            mapOf("BAD-NAME" to "value"),
+            mapOf("SAFE_NAME" to "line1\\nline2"),
+        ).forEach { environment ->
+            try {
+                ProotRuntimeLauncher.buildArguments(
+                    common[0] as File,
+                    common[1] as File,
+                    common[2] as String,
+                    common[3] as List<ProotRuntimeLauncher.BindMount>,
+                    environment,
+                )
+                throw AssertionError("Invalid guest environment must be rejected")
+            } catch (_: IllegalArgumentException) {
+                // expected
+            }
+        }
+    }
+
+    @Test
     fun commandRemainsOneArgumentAndRunsInsideGuestShell() {
         val proot = File("/app/private/proot")
         val rootfs = File("/app/private/debian/rootfs")
