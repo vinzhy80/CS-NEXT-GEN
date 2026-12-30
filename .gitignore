@@ -30,3 +30,5 @@ Thumbs.db
 # Rust runtime helper build outputs
 android/runtime-helper/target/
 android/runtime-helper/build/
+
+android/app/src/main/assets/runtime/
