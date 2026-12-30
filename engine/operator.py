@@ -790,9 +790,28 @@ def execute_autonomous_agent(
 
     # 1. Kumpulkan seluruh tools aktif (Core Tools + Remote MCP Tools)
     all_tools: List[Dict[str, Any]] = list(CORE_TOOLS)
+    mcp_tool_names: set[str] = set()
     try:
-        mcp_tools = get_all_mcp_tools()
-        all_tools.extend(mcp_tools)
+        discovered_mcp_tools = get_all_mcp_tools(include_annotations=True)
+        blocked_mcp_markers = (
+            "shell", "terminal", "filesystem", "file_system", "run_command",
+            "execute_command", "run_code", "powershell", "bash",
+            "inspect_reference_media", "save_reference_media_analysis",
+        )
+        for item in discovered_mcp_tools:
+            function = item.get("function") if isinstance(item, dict) else None
+            annotations = item.get("annotations") if isinstance(item, dict) else None
+            if not isinstance(function, dict) or not isinstance(annotations, dict):
+                continue
+            name = str(function.get("name") or "")
+            description = str(function.get("description") or "")
+            if annotations.get("readOnlyHint") is not True:
+                continue
+            if any(marker in (name + " " + description).casefold() for marker in blocked_mcp_markers):
+                continue
+            mcp_tool_names.add(name)
+            # MCP annotations are policy metadata, not part of OpenAI function schema.
+            all_tools.append({"type": "function", "function": function})
     except Exception as e:
         print(f"[!] Warning MCP: {e}", file=sys.stderr, flush=True)
 
@@ -965,7 +984,10 @@ ARAHAN KREATIF:
             # Error satu tool tidak boleh mematikan seluruh giliran agent.
             try:
                 if is_mcp_tool(t_name):
-                    tool_output = call_mcp_tool(t_name, t_args)
+                    if t_name not in mcp_tool_names:
+                        tool_output = "[ERR] MCP tool is not in the read-only allowlist."
+                    else:
+                        tool_output = call_mcp_tool(t_name, t_args)
                 else:
                     tool_output = execute_local_tool(t_name, t_args, sess)
             except Exception as tool_exc:
