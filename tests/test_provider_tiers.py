@@ -56,6 +56,31 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertEqual(route["model"], "qwen/qwen3.8-27b")
 
+
+    def test_auto_router_keeps_other_groq_models_as_quota_fallbacks(self):
+        cfg = pc.default_config()
+        cfg["keys"]["groq"] = "test-key"
+        cfg["verified_models"]["groq"] = [
+            {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B"},
+            {"id": "openai/gpt-oss-120b", "label": "GPT OSS 120B"},
+            {"id": "qwen/qwen3.8-27b", "label": "Qwen 3.8 27B"},
+        ]
+        provider = next(row for row in pc.list_providers(cfg) if row["id"] == "groq")
+        from engine.task_router import select_best_route
+        route = select_best_route(
+            {
+                "task_type": "fast_chat",
+                "requires_multimodal": False,
+                "requires_tools": False,
+                "requires_reasoning": False,
+            },
+            {"providers": [provider], "fallback_order": ["groq"]},
+        )
+        self.assertEqual(route["provider"], "groq")
+        fallback_models = [item["model"] for item in route["fallback_chain"]]
+        self.assertIn("openai/gpt-oss-120b", fallback_models)
+        self.assertIn("qwen/qwen3.8-27b", fallback_models)
+
     def test_openrouter_paid_models_are_visible_but_not_auto_free(self):
         cfg = pc.default_config()
         cfg["keys"]["openrouter"] = "test-key"
