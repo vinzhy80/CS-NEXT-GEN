@@ -50,7 +50,7 @@ def _tool_schema() -> dict[str, Any]:
 def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
     """Load user-enabled remote MCP tools, excluding unsafe and unforwardable modalities."""
     try:
-        from engine.mcp_client import get_all_mcp_tools
+        from engine.mcp_client import get_all_mcp_tools, parse_mcp_tool_name
         raw_tools = get_all_mcp_tools(include_annotations=True)
     except Exception:
         return {}
@@ -78,6 +78,15 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
             continue
         lowered = (name + " " + str(function.get("description") or "")).casefold()
         if any(marker in lowered for marker in blocked):
+            continue
+        _server_name, original_tool_name = parse_mcp_tool_name(name)
+        action_name = original_tool_name.rsplit(".", 1)[-1].casefold()
+        if action_name.startswith((
+            "create_", "update_", "delete_", "remove_", "write_", "publish_",
+            "send_", "upload_", "commit_", "restore_", "save_", "add_",
+            "capture_", "generate_", "split_", "trim_", "move_", "render_",
+            "execute_", "run_", "download_",
+        )):
             continue
         if not isinstance(parameters, dict) or parameters.get("type") != "object":
             continue
