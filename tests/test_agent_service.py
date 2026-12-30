@@ -122,6 +122,39 @@ class AgentServiceTests(unittest.TestCase):
         stored = json.dumps(agent_service.get_agent_run(run["run_id"]))
         self.assertNotIn("test-key", stored)
 
+
+    def test_durable_agent_searches_public_video_keywords_before_answering(self):
+        opener = self._opener([
+            _openai_reply(tool_name="search_stock_media", arguments={
+                "query": "football highlights",
+                "media_type": "video",
+                "source": "auto",
+                "limit": 5,
+            }),
+            _openai_reply(content="Saya menemukan beberapa video referensi."),
+        ])
+        with patch(
+            "engine.llm_hub._execute_tool",
+            return_value="Ditemukan 2 video dari YouTube dan Wikimedia.",
+        ) as search:
+            run = agent_service.start_agent_run(
+                self.workspace["id"], "Carikan video referensi sepakbola",
+                provider="openrouter", model="free-model", opener=opener,
+            )
+        self.assertEqual(run["status"], "completed", run)
+        self.assertEqual(search.call_args.args[0], "search_stock_media")
+        self.assertEqual(run["messages"][1]["name"], "search_stock_media")
+        first_request = self.requests[0]
+        tool_names = [
+            item["function"]["name"] for item in first_request["tools"]
+        ]
+        self.assertIn("csnext_workspace", tool_names)
+        self.assertIn("search_stock_media", tool_names)
+        self.assertEqual(
+            first_request["tool_choice"],
+            {"type": "function", "function": {"name": "search_stock_media"}},
+        )
+
     def test_agent_tool_rejects_cross_workspace_scope(self):
         other = create_workspace("Other WS")
         opener = self._opener([

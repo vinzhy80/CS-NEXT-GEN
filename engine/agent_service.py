@@ -25,14 +25,45 @@ def _agent_root() -> Path:
     return root
 
 
-def _tool_schema() -> dict[str, Any]:
+def _tool_schemas() -> dict[str, dict[str, Any]]:
+    """Return the explicitly allowlisted schemas available to durable agents."""
     from engine.llm_hub import TOOL_SCHEMAS
 
+    allowed = {"csnext_workspace", "search_stock_media"}
+    found: dict[str, dict[str, Any]] = {}
     for item in TOOL_SCHEMAS:
         function = item.get("function") if isinstance(item, dict) else None
-        if isinstance(function, dict) and function.get("name") == "csnext_workspace":
-            return function
-    raise AgentError("csnext_workspace tool schema is missing")
+        if isinstance(function, dict) and function.get("name") in allowed:
+            found[str(function["name"])] = function
+    missing = allowed.difference(found)
+    if missing:
+        raise AgentError("Agent tool schemas missing: " + ", ".join(sorted(missing)))
+    return found
+
+
+def _tool_schema() -> dict[str, Any]:
+    return _tool_schemas()["csnext_workspace"]
+
+
+def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
+    """Force the real search tool for explicit keyword video/footage discovery."""
+    if any(
+        item.get("role") == "tool" and item.get("name") == "search_stock_media"
+        for item in messages
+    ):
+        return False
+    prompt = next(
+        (str(item.get("content") or "") for item in reversed(messages) if item.get("role") == "user"),
+        "",
+    ).lower()
+    search_intent = any(term in prompt for term in (
+        "carikan", "cari ", "cari video", "temukan", "find ", "search ",
+        "look for", "mencari",
+    ))
+    media_intent = any(term in prompt for term in (
+        "video", "footage", "klip", "clip", "reel", "cuplikan",
+    ))
+    return search_intent and media_intent
 
 
 class HubModelAdapter:
@@ -95,7 +126,18 @@ class HubModelAdapter:
     ) -> Mapping[str, Any]:
         from engine import llm_hub as hub
 
-        schema = _tool_schema()
+        schemas = _tool_schemas()
+        requested_names = {
+            str(item.get("name") or "") for item in tools
+            if isinstance(item, dict) and item.get("name")
+        }
+        active_schemas = [
+            schemas[name] for name in ("csnext_workspace", "search_stock_media")
+            if name in requested_names and name in schemas
+        ]
+        if not active_schemas:
+            raise AgentError("No registered tools are available to the durable agent")
+        force_media_search = _requires_media_search(messages)
         system_parts = [str(item.get("content") or "") for item in messages if item.get("role") == "system"]
         system = "\n\n".join(part for part in system_parts if part.strip())
         if not system:
@@ -125,13 +167,23 @@ class HubModelAdapter:
                 ],
                 "generationConfig": {"temperature": 0.4, "maxOutputTokens": 2048},
                 "tools": [{
-                    "functionDeclarations": [{
-                        "name": schema["name"],
-                        "description": schema.get("description", ""),
-                        "parameters": hub._gemini_schema_compat(schema.get("parameters", {})),
-                    }],
+                    "functionDeclarations": [
+                        {
+                            "name": schema["name"],
+                            "description": schema.get("description", ""),
+                            "parameters": hub._gemini_schema_compat(schema.get("parameters", {})),
+                        }
+                        for schema in active_schemas
+                    ],
                 }],
             }
+            if force_media_search:
+                payload["toolConfig"] = {
+                    "functionCallingConfig": {
+                        "mode": "ANY",
+                        "allowedFunctionNames": ["search_stock_media"],
+                    }
+                }
         else:
             payload = {
                 "model": self.model,
@@ -140,8 +192,13 @@ class HubModelAdapter:
                 "max_tokens": 2048,
             }
             if self.provider not in self.pc.NO_AUTH_PROVIDERS and self.provider not in self.pc.LOCAL_PROVIDERS:
-                payload["tools"] = [{"type": "function", "function": schema}]
-                payload["tool_choice"] = "auto"
+                payload["tools"] = [
+                    {"type": "function", "function": schema} for schema in active_schemas
+                ]
+                payload["tool_choice"] = (
+                    {"type": "function", "function": {"name": "search_stock_media"}}
+                    if force_media_search else "auto"
+                )
         url, headers = hub._endpoint(self.provider, self.model, self.cfg, stream=False)
         if self.opener is not None:
             original = hub.urllib.request.urlopen
@@ -191,11 +248,27 @@ def _build_tools(workspace_id: str, project_id: str) -> list[ToolSpec]:
             raise PermissionError("Agent tidak boleh mengubah DNA Workspace secara langsung")
         return json.loads(execute_csnext_tool(payload, workspace_id))
 
-    return [ToolSpec(
-        name=schema["name"],
-        handler=handler,
-        description=str(schema.get("description") or "CS-NEXT-GEN allowlisted domain operations"),
-    )]
+    search_schema = _tool_schemas()["search_stock_media"]
+
+    def search_handler(args: dict[str, Any]) -> Any:
+        if not isinstance(args, dict):
+            raise ValueError("Argumen pencarian media harus berupa objek JSON")
+        from engine import llm_hub
+        # Reuse the same validated media provider pipeline used by ordinary Chat.
+        return llm_hub._execute_tool("search_stock_media", args, workspace_id)
+
+    return [
+        ToolSpec(
+            name=schema["name"],
+            handler=handler,
+            description=str(schema.get("description") or "CS-NEXT-GEN allowlisted domain operations"),
+        ),
+        ToolSpec(
+            name=search_schema["name"],
+            handler=search_handler,
+            description=str(search_schema.get("description") or "Search public video, photo and audio sources"),
+        ),
+    ]
 
 
 def _validate_scope(workspace_id: Any, project_id: Any) -> tuple[str, str]:
