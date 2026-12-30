@@ -656,6 +656,13 @@ private fun StudioSessionDetail(
                 ) {
                     Text(message.optString("role").uppercase(), fontSize = 9.sp, color = colors.textSecondary)
                     Text(message.optString("content"), fontSize = 12.sp, color = colors.textPrimary)
+                    val toolSteps = message.optJSONObject("metadata")?.optJSONArray("tool_steps")
+                    if (toolSteps != null && toolSteps.length() > 0) {
+                        Text("OPERASI STUDIO", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = colors.textSecondary)
+                        for (stepIndex in 0 until toolSteps.length()) {
+                            Text("• ${toolSteps.optString(stepIndex)}", fontSize = 9.sp, color = colors.textSecondary)
+                        }
+                    }
                 }
             }
             OutlinedTextField(
@@ -677,8 +684,9 @@ private fun StudioSessionDetail(
                     chatInput = ""
                     scope.launch {
                         try {
-                            StudioRepository.sendStudioChatTurn(session.id, text)
-                            status = "Balasan editing tersimpan."
+                            val turn = StudioRepository.sendStudioChatTurn(session.id, text)
+                            val executed = turn?.optJSONArray("tool_steps")?.length() ?: 0
+                            status = if (executed > 0) "$executed operasi Studio tercatat." else "Balasan editing tersimpan."
                             refresh()
                         } catch (e: Exception) {
                             error = e.message ?: "Chat editing gagal diproses. Coba lagi."

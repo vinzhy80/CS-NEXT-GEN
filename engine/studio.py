@@ -341,11 +341,11 @@ def list_studio_messages(session_id: str, *, limit: int = 100, since_seq: int = 
 def studio_chat_turn(
     session_id: str, message: str, *, provider: str = "", model: str = "",
 ) -> dict[str, Any]:
-    """Run one AI editing-Chat turn inside a standalone Studio session.
+    """Run one tool-capable AI editing turn inside a standalone Studio session.
 
-    The user message is persisted before the provider call, so it survives a
-    failed or unavailable provider. The reply is advisory/instructional; it
-    never claims an edit or render happened unless a real operation runs.
+    The Studio tool surface is deliberately isolated from Workspace operations.
+    User messages are persisted before provider execution; tool steps are stored
+    with the assistant reply so the UI can show real actions and recovery state.
     """
     clean = _text(message, "Instruksi editing", 12_000, required=True)
     directory = _session_dir(session_id)
@@ -356,39 +356,91 @@ def studio_chat_turn(
     assets = list_studio_assets(session_id)
     compositions = list_studio_compositions(session_id)
     append_studio_message(session_id, "user", clean)
-    asset_summary = ", ".join(
-        f"{item.get('title') or 'Aset'} ({item.get('asset_type') or 'media'})" for item in assets[:12]
-    ) or "belum ada"
-    comp_summary = ", ".join(
-        f"{item.get('title') or 'Komposisi'} (revisi {item.get('revision') or 1})"
-        for item in compositions[:8]
-    ) or "belum ada"
+
+    asset_lines = [
+        f"- asset_id={item.get('id')} | {item.get('title') or 'Aset'} | "
+        f"type={item.get('asset_type') or 'media'} | "
+        f"duration_ms={item.get('duration_ms') or 0} | "
+        f"rights={item.get('rights_state') or 'unknown'}"
+        for item in assets[:24]
+    ]
+    composition_lines: list[str] = []
+    for composition in compositions[:8]:
+        composition_id = str(composition.get("id") or "")
+        composition_lines.append(
+            f"- composition_id={composition_id} | {composition.get('title') or 'Komposisi'} "
+            f"| revision={composition.get('revision') or 1}"
+        )
+        data = composition.get("data") if isinstance(composition.get("data"), dict) else {}
+        tracks = data.get("tracks") if isinstance(data.get("tracks"), list) else []
+        for track in tracks[:12]:
+            if not isinstance(track, dict):
+                continue
+            track_id = str(track.get("id") or "")
+            composition_lines.append(
+                f"  track_id={track_id} | name={track.get('name') or '-'} "
+                f"| type={track.get('track_type') or '-'} | muted={bool(track.get('muted'))}"
+            )
+            clips = track.get("clips") if isinstance(track.get("clips"), list) else []
+            for clip in clips[:16]:
+                if not isinstance(clip, dict):
+                    continue
+                composition_lines.append(
+                    f"    clip_id={clip.get('id')} | asset_id={clip.get('asset_id') or '-'} "
+                    f"| type={clip.get('clip_type') or '-'} | title={clip.get('title') or '-'} "
+                    f"| start_ms={clip.get('start_ms') or 0} | duration_ms={clip.get('duration_ms') or 0}"
+                )
+
+    asset_summary = "\n".join(asset_lines) or "- belum ada aset"
+    comp_summary = "\n".join(composition_lines) or "- belum ada komposisi"
     system = (
-        "Kamu asisten editing di Studio CS-NEXT-GEN, ruang post-production mandiri. "
-        "Sarankan operasi editing yang konkret sesuai aset dan komposisi yang ada. "
-        "Jangan mengklaim render atau perubahan file sudah terjadi tanpa hasil tool nyata. "
-        "Jawab ringkas dalam bahasa pengguna.\n"
-        f"ASET STUDIO: {asset_summary}\nKOMPOSISI STUDIO: {comp_summary}"
+        "Kamu adalah AI editing agent di Studio CS-NEXT-GEN, ruang post-production mandiri. "
+        "Kamu memiliki tool nyata untuk mengubah aset dan timeline. Jangan hanya memberi "
+        "langkah manual bila tool Studio dapat menjalankannya.\n"
+        f"STUDIO SESSION ID: {session_id}\n"
+        f"ASET STUDIO:\n{asset_summary}\n"
+        f"KOMPOSISI DAN TIMELINE:\n{comp_summary}\n"
+        "ATURAN EKSEKUSI:\n"
+        "1. Untuk perubahan nyata, panggil tool studio_workspace dengan studio_id persis "
+        "seperti di atas dan operation Studio yang sesuai.\n"
+        "2. Untuk track/clip gunakan studio_composition_action; untuk edit gambar/video "
+        "gunakan studio_render_media; untuk preview/render gunakan studio_render_timeline; "
+        "verifikasi hasil render dengan studio_verify_render bila relevan.\n"
+        "3. Periksa ID aset, komposisi, track, dan clip dari konteks atau baca ulang dengan "
+        "tool sebelum mengubahnya. Jangan menebak ID.\n"
+        "4. Jangan menyatakan perubahan, preview, atau render berhasil sebelum hasil tool "
+        "mengonfirmasi keberhasilan. Jika tool gagal, jelaskan error dan jangan mengarang.\n"
+        "5. Pertahankan fleksibilitas: jangan memaksakan naskah, narasi, subtitle, musik, "
+        "atau urutan produksi jika tidak diminta.\n"
+        "6. Tool Studio tidak boleh dipakai untuk membuat/mengubah Workspace, DNA, "
+        "Conversation, Research, atau memublikasikan konten.\n"
+        "Jawab ringkas dalam bahasa pengguna."
     )
+
     from engine import llm_hub as hub
     from engine import provider_config as pc
     from engine import task_router as tr
+
     cfg = pc.load_config()
+    action_profile = tr.classify_task(clean)
     requested = (provider or "").strip().lower()
     if requested and requested != "auto":
         chosen_provider = requested
         chosen_model = (model or "").strip()
     else:
-        profile = tr.classify_task(clean)
-        route = tr.select_best_route(profile, pc.catalog(cfg))
+        # Studio is an editing agent, so auto-routing must select a model that
+        # actually supports function calling even for a conversational turn.
+        route_profile = tr.classify_task(clean, requires_tools=True)
+        route = tr.select_best_route(route_profile, pc.catalog(cfg))
         if not route.get("provider"):
             raise WorkspaceError(
-                str(route.get("no_provider_reason") or "Belum ada provider AI gratis yang siap digunakan.")
+                str(route.get("no_provider_reason") or "Belum ada provider AI yang mendukung tool Studio.")
             )
         chosen_provider = str(route["provider"])
         chosen_model = str(route.get("model") or "")
     if chosen_provider in pc.CLI_PROVIDERS:
         raise WorkspaceError("Provider CLI belum didukung untuk chat editing Studio; pilih provider API.")
+
     handoff = {
         "system": system,
         "messages": [
@@ -398,11 +450,20 @@ def studio_chat_turn(
     try:
         result = hub.direct_chat(
             chosen_provider, chosen_model, handoff, clean,
-            tools=False, cfg=cfg, workspace="", required_tool_call=False,
+            tools=True,
+            tool_schemas=hub.STUDIO_TOOL_SCHEMAS,
+            cfg=cfg,
+            workspace="",
+            required_tool_call=bool(action_profile.get("requires_tools")),
         )
     except Exception as exc:
         text = str(exc).lower()
-        if any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi")):
+        if getattr(exc, "_contentstudio_tool_execution_started", False):
+            friendly = (
+                "Operasi Studio sudah mulai dijalankan, tetapi balasan AI gagal diterima. "
+                "Muat ulang Editor/Media sebelum mengulangi instruksi agar perubahan tidak terduplikasi."
+            )
+        elif any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi")):
             friendly = "Provider AI belum siap atau kredensial ditolak. Buka Pengaturan AI untuk memeriksa API Key."
         elif any(marker in text for marker in ("kuota", "quota", "429", "rate limit", "exhausted")):
             friendly = "Kuota provider AI sedang habis atau dibatasi. Coba lagi nanti atau pilih provider lain."
@@ -411,16 +472,24 @@ def studio_chat_turn(
         elif any(marker in text for marker in ("koneksi", "connection", "network", "jaringan")):
             friendly = "Tidak dapat terhubung ke provider AI. Periksa koneksi jaringan lalu coba lagi."
         else:
-            friendly = "Asisten editing belum dapat menjawab. Coba lagi atau periksa Pengaturan AI."
+            friendly = "Asisten editing belum dapat menjalankan permintaan. Coba lagi atau periksa Pengaturan AI."
         raise WorkspaceError(friendly) from exc
+
     reply = str(result.get("content") or "").strip()
     if not reply:
         raise WorkspaceError("Provider mengembalikan jawaban kosong untuk chat editing.")
     used_provider = str(result.get("provider") or chosen_provider)
     used_model = str(result.get("model") or chosen_model)
+    raw_steps = result.get("tool_steps") or []
+    tool_steps = [str(step)[:500] for step in raw_steps if str(step).strip()] if isinstance(raw_steps, list) else []
     saved = append_studio_message(
         session_id, "assistant", reply,
-        {"provider": used_provider, "model": used_model},
+        {
+            "provider": used_provider,
+            "model": used_model,
+            "tool_steps": tool_steps,
+            "tool_count": len(tool_steps),
+        },
     )
     return {
         "studio_id": session_id,
@@ -428,416 +497,5 @@ def studio_chat_turn(
         "message": saved,
         "provider": used_provider,
         "model": used_model,
+        "tool_steps": tool_steps,
     }
-
-
-def _remap_asset_ids(value: Any, mapping: dict[str, str]) -> Any:
-    if isinstance(value, str):
-        return mapping.get(value, value)
-    if isinstance(value, list):
-        return [_remap_asset_ids(item, mapping) for item in value]
-    if isinstance(value, dict):
-        cleaned = {}
-        for key, item in value.items():
-            if key in {"clip_id", "track_id"}:
-                cleaned[key] = item
-                continue
-            cleaned[key] = _remap_asset_ids(item, mapping)
-        return cleaned
-    return value
-
-
-def transfer_from_workspace(
-    workspace_id: str, conversation_id: str, *,
-    title: str | None = None,
-    asset_ids: list[str] | None = None,
-    edit_ids: list[str] | None = None,
-    content_ids: list[str] | None = None,
-) -> dict[str, Any]:
-    """Explicitly transfer selected Workspace/Conversation outputs into Studio."""
-    from engine.asset_records import get_asset, import_asset, list_assets, open_asset_stream
-    from engine.content import get_content
-    from engine.conversations import get_conversation
-    from engine.editing import create_edit_project, get_edit_project, list_edit_projects
-
-    conversation = get_conversation(workspace_id, conversation_id)
-    asset_ids = list(asset_ids or [])
-    edit_ids = list(edit_ids or [])
-    content_ids = list(content_ids or [])
-    for value, label in ((asset_ids, "asset_ids"), (edit_ids, "edit_ids"), (content_ids, "content_ids")):
-        if any(not isinstance(item, str) or not item.strip() for item in value):
-            raise WorkspaceError(f"{label} harus berisi ID teks yang valid")
-    if not asset_ids and not edit_ids and not content_ids:
-        raise WorkspaceError("Pilih minimal satu aset, komposisi, atau konten untuk ditransfer ke Studio")
-
-    session_title = _text(title, "Judul Studio", 120) if title is not None else f"Studio: {conversation['title']}"
-    if not session_title:
-        session_title = f"Studio: {conversation['title']}"
-    session = create_studio_session(session_title, f"Transfer dari {conversation['title']}")
-    provenance: list[dict[str, Any]] = []
-    asset_mapping: dict[str, str] = {}
-
-    try:
-        # Assets referenced by a selected composition are part of that output;
-        # include them automatically so the Studio composition stays editable.
-        def collect_asset_ids(value: Any) -> set[str]:
-            found: set[str] = set()
-            if isinstance(value, dict):
-                asset = value.get("asset_id")
-                if isinstance(asset, str) and _is_uuid(asset):
-                    found.add(asset)
-                for item in value.values():
-                    found |= collect_asset_ids(item)
-            elif isinstance(value, list):
-                for item in value:
-                    found |= collect_asset_ids(item)
-            return found
-
-        source_edits = []
-        for edit_id in edit_ids:
-            source_edit = get_edit_project(workspace_id, conversation_id, edit_id)
-            source_edits.append(source_edit)
-            for referenced in collect_asset_ids(source_edit.get("data", {})):
-                if referenced not in asset_ids:
-                    asset_ids.append(referenced)
-        explicit_assets = list(dict.fromkeys(asset_ids))
-        for asset_id in explicit_assets:
-            get_asset(workspace_id, conversation_id, asset_id)
-        # Read source files while the normal Workspace root is active.
-        temp_dir = Path(tempfile.mkdtemp(prefix="csnext-studio-transfer-"))
-        staged: list[tuple[dict[str, Any], Path]] = []
-        for asset_id in explicit_assets:
-            asset = get_asset(workspace_id, conversation_id, asset_id, verify_file=True)
-            stream, _ = open_asset_stream(workspace_id, conversation_id, asset_id)
-            suffix = Path(str(asset.get("file_name", "asset.bin"))).suffix.lower()
-            if not suffix or len(suffix) > 12:
-                suffix = ".bin"
-            destination = temp_dir / f"{asset['id']}{suffix}"
-            with stream, open(destination, "wb") as output:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    output.write(chunk)
-            staged.append((asset, destination))
-        source_contents = [get_content(workspace_id, conversation_id, content_id) for content_id in content_ids]
-        try:
-            with _studio_lock, _studio_scope():
-                from engine.editing import create_edit_project as studio_create_edit
-                from engine.asset_records import import_asset as studio_import_asset
-
-                ws_id = session["backing_workspace_id"]
-                pr_id = session["backing_project_id"]
-                for asset, path in staged:
-                    imported = studio_import_asset(
-                        ws_id, pr_id, str(path), asset.get("title", "Aset"),
-                        asset_type=asset.get("asset_type", "document"),
-                        description=asset.get("description", ""),
-                        tags=asset.get("tags", []),
-                    )
-                    asset_mapping[asset["id"]] = imported["id"]
-                    provenance.append({
-                        "source_type": "asset",
-                        "source_workspace_id": workspace_id,
-                        "source_conversation_id": conversation_id,
-                        "source_id": asset["id"],
-                        "target_id": imported["id"],
-                        "title": asset.get("title", ""),
-                        "asset_type": asset.get("asset_type", ""),
-                        "rights_state": asset.get("rights_state", "unknown"),
-                        "transferred_at": _now(),
-                    })
-                for edit in source_edits:
-                    source_data = edit.get("data", {})
-                    payload = {
-                        key: source_data.get(key)
-                        for key in ("deliverable_type", "settings", "tracks", "notes")
-                        if key in source_data
-                    }
-                    remapped = _remap_asset_ids(payload, asset_mapping)
-                    remapped["tracks"] = [
-                        {key: value for key, value in track.items() if key != "id"}
-                        if isinstance(track, dict) else track
-                        for track in remapped.get("tracks", [])
-                    ]
-                    def strip_clip_ids(track: Any) -> Any:
-                        if not isinstance(track, dict):
-                            return track
-                        track = dict(track)
-                        if isinstance(track.get("clips"), list):
-                            track["clips"] = [
-                                {key: value for key, value in clip.items() if key != "id"}
-                                if isinstance(clip, dict) else clip
-                                for clip in track["clips"]
-                            ]
-                        return track
-                    remapped["tracks"] = [strip_clip_ids(track) for track in remapped.get("tracks", [])]
-                    created = studio_create_edit(
-                        ws_id, pr_id, edit["title"], remapped,
-                    )
-                    provenance.append({
-                        "source_type": "composition",
-                        "source_workspace_id": workspace_id,
-                        "source_conversation_id": conversation_id,
-                        "source_id": edit["id"],
-                        "target_id": created["id"],
-                        "title": edit["title"],
-                        "transferred_at": _now(),
-                    })
-        finally:
-            for _asset, path in staged:
-                try:
-                    path.unlink()
-                except OSError:
-                    pass
-            try:
-                temp_dir.rmdir()
-            except OSError:
-                pass
-    except Exception:
-        # Keep the failed Studio session recoverable with its error context removed
-        # from the user's active list only when no data was written; otherwise keep it.
-        raise
-
-    transferred_content = []
-    for content in source_contents:
-        transferred_content.append({
-            "source_content_id": content["id"],
-            "title": content.get("title", ""),
-            "content_type": content.get("content_type", ""),
-            "body": content.get("body", ""),
-            "summary": content.get("summary", ""),
-            "language": content.get("language", ""),
-            "source_workspace_id": workspace_id,
-            "source_conversation_id": conversation_id,
-        })
-        provenance.append({
-            "source_type": "content",
-            "source_workspace_id": workspace_id,
-            "source_conversation_id": conversation_id,
-            "source_id": content["id"],
-            "target_id": "",
-            "title": content.get("title", ""),
-            "transferred_at": _now(),
-        })
-
-    directory = _session_dir(session["id"])
-    record = _read_session(directory)
-    record["source_workspace_id"] = workspace_id
-    record["source_conversation_id"] = conversation_id
-    record["source_title"] = conversation.get("title", "")
-    record["provenance"] = provenance
-    record["transferred_content"] = transferred_content
-    record["asset_map"] = asset_mapping
-    record["updated_at"] = _now()
-    _write_session(directory, record)
-    record["message_count"] = 0
-    return record
-
-
-def import_studio_asset(
-    session_id: str, source_path: str, title: str, *,
-    asset_type: str, description: str = "", tags: list[str] | None = None,
-    allowed_root: str | None = None,
-) -> dict[str, Any]:
-    from engine.asset_records import import_asset
-
-    if not isinstance(source_path, str) or not source_path.strip():
-        raise WorkspaceError("Path file sumber wajib diisi")
-    source = Path(source_path)
-    if allowed_root:
-        root = Path(allowed_root).resolve()
-        try:
-            resolved = source.resolve(strict=True)
-        except OSError as exc:
-            raise WorkspaceError("File sumber tidak ditemukan") from exc
-        if root not in resolved.parents:
-            raise WorkspaceError("File sumber berada di luar direktori impor yang diizinkan")
-    def run(ws_id: str, pr_id: str, _session: dict[str, Any]) -> dict[str, Any]:
-        return import_asset(
-            ws_id, pr_id, str(source), title, asset_type=asset_type,
-            description=description, tags=tags,
-        )
-    return _with_backing(session_id, run)
-
-
-def list_studio_assets(session_id: str, *, asset_type: str | None = None) -> list[dict[str, Any]]:
-    from engine.asset_records import list_assets
-    return _with_backing(session_id, lambda ws, pr, _s: list_assets(ws, pr, asset_type=asset_type))
-
-
-def get_studio_asset(session_id: str, asset_id: str, *, verify_file: bool = False) -> dict[str, Any]:
-    from engine.asset_records import get_asset
-    return _with_backing(session_id, lambda ws, pr, _s: get_asset(ws, pr, asset_id, verify_file=verify_file))
-
-
-def open_studio_asset_stream(session_id: str, asset_id: str):
-    from engine.asset_records import open_asset_stream
-    result: dict[str, Any] = {}
-
-    def run(ws: str, pr: str, _s: dict[str, Any]):
-        stream, asset = open_asset_stream(ws, pr, asset_id)
-        result["asset"] = asset
-        return stream
-
-    stream = _with_backing(session_id, run)
-    return stream, result["asset"]
-
-
-# ── Composition (multi-layer timeline) operations ────────────────────────────
-
-
-def create_studio_composition(session_id: str, title: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
-    from engine.editing import create_edit_project
-    return _with_backing(
-        session_id,
-        lambda ws, pr, _s: create_edit_project(ws, pr, title, data if data is not None else {}),
-    )
-
-
-def list_studio_compositions(session_id: str) -> list[dict[str, Any]]:
-    from engine.editing import list_edit_projects
-    return _with_backing(session_id, lambda ws, pr, _s: list_edit_projects(ws, pr))
-
-
-def get_studio_composition(session_id: str, composition_id: str) -> dict[str, Any]:
-    from engine.editing import get_edit_project
-    return _with_backing(
-        session_id, lambda ws, pr, _s: get_edit_project(ws, pr, composition_id)
-    )
-
-
-def update_studio_composition(
-    session_id: str, composition_id: str, *, title: str | None = None,
-    data: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    from engine.editing import update_edit_project
-    return _with_backing(
-        session_id,
-        lambda ws, pr, _s: update_edit_project(ws, pr, composition_id, title=title, data=data),
-    )
-
-
-def archive_studio_composition(session_id: str, composition_id: str) -> dict[str, Any]:
-    from engine.editing import archive_edit_project
-    return _with_backing(
-        session_id, lambda ws, pr, _s: archive_edit_project(ws, pr, composition_id)
-    )
-
-
-def _edit_call(session_id: str, callback: Callable[[str, str], Any]) -> Any:
-    return _with_backing(session_id, lambda ws, pr, _s: callback(ws, pr))
-
-
-def add_studio_clip(session_id: str, composition_id: str, track_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.editing import add_edit_clip
-    return _edit_call(session_id, lambda ws, pr: add_edit_clip(ws, pr, composition_id, track_id, **kwargs))
-
-
-def update_studio_clip(session_id: str, composition_id: str, track_id: str, clip_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.editing import update_edit_clip
-    return _edit_call(
-        session_id,
-        lambda ws, pr: update_edit_clip(ws, pr, composition_id, track_id, clip_id, **kwargs),
-    )
-
-
-def split_studio_clip(session_id: str, composition_id: str, track_id: str, clip_id: str, at_ms: Any) -> dict[str, Any]:
-    from engine.editing import split_edit_clip
-    return _edit_call(
-        session_id, lambda ws, pr: split_edit_clip(ws, pr, composition_id, track_id, clip_id, at_ms),
-    )
-
-
-def trim_studio_clip(session_id: str, composition_id: str, track_id: str, clip_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.editing import trim_edit_clip
-    return _edit_call(
-        session_id,
-        lambda ws, pr: trim_edit_clip(ws, pr, composition_id, track_id, clip_id, **kwargs),
-    )
-
-
-def move_studio_clip(session_id: str, composition_id: str, track_id: str, clip_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.editing import move_edit_clip
-    return _edit_call(
-        session_id,
-        lambda ws, pr: move_edit_clip(ws, pr, composition_id, track_id, clip_id, **kwargs),
-    )
-
-
-def remove_studio_clip(session_id: str, composition_id: str, track_id: str, clip_id: str, *, ripple: bool = True) -> dict[str, Any]:
-    from engine.editing import remove_edit_clip
-    return _edit_call(
-        session_id,
-        lambda ws, pr: remove_edit_clip(ws, pr, composition_id, track_id, clip_id, ripple=ripple),
-    )
-
-
-def add_studio_track(session_id: str, composition_id: str, name: str, *, track_type: str = "video", order: Any = None) -> dict[str, Any]:
-    from engine.editing import add_edit_track
-    return _edit_call(
-        session_id,
-        lambda ws, pr: add_edit_track(ws, pr, composition_id, name=name, track_type=track_type, order=order),
-    )
-
-
-def update_studio_track(session_id: str, composition_id: str, track_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.editing import update_edit_track
-    return _edit_call(
-        session_id,
-        lambda ws, pr: update_edit_track(ws, pr, composition_id, track_id, **kwargs),
-    )
-
-
-def list_studio_composition_revisions(session_id: str, composition_id: str) -> list[dict[str, Any]]:
-    from engine.editing import list_edit_revisions
-    return _edit_call(session_id, lambda ws, pr: list_edit_revisions(ws, pr, composition_id))
-
-
-def restore_studio_composition_revision(session_id: str, composition_id: str, revision: Any) -> dict[str, Any]:
-    from engine.editing import restore_edit_revision
-    return _edit_call(session_id, lambda ws, pr: restore_edit_revision(ws, pr, composition_id, revision))
-
-
-def render_studio_composition(
-    session_id: str, composition_id: str, *,
-    width: Any = None, height: Any = None, preview: bool = False,
-    preview_duration_ms: Any = None, still_time_ms: Any = None,
-) -> dict[str, Any]:
-    from engine.render import render_edit_project
-    return _edit_call(
-        session_id,
-        lambda ws, pr: render_edit_project(
-            ws, pr, composition_id, width=width, height=height,
-            preview=preview, preview_duration_ms=preview_duration_ms, still_time_ms=still_time_ms,
-        ),
-    )
-
-
-def verify_studio_render(session_id: str, render_id: str) -> dict[str, Any]:
-    from engine.render import verify_timeline_render
-    return _edit_call(session_id, lambda ws, pr: verify_timeline_render(ws, pr, render_id))
-
-
-def render_studio_media(session_id: str, asset_id: str, *, operation: str, options: Any = None) -> dict[str, Any]:
-    from engine.render import render_media
-    return _edit_call(
-        session_id, lambda ws, pr: render_media(ws, pr, asset_id, operation=operation, options=options)
-    )
-
-
-def generate_studio_captions(session_id: str, composition_id: str, **kwargs: Any) -> dict[str, Any]:
-    from engine.captions import generate_captions
-    return _edit_call(
-        session_id,
-        lambda ws, pr: generate_captions(
-            ws, pr, composition_id, allow_timeline_text_source=True, **kwargs,
-        ),
-    )
-
-
-def list_studio_captions(session_id: str, composition_id: str) -> dict[str, Any]:
-    from engine.captions import list_edit_captions
-    return _edit_call(session_id, lambda ws, pr: list_edit_captions(ws, pr, composition_id))
-
-
-def export_studio_srt(session_id: str, composition_id: str) -> dict[str, Any]:
-    from engine.captions import export_edit_srt
-    return _edit_call(session_id, lambda ws, pr: export_edit_srt(ws, pr, composition_id))

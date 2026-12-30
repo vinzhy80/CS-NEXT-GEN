@@ -380,5 +380,50 @@ class StudioBridgeTests(StudioBase):
         self.assertEqual(raised.exception.code, 401)
 
 
+class StudioChatAgentTests(StudioBase):
+    def test_studio_chat_uses_scoped_tools_and_persists_tool_steps(self):
+        from engine import llm_hub
+
+        session = studio.create_studio_session("Tool-enabled Studio")
+        mocked_result = {
+            "content": "Clip berhasil dipisah.",
+            "provider": "openrouter",
+            "model": "test-model",
+            "tool_steps": ['studio_workspace: {"status":"ok","action":"clip.split"}'],
+        }
+        with patch("engine.provider_config.load_config", return_value={}), \
+             patch("engine.task_router.classify_task", return_value={"requires_tools": True}), \
+             patch("engine.llm_hub.direct_chat", return_value=mocked_result) as direct_chat:
+            result = studio.studio_chat_turn(
+                session["id"], "Pisahkan clip ini di tengah.", provider="openrouter", model="test-model",
+            )
+
+        kwargs = direct_chat.call_args.kwargs
+        self.assertTrue(kwargs["tools"])
+        self.assertTrue(kwargs["required_tool_call"])
+        self.assertEqual(kwargs["tool_schemas"], llm_hub.STUDIO_TOOL_SCHEMAS)
+        self.assertIn(session["id"], direct_chat.call_args.args[2]["system"])
+        operations = kwargs["tool_schemas"][0]["function"]["parameters"]["properties"]["operation"]["enum"]
+        self.assertIn("studio_composition_action", operations)
+        self.assertIn("studio_render_media", operations)
+        self.assertNotIn("create_workspace", operations)
+        self.assertEqual(result["tool_steps"], mocked_result["tool_steps"])
+
+        messages = studio.list_studio_messages(session["id"])["messages"]
+        self.assertEqual(messages[-1]["metadata"]["tool_steps"], mocked_result["tool_steps"])
+        self.assertEqual(messages[-1]["metadata"]["tool_count"], 1)
+
+    def test_studio_tool_schema_rejects_workspace_mutations(self):
+        from engine import llm_hub
+
+        with self.assertRaises(llm_hub.HubError):
+            llm_hub._validate_tool_call_arguments(
+                {"operation": "create_workspace", "studio_id": "studio-1"},
+                "test-provider",
+                "studio_workspace",
+                tool_schemas=llm_hub.STUDIO_TOOL_SCHEMAS,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
