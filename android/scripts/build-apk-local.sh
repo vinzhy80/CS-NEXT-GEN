@@ -13,6 +13,10 @@ fail() {
   exit 1
 }
 
+GATE_FILE="$ROOT/docs/audit/PRODUCT_ACCEPTANCE_GATE.md"
+[ -f "$GATE_FILE" ] || fail "Gerbang penerimaan produk tidak ditemukan: $GATE_FILE"
+grep -Fxq 'status: ACCEPTED' "$GATE_FILE" || fail "Build APK ditahan: PRODUCT_ACCEPTANCE_GATE.md masih BLOCKED. Selesaikan dan buktikan seluruh kriteria produk sebelum packaging final."
+
 for tool in java python3 curl sha256sum; do
   command -v "$tool" >/dev/null 2>&1 || fail "Perintah '$tool' belum terpasang."
 done
