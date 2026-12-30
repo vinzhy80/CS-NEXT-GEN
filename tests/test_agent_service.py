@@ -152,6 +152,23 @@ class AgentServiceTests(unittest.TestCase):
         self.assertIn("Hasil dokumentasi", run["messages"][1]["content"])
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
+    def test_mcp_function_names_are_provider_safe_and_resolve_to_original_tool(self):
+        from engine.mcp_client import get_server_tools, parse_mcp_tool_name
+        with patch("engine.mcp_client._send_jsonrpc", side_effect=[
+            {"result": {}},
+            {"result": {"tools": [{
+                "name": "cs.get_context",
+                "description": "Read scoped context",
+                "annotations": {"readOnlyHint": True},
+                "inputSchema": {"type": "object", "properties": {}},
+            }]}},
+        ]):
+            tools = get_server_tools("cs-next-project", {"url": "https://mcp.example.test"}, include_annotations=True)
+        name = tools[0]["function"]["name"]
+        self.assertRegex(name, r"^[A-Za-z0-9_-]{1,64}$")
+        self.assertEqual(parse_mcp_tool_name(name), ("cs-next-project", "cs.get_context"))
+        self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
+
     def test_remote_mcp_client_never_returns_image_audio_base64_as_text(self):
         from engine.mcp_client import call_tool
         response = {
