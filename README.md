@@ -57,7 +57,7 @@ GitHub Actions:
 The repository combines:
 - Current CS provider hub, model registry, usage tracking, task router, local bridge CLI, media search/acquisition, asset workers and production runtime.
 - CS-next Workspace/Conversation persistence, Conversation-bound editing-session metadata, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, durable agent runs, render queue, QC, knowledge, account metadata and export packages.
-- A CS-owned bounded agent orchestrator core with approval gates and durable run records. The current Android Chat execution path remains `llm_hub.py`/`studio_cli.py`; the standalone orchestrator is a separate backend component.
+- A CS-owned bounded agent orchestrator core with approval gates and durable run records. Android Chat remains hosted by `llm_hub.py`/`studio_cli.py`; CS-next tool tasks are dispatched into the durable `AgentOrchestrator` through `agent_service.py`, while ordinary chat and unsupported provider/attachment routes retain the direct hub path.
 
 Cybara is not a runtime dependency. Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.
 
