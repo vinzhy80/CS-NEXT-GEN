@@ -24,6 +24,18 @@ The native build script downloads source archives only over HTTPS and checks eac
 
 The upstream build script contains a stale MIT comment for the launcher; the source file's SPDX header identifies Apache-2.0 and is the basis for this inventory. Preserve the original copyright and notices when redistributing.
 
+
+## Latest CI artifact evidence
+
+- Workflow: [Build Mika Android ARM64 sandbox runtime #52863070388](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863070388)
+- Exact build commit: `2b658a5ea33e9a1c94190909ed41ca531410e4e1`
+- Artifact: `cs-mika-sandbox-android-arm64`, ID `18287228323`, ZIP size 1,019,724 bytes, SHA-256 `68892e588709ee64b9d36bf65a2fb35adff1731c5c699323e9fd37f7384bc4b0`.
+- Artifact contains `libproot.so`, `libproot_loader.so`, `libmikarun.so`, a manifest, a complete SHA256SUMS file and the exact-source compliance archive.
+- AArch64 ELF, 16 KB LOAD alignment, Android platform-only dynamic dependencies, source archive checksum and full artifact checksum verification passed.
+- The artifact expires 2027-01-13; it is not a durable production source endpoint.
+
+These technical checks do not close the distribution gate above.
+
 ## Distribution gate
 
 Before shipping any of these components:
