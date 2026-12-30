@@ -226,6 +226,29 @@ class ProviderTierTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertEqual(route["model"], "provider/free-tools:free")
 
+    def test_missing_free_tool_route_explains_provider_setup_without_catalog_blame(self):
+        provider = {
+            "id": "openrouter", "label": "OpenRouter", "kind": "direct", "configured": True,
+            "models": [{
+                "id": "openrouter/free", "free": True, "auto_free": True,
+                "capabilities": {"tools": False},
+            }],
+        }
+        route = select_best_route(
+            {
+                "task_type": "pipeline_execution",
+                "requires_multimodal": False,
+                "requires_tools": True,
+                "requires_reasoning": False,
+            },
+            {"providers": [provider], "fallback_order": ["openrouter"]},
+        )
+        self.assertEqual(route["provider"], "")
+        self.assertIn("Pengaturan AI", route["no_provider_reason"])
+        self.assertIn("tool calling", route["no_provider_reason"])
+        self.assertIn("tidak akan dipilih otomatis", route["no_provider_reason"])
+        self.assertNotIn("Perbarui katalog", route["no_provider_reason"])
+
     def test_cli_route_remains_eligible_for_tool_required_task(self):
         provider = {
             "id": "cline", "label": "Cline CLI", "kind": "cli", "configured": True,
