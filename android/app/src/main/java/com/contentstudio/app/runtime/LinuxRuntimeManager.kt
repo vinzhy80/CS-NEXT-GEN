@@ -14,6 +14,7 @@ import android.system.OsConstants
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -2653,6 +2654,8 @@ object LinuxRuntimeManager {
             }
             response.optJSONObject("result")?.optJSONObject("asset")
                 ?: throw IllegalStateException("Engine tidak mengembalikan aset hasil impor.")
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (error: Exception) {
             throw IllegalStateException(error.message ?: "Media gagal diimpor ke Conversation.", error)
         } finally {
