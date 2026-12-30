@@ -81,12 +81,20 @@ def _configured_mcp_tool_schemas() -> dict[str, dict[str, Any]]:
             continue
         _server_name, original_tool_name = parse_mcp_tool_name(name)
         action_name = original_tool_name.rsplit(".", 1)[-1].casefold()
-        if action_name.startswith((
-            "create_", "update_", "delete_", "remove_", "write_", "publish_",
-            "send_", "upload_", "commit_", "restore_", "save_", "add_",
-            "capture_", "generate_", "split_", "trim_", "move_", "render_",
-            "execute_", "run_", "download_",
-        )):
+        # MCP annotations are hints supplied by the remote server, not a
+        # capability boundary. Require a read-shaped verb as a second gate;
+        # unknown verbs stay unavailable until an explicit policy is added.
+        read_only_verbs = (
+            "get_", "list_", "search_", "find_", "fetch_", "read_", "query_",
+            "inspect_", "describe_", "compare_", "verify_", "analyze_",
+            "check_", "lookup_", "count_", "preview_", "summarize_",
+            "status_", "discover_", "resolve_",
+        )
+        safe_named_operations = {
+            "ping", "health", "whoami", "prepare_creative_treatment",
+            "prepare_creative_pattern_synthesis", "build_scene_media_manifest",
+        }
+        if not action_name.startswith(read_only_verbs) and action_name not in safe_named_operations:
             continue
         if not isinstance(parameters, dict) or parameters.get("type") != "object":
             continue
