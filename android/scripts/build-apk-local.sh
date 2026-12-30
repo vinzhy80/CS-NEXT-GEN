@@ -68,6 +68,11 @@ required_assets = (
     "assets/pty-bridge.py",
     "assets/bionic-compat.js",
 )
+required_native = (
+    "lib/arm64-v8a/libmikarun.so",
+    "lib/arm64-v8a/libproot.so",
+    "lib/arm64-v8a/libproot_loader.so",
+)
 
 def read_valid_zip(data: bytes, label: str) -> list[str]:
     try:
@@ -88,6 +93,10 @@ with zipfile.ZipFile(apk_path) as apk:
     missing = [item for item in required_assets if item not in names]
     if missing:
         raise SystemExit("APK kehilangan runtime assets: " + ", ".join(missing))
+
+    missing_native = [item for item in required_native if item not in names]
+    if missing_native:
+        raise SystemExit("APK kehilangan native Mika sandbox components: " + ", ".join(missing_native))
 
     bootstrap_entries = read_valid_zip(
         apk.read("assets/bootstrap-aarch64.zip"), "Termux ARM64 bootstrap"
