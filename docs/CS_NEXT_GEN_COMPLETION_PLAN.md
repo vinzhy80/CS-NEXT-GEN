@@ -124,3 +124,18 @@ The assignment is complete only when the acceptance criteria for all required wo
 
 
 - 2026-12-30 UTC — Audit correction and implementation checkpoint (HEAD before this documentation commit): Direct source inspection disproved an earlier UI completion claim: `HomeScreen` contained only a prompt composer and recent-Conversation list, while its composer opened `StudioRoute.Chat`; `ChatScreen` explicitly cleared CS-next Workspace scope on that standalone route. The Home composer now resolves the active Workspace and Conversation, creates them only when none exist, and opens `StudioRoute.WorkspaceConversation` with the initial prompt preserved. AppShell callback and README product model were aligned so Home remains the real launch surface and Chat is a child route within durable Workspace context. Provider reliability correction: Auto Router now excludes Kilo and AI Horde from automatic selection while retaining manual selection; a regression test covers exclusion and manual availability. Build root cause: prior ARM64 build run 52700242329 failed at Kotlin compile because HomeScreen imported the internal `androidx.compose.foundation.layout.weight`; the invalid import was removed. Latest validation runs for commit `511c313124f5cd9f22098385eb75714e695398b9`: Python run 52704504917 and Android ARM64 run 52704504926 were IN_PROGRESS at checkpoint time; no pass is claimed. Remaining high-priority work: integrate the durable AgentOrchestrator into the actual Android Chat execution path (not merely leave it as a separate backend), redesign the app UI to the approved dynamic mobile-first direction rather than treating current basic screens as final, and continue auditing disconnected capabilities, provider errors, and runtime/build/device behavior.
+
+## Product-direction correction — 2026-12-30 (authoritative)
+
+The earlier checkpoint text contains historical navigation states (including a Chat-first bottom bar). Those entries describe what was implemented at that time; they are **not the current product target**. Apply the current PRODUCT_CONSTITUTION.md and matching README section for all new work.
+
+Current non-negotiable interaction model:
+- Beranda is the primary home and integrated assistant surface; there is no separate Chat bottom-navigation destination.
+- Bottom navigation order: Beranda, Workspace, Studio, Galeri.
+- Workspace owns its durable Conversation, DNA, references, context and outputs. Conversation is not standalone and does not replace Workspace.
+- Studio is a separate editing/post-production environment with its own editing conversation and visual editing controls.
+- Research/Content Learning are backend capabilities, not standalone frontend destinations.
+- New CS-NEXT-GEN UI is the target. Do not restore old CS UI or treat earlier CS-NEXT-GEN UI as the target. Use historical code only to detect regressions and selectively preserve useful capabilities.
+- Flexible intent-led production: do not force scripts, narration, subtitles, presenter, music, scenes or a fixed pipeline when not required by the deliverable.
+
+This correction is a product-specification update, not an implementation-completion claim. The current implementation must be audited against it; do not mark UI acceptance PASS from documentation or source presence alone.
