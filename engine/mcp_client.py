@@ -31,6 +31,7 @@ from engine.runtime import get_root_dir
 MAX_MCP_RESPONSE_BYTES = 1_000_000
 MAX_MCP_TOOL_OUTPUT_CHARS = 32_000
 MAX_MCP_TOOLS_PER_SERVER = 64
+MAX_MCP_TOOLS_TOTAL = 128
 _MCP_TOOL_NAME_MAP: Dict[str, Tuple[str, str]] = {}
 
 
@@ -237,10 +238,13 @@ def get_all_mcp_tools(include_annotations: bool = False) -> List[Dict[str, Any]]
     all_tools = []
 
     for name, s_info in servers.items():
-        if not s_info.get("enabled", True):
+        if len(all_tools) >= MAX_MCP_TOOLS_TOTAL:
+            break
+        if not isinstance(s_info, dict) or not s_info.get("enabled", True):
             continue
         s_tools = get_server_tools(name, s_info, include_annotations=include_annotations)
-        all_tools.extend(s_tools)
+        remaining = MAX_MCP_TOOLS_TOTAL - len(all_tools)
+        all_tools.extend(s_tools[:remaining])
 
     return all_tools
 
