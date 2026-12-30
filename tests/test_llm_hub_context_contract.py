@@ -59,6 +59,20 @@ class LlmHubContextContractTests(unittest.TestCase):
         self.assertIn("fast cuts with deliberate holds", context)
         self.assertIn("Conversation DNA", context)
 
+    def test_bound_chat_injects_full_agent_context_not_only_dna(self):
+        with patch.dict(os.environ, {
+            "CSNEXT_ACTIVE_WORKSPACE_ID": self.workspace_id,
+            "CSNEXT_ACTIVE_PROJECT_ID": self.conversation_id,
+        }):
+            context = _csnext_context_block("Build a short-form football edit.")
+        self.assertIn("ACTIVE WORKSPACE CONTEXT (JSON)", context)
+        self.assertIn('"references"', context)
+        self.assertIn('"research_semantics"', context)
+        self.assertIn('"workspace_knowledge"', context)
+        self.assertIn('"media_assets"', context)
+        self.assertIn('"creative_artifacts"', context)
+        self.assertIn("Conversation DNA", context)
+
     def test_base_prompt_rejects_generic_templates_and_repeated_mistakes(self):
         prompt = _base_system_prompt("director").lower()
         self.assertIn("template jawaban generik", prompt)
