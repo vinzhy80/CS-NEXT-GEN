@@ -356,7 +356,7 @@ class AgentContextTests(unittest.TestCase):
             current_instruction="Continue this Conversation.",
         )
         prompt = result["system_prompt"]
-        self.assertIn("Workspace/Conversation IDs", prompt)
+        self.assertIn("active Workspace and Conversation IDs", prompt)
         self.assertIn("Conversation brief/overrides", prompt)
         self.assertIn("conversation_id", prompt)
         self.assertNotIn("Workspace/Project IDs", prompt)
