@@ -18,7 +18,7 @@
 
 ## Priority definitions
 - **P0 — Critical foundation/blockers:** product architecture conflicts, data integrity, security, runtime viability, broken core paths.
-- **P1 — Core product:** Workspace/Conversation, standalone Studio, research/learning, production and professional editing capabilities integrated end-to-end.
+- **P1 — Core product:** Workspace/Conversation with integrated Studio/editing surfaces, research/learning, production and professional editing capabilities integrated end-to-end.
 - **P2 — Completeness and leverage:** reusable knowledge, prompt library, account/performance feedback, advanced QC and workflow optimizations.
 - **P3 — Release readiness:** UX refinement, performance, APK packaging, installation/runtime/device acceptance and operational documentation.
 
@@ -52,11 +52,11 @@ Priority does not impose a rigid phase gate. Execute in dependency order; parall
 **Acceptance:** Real end-to-end tool execution from Android; safe scope enforcement; interruption/restart recovery; no arbitrary shell/path access; no silent paid routing.  
 **Status:** PARTIAL — durable agent run service and bridge actions pass mocked-provider tests; Android Chat loop is not yet migrated to it in this checkpoint.
 
-### WS4 — Standalone Studio and professional editing
+### WS4 — Integrated Studio and professional editing
 **Priority:** P1  
-**Scope:** Studio is independent from Workspace and has its own editing Chat. Support explicit Workspace-to-Studio transfer with provenance. Expose usable editing controls and connect them to real backend operations: image, multi-track video/timeline, audio, graphics, compositing, masks, keyframes, effects, color, subtitles, revisions and export. Capabilities are independently invocable, not a forced linear pipeline.  
-**Acceptance:** Studio can start independently, accept transferred assets/context, edit and preview real media, persist revisions, render and export; provenance remains intact. Do not mark imported legacy screens as complete without integration evidence.  
-**Status:** PARTIAL — standalone Studio backend (sessions, transfer with provenance, assets, compositions, captions, FFmpeg render, authenticated download), JS routes and Android Studio tab pass backend tests; AI editing turn and full multi-track visual editor remain incomplete.
+**Scope:** Studio is the creative/editing capability within the active Workspace workflow, connected to its Conversation. Do not create a separate Studio Chat, standalone Studio workflow or mandatory transfer between Workspace and Studio. Reuse suitable editing backend operations while removing duplicate user-facing session/pipeline concepts. Expose contextual editing controls and connect them to real backend operations: image, multi-track video/timeline, audio, graphics, compositing, masks, keyframes, effects, color, subtitles, revisions and export. Capabilities are independently invocable, not a forced linear pipeline.  
+**Acceptance:** A user can invoke relevant editing capabilities from the active Workspace/Conversation, see and control actual media, preserve revisions and provenance, render and export without leaving the Workspace context or creating a separate Studio conversation. Do not mark imported legacy screens as complete without integration evidence.  
+**Status:** FAIL — current Android code and backend still expose standalone Studio sessions and a separate editing Chat; these must be reconciled with the approved Workspace-integrated product model.
 
 ### WS5 — Research, scraping, reference analysis and Content Learning
 **Priority:** P1  
