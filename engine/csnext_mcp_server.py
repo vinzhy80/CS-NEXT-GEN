@@ -124,6 +124,18 @@ TOOLS = [
     {"name": "cs.list_exports", "description": "List persisted export manifests for the active Project, including output kind, timestamp, file names, sizes, and SHA-256 values. Listing does not certify files; verify a selected export before use.", "inputSchema": {"type": "object", "properties": {"workspace_id": {"type": "string"}, "project_id": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, "required": ["workspace_id", "project_id"], "additionalProperties": False}},
 ]
 
+READ_ONLY_TOOL_NAMES = frozenset({
+    "cs.get_context", "cs.list_research", "cs.search_public_sources",
+    "cs.analyze_reference_text", "cs.search_media", "cs.list_references",
+    "cs.list_artifacts", "cs.list_gallery", "cs.prepare_creative_treatment",
+    "cs.prepare_creative_pattern_synthesis", "cs.build_scene_media_manifest",
+    "cs.get_creative_workflow", "cs.list_edit_projects", "cs.get_edit_project",
+    "cs.list_edit_revisions", "cs.verify_edit_timeline_render",
+    "cs.compare_edit_revisions", "cs.plan_adaptive_edit",
+    "cs.list_platform_variants", "cs.verify_platform_variant",
+    "cs.list_edit_captions", "cs.export_captions_srt", "cs.list_exports",
+})
+
 class MCPError(Exception):
     pass
 
@@ -867,7 +879,11 @@ def handle_message(message: dict[str, Any], allowed_scopes: set[tuple[str, str]]
     if method == "ping":
         return {"jsonrpc": "2.0", "id": request_id, "result": {}}
     if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": request_id, "result": {"tools": TOOLS}}
+        tools = [
+            {**tool, "annotations": {"readOnlyHint": tool.get("name") in READ_ONLY_TOOL_NAMES}}
+            for tool in TOOLS
+        ]
+        return {"jsonrpc": "2.0", "id": request_id, "result": {"tools": tools}}
     if method == "tools/call":
         params = message.get("params") if isinstance(message.get("params"), dict) else {}
         name = params.get("name")
