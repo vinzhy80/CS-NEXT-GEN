@@ -150,6 +150,10 @@ META_QUESTION_HINTS = (
     "bisa buat", "bisa bikin", "apakah bisa", "apakah kamu bisa", "fitur",
     "kemampuan",
 )
+# Kata kemampuan yang berdiri sendiri, mis. "buat video panjang bisa?".
+CAPABILITY_WORD_RE = re.compile(
+    r"\b(bisa|bisakah|mampu|mampukah|dapat|dapatkah|boleh|sanggup|support|mendukung)\b"
+)
 ACTION_REQUEST_HINTS = (
     "buatkan", "bikinin", "kerjakan", "jalankan", "render sekarang", "susun",
     "tuliskan", "carikan", "cari ", "unduh", "download", "simpan", "transfer",
@@ -210,7 +214,8 @@ def classify_task(prompt: str, attachments: Optional[List[str]] = None,
     action_request = any(hint in text for hint in ACTION_REQUEST_HINTS)
     meta_question = (
         question_like
-        and any(hint in text for hint in META_QUESTION_HINTS)
+        and (any(hint in text for hint in META_QUESTION_HINTS)
+             or CAPABILITY_WORD_RE.search(text) is not None)
         and not action_request
     )
     if meta_question:

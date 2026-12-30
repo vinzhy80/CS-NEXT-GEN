@@ -29,6 +29,25 @@ class TaskRoutingTests(unittest.TestCase):
         profile = task_router.classify_task("Apakah bisa produksi video panjang?")
         self.assertFalse(profile["requires_tools"])
 
+    def test_capability_question_with_trailing_bisa_is_plain_chat(self):
+        for prompt in (
+            "buat video panjang bisa?",
+            "bisa buat video panjang?",
+            "kamu bisa bikin video 10 menit?",
+            "bisakah produksi video panjang?",
+        ):
+            with self.subTest(prompt=prompt):
+                profile = task_router.classify_task(prompt)
+                self.assertEqual(profile["task_type"], "fast_chat")
+                self.assertFalse(profile["requires_tools"])
+
+    def test_explicit_action_request_still_requires_tools(self):
+        for prompt in ("buat video panjang", "buatkan video panjang bisa?", "render sekarang bisa?"):
+            with self.subTest(prompt=prompt):
+                profile = task_router.classify_task(prompt)
+                self.assertEqual(profile["task_type"], "pipeline_execution")
+                self.assertTrue(profile["requires_tools"])
+
 
 class FriendlyErrorTests(unittest.TestCase):
     def test_errors_are_mapped_to_concise_messages(self):

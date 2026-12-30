@@ -228,6 +228,9 @@ function getAntigravityEnv(isAuthMode = false) {
     FORCE_COLOR: '0',
     // Log sub-proses harus langsung terlihat di kartu thinking, tanpa tertahan buffer.
     PYTHONUNBUFFERED: '1',
+    // Jangan pernah menaruh direktori script (engine/) di depan sys.path.
+    // engine/operator.py dan engine/inspect.py akan membayangi modul stdlib.
+    PYTHONSAFEPATH: '1',
   };
 
   // Jangan pasang ANTIGRAVITY_SAFECLIS_SOURCE saat auth mode
@@ -267,6 +270,13 @@ function resolvePtyBridge() {
     if (c && fs.existsSync(c)) return c;
   }
   return null;
+}
+
+// Pesan error Python harus menampilkan baris exception terakhir, bukan awal traceback.
+function boundedErrorTail(text, maxLen = 800) {
+  const clean = String(text || '').trim();
+  if (clean.length <= maxLen) return clean;
+  return '…' + clean.slice(-(maxLen - 1));
 }
 
 function stripAnsi(str) {
@@ -3636,10 +3646,10 @@ function runStudioPython(args, timeoutMs = 60000) {
       try {
         resolve(JSON.parse((out.stdout || '').trim()));
       } catch (e) {
-        reject(new Error((out.stdout || out.stderr || 'Output bukan JSON').slice(0, 400)));
+        reject(new Error(boundedErrorTail(out.stdout || out.stderr || 'Output bukan JSON')));
       }
     }).catch((err) => {
-      reject(new Error(String(err.stderr || err.message || 'Python gagal').slice(0, 400)));
+      reject(new Error(boundedErrorTail(err.stderr || err.message || 'Python gagal')));
     });
   });
 }
@@ -3707,13 +3717,13 @@ function runStudioPythonWithStdin(args, stdinText, timeoutMs = 60000) {
         return;
       }
       if (code !== 0) {
-        reject(new Error((err || out || (signal ? 'Python dihentikan: ' + signal : 'Python gagal')).slice(0, 400)));
+        reject(new Error(boundedErrorTail(err || out || (signal ? 'Python dihentikan: ' + signal : 'Python gagal'))));
         return;
       }
       try {
         resolve(JSON.parse(out));
       } catch (_) {
-        reject(new Error((out || err || 'Output bukan JSON').slice(0, 400)));
+        reject(new Error(boundedErrorTail(out || err || 'Output bukan JSON')));
       }
     });
     child.stdin.on('error', () => {

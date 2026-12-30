@@ -2,19 +2,25 @@
 """Long-lived CS-next render queue worker for the embedded Android runtime."""
 from __future__ import annotations
 
+import os
+import sys
+
+# Cegah engine/ membayangi modul stdlib 'operator' saat dijalankan langsung.
+# Harus terjadi sebelum import stdlib lain (argparse/pathlib -> re -> enum -> operator).
+_ENGINE_DIR = os.path.dirname(os.path.abspath(__file__))
+_ROOT_DIR = os.path.dirname(_ENGINE_DIR)
+if sys.path and sys.path[0] == _ENGINE_DIR:
+    sys.path.pop(0)
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
 import argparse
 import fcntl
-import os
 import stat
-import sys
 from pathlib import Path
 
-ENGINE_DIR = Path(__file__).resolve().parent
-ROOT_DIR = ENGINE_DIR.parent
-if sys.path and sys.path[0] == str(ENGINE_DIR):
-    sys.path.pop(0)
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+ENGINE_DIR = Path(_ENGINE_DIR)
+ROOT_DIR = Path(_ROOT_DIR)
 
 # This process owns render scheduling. Short-lived API subprocesses set this to 1.
 os.environ.pop("CSNEXT_RENDER_QUEUE_EXTERNAL_WORKER", None)

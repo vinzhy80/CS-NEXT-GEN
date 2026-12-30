@@ -2,16 +2,19 @@
 """JSON stdin/stdout adapter for the authenticated Android CS-next API routes."""
 from __future__ import annotations
 
-import json
 import os
 import sys
 
+# Cegah engine/ membayangi modul stdlib 'operator' saat dijalankan langsung.
+# Harus terjadi sebelum import stdlib lain (json -> re -> enum -> operator).
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(SCRIPT_DIR)
 if sys.path and sys.path[0] == SCRIPT_DIR:
     sys.path.pop(0)
 if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
+
+import json
 
 
 def _internal_studio_asset_path(payload: dict) -> dict:
