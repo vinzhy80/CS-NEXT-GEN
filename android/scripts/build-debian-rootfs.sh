@@ -140,7 +140,12 @@ echo "Python Agent Hub import/CLI smoke test PASS"
 
 sudo chroot "$ROOTFS" apt-get clean
 sudo rm -rf "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/var/cache/apt/"*
-sudo rm -rf "$ROOTFS/var/log/apt/"* "$ROOTFS/var/log/dpkg.log"
+sudo rm -rf "$ROOTFS/var/log/"* "$ROOTFS/var/cache/fontconfig/"*
+sudo rm -f "$ROOTFS/var/cache/ldconfig/aux-cache"
+# Never ship the build runner's systemd-resolved stub (usually 127.0.0.53).
+# Android PRoot binds a fresh app-private resolv.conf from the active network.
+printf '# DNS is supplied by the Android PRoot launcher at runtime.\n' |
+  sudo tee "$ROOTFS/etc/resolv.conf" >/dev/null
 # Keep Debian package copyright/licence notices in the distributable rootfs.
 # Remove bulky manuals and non-licence documentation only; never delete the
 # per-package /usr/share/doc/<package>/copyright files.
