@@ -509,6 +509,35 @@ mod tests {
     }
 
     #[test]
+    fn install_preserves_required_executable_mode_bits() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let destination = temp.path().join("debian");
+        let archive_path = temp.path().join("rootfs.tar.gz");
+        make_root(&source, "executable-check");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let shell = source.join("bin/sh");
+            let mut permissions = fs::metadata(&shell).unwrap().permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&shell, permissions).unwrap();
+        }
+
+        make_archive(&source, &archive_path);
+        let digest = sha256_file(&archive_path).unwrap();
+        install(&archive_path, &digest, &destination).unwrap();
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(destination.join("bin/sh")).unwrap().permissions().mode();
+            assert_ne!(mode & 0o111, 0, "rootfs executable mode bits were lost");
+        }
+    }
+
+    #[test]
     fn validates_debian_rootfs_markers() {
         let temp = tempfile::tempdir().unwrap();
         make_root(temp.path(), "valid");
