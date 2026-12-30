@@ -387,6 +387,35 @@ def _route_for(provider: Dict[str, Any], preferred_models: List[str],
     }
 
 
+
+def _alternate_model_routes(provider: Dict[str, Any], primary: Dict[str, Any],
+                            profile: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Expose same-provider model alternatives when quotas are model-scoped."""
+    pid = str(provider.get("id") or "").lower()
+    if pid != "groq":
+        return []
+    is_cli = str(provider.get("kind") or "") == "cli"
+    alternates: List[Dict[str, Any]] = []
+    for model in provider.get("models") or []:
+        model_id = str(model.get("id") or "").strip()
+        if not model_id or model_id == str(primary.get("model") or ""):
+            continue
+        if not _model_matches(model, profile, is_cli=is_cli):
+            continue
+        if not is_cli and model.get("auto_free", model.get("free")) is not True:
+            continue
+        capabilities = model.get("capabilities") or {}
+        alternates.append({
+            "provider": pid,
+            "provider_label": provider.get("label"),
+            "kind": provider.get("kind"),
+            "model": model_id,
+            "model_label": model.get("label") or model_id,
+            "capabilities": capabilities,
+        })
+    return alternates
+
+
 def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
                       usage_tracker: Any = None) -> Dict[str, Any]:
     """Pilih kandidat; validasi kuota dan kemampuan dilakukan saat runtime."""
@@ -402,6 +431,7 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
         route = _route_for(provider, pref.get("models") or [], task_profile)
         if route and route["provider"] not in seen and _quota_ok(pid, usage_tracker):
             candidates.append(route)
+            candidates.extend(_alternate_model_routes(provider, route, task_profile))
             seen.add(pid)
 
     # Cadangan universal: provider terkonfigurasi yang memenuhi kapabilitas.
@@ -414,6 +444,7 @@ def select_best_route(task_profile: Dict[str, Any], catalog: Dict[str, Any],
         route = _route_for(provider, [], task_profile)
         if route and _quota_ok(pid, usage_tracker):
             candidates.append(route)
+            candidates.extend(_alternate_model_routes(provider, route, task_profile))
             seen.add(pid)
 
     if candidates and task_profile.get("requires_reasoning"):
