@@ -61,6 +61,7 @@ jobs:
           test "$(jq -r .architecture debian-trixie-arm64.tar.gz.manifest.json)" = "arm64"
           test "$(jq -r .sha256 debian-trixie-arm64.tar.gz.manifest.json)" = "$(awk '{print $1}' debian-trixie-arm64.tar.gz.sha256)"
           test -s debian-trixie-arm64.packages.txt
+          test -s debian-trixie-arm64.copyright-files.txt
       - name: Create or update the runtime release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,6 +72,7 @@ jobs:
             dist/debian-rootfs/debian-trixie-arm64.tar.gz.sha256
             dist/debian-rootfs/debian-trixie-arm64.tar.gz.manifest.json
             dist/debian-rootfs/debian-trixie-arm64.packages.txt
+            dist/debian-rootfs/debian-trixie-arm64.copyright-files.txt
           )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
