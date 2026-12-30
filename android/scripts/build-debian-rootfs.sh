@@ -75,7 +75,16 @@ sudo debootstrap \
 sudo install -d -m 1777 "$ROOTFS/tmp"
 sudo install -d "$ROOTFS/workspace" "$ROOTFS/opt/cs" "$ROOTFS/root/.cache" "$ROOTFS/usr/share/doc/yt-dlp"
 sudo install -m 0755 "$YTDLP_BINARY" "$ROOTFS/usr/local/bin/yt-dlp"
-mapfile -t ytdlp_license_paths < <(tar -tzf "$YTDLP_SOURCE" | grep -E '(^|/)(LICENSE|THIRD_PARTY_LICENSES.txt|COPYING|NOTICE)
+mapfile -t ytdlp_license_paths < <(tar -tzf "$YTDLP_SOURCE" | grep -E '(^|/)(LICENSE|THIRD_PARTY_LICENSES.txt|COPYING|NOTICE)$' || true)
+for license_path in "${ytdlp_license_paths[@]}"; do
+  license_name="$(basename "$license_path")"
+  tar -xOzf "$YTDLP_SOURCE" "$license_path" > "$ROOTFS/usr/share/doc/yt-dlp/$license_name"
+done
+if [[ ! -s "$ROOTFS/usr/share/doc/yt-dlp/LICENSE" ]]; then
+  echo "Pinned yt-dlp source archive did not contain its LICENSE notice." >&2
+  exit 12
+fi
+sudo chmod 0644 "$ROOTFS/usr/share/doc/yt-dlp/"*
 printf '127.0.0.1 localhost\n127.0.1.1 cs-runtime\n::1 localhost ip6-localhost\n' |
   sudo tee "$ROOTFS/etc/hosts" >/dev/null
 printf 'LANG=C.UTF-8\n' | sudo tee "$ROOTFS/etc/environment" >/dev/null
@@ -172,7 +181,7 @@ printf '# DNS is supplied by the Android PRoot launcher at runtime.\n' |
 # per-package /usr/share/doc/<package>/copyright files.
 sudo find "$ROOTFS" -type d \( -name man -o -name doc-base \) -prune -exec rm -rf {} +
 if [[ -d "$ROOTFS/usr/share/doc" ]]; then
-  sudo find "$ROOTFS/usr/share/doc" -type f ! -name copyright -delete
+  sudo find "$ROOTFS/usr/share/doc" -type f ! -name copyright ! -name LICENSE ! -name COPYING ! -name NOTICE ! -name THIRD_PARTY_LICENSES.txt -delete
   sudo find "$ROOTFS/usr/share/doc" -mindepth 1 -type d -empty -delete
   if ! sudo find "$ROOTFS/usr/share/doc" -type f -name copyright -print -quit | grep -q .; then
     echo "Debian package copyright notices are missing; refusing to package the rootfs." >&2
@@ -387,7 +396,16 @@ cat > "$ARCHIVE.manifest.json" <<EOF
   "archive_bytes": $bytes,
   "uncompressed_rootfs_bytes": $rootfs_bytes,
   "builder": "debootstrap",
-  "runtime": "app-managed PRoot; no Termux application dependency"
+  "runtime": "app-managed PRoot; no Termux application dependency",
+  "external_components_file": "debian-${DEBIAN_SUITE}-arm64.external-components.txt",
+  "external_components": {
+    "yt-dlp": {
+      "version": "${YTDLP_VERSION}",
+      "sha256": "${YTDLP_BINARY_SHA256}",
+      "source_archive": "source/yt-dlp-${YTDLP_VERSION}.tar.gz",
+      "source_sha256": "${YTDLP_SOURCE_SHA256}"
+    }
+  }
 }
 EOF
 
