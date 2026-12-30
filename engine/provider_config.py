@@ -2,7 +2,7 @@
 """
 ContentStudio Provider Catalog & Hub Configuration (V3.8)
 
-Mengelola `config/providers.json` untuk 5 provider resmi:
+Mengelola `engine/provider_registry.json` sebagai registry provider tunggal:
 - auto (Auto Router)
 - antigravity (CLI bawaan)
 - gemini (Google Gemini Direct)
