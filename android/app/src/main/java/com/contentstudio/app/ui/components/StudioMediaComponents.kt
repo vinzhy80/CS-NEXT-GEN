@@ -70,7 +70,7 @@ fun StudioMediaThumbnail(
         when (media.type) {
             "image", "video" -> {
                 AsyncImage(
-                    model = fullUrl,
+                    model = media.thumbUrl.ifBlank { fullUrl },
                     contentDescription = media.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
