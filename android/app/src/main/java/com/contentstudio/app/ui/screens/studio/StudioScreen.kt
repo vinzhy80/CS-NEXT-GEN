@@ -104,22 +104,27 @@ fun StudioScreen(
         return
     }
 
-    if (initialSessionId.isNullOrBlank()) {
-        Column(
-            modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Studio terhubung ke Conversation", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-            Text(
-                "Pilih Conversation di Workspace untuk membuka editor, aset, dan timeline dalam konteks kerja yang sama.",
-                fontSize = 12.sp, color = colors.textSecondary,
-            )
-            TextButton(onClick = onOpenWorkspace) { Text("Buka Workspace") }
+    Column(
+        modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            if (initialSessionId.isNullOrBlank()) "Studio terhubung ke Conversation"
+            else if (loading) "Memuat editor Conversation…"
+            else "Editor Conversation tidak tersedia",
+            fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary,
+        )
+        Text(
+            error ?: "Pilih Conversation di Workspace untuk membuka editor, aset, dan timeline dalam konteks kerja yang sama.",
+            fontSize = 12.sp, color = colors.textSecondary,
+        )
+        TextButton(onClick = { onBackFromSession?.invoke() ?: onOpenWorkspace() }) {
+            Text(if (initialSessionId.isNullOrBlank()) "Buka Workspace" else "Kembali ke Conversation")
         }
-        return
     }
+    return
 
     Column(
         modifier = modifier.fillMaxSize().background(colors.bg).statusBarsPadding(),
