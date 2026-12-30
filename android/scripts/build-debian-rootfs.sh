@@ -48,7 +48,7 @@ mkdir -p "$OUT_DIR" "$ROOTFS"
 sudo debootstrap \
   --arch=arm64 \
   --variant=minbase \
-  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,nodejs,procps,python3,python3-pip,python3-venv,sed,tar,unzip,xz-utils \
+  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,nodejs,procps,python3,python3-pip,python3-venv,sed,tar,unzip,yt-dlp,xz-utils \
   "$DEBIAN_SUITE" "$ROOTFS" "$DEBIAN_MIRROR"
 
 # Configure only the guest's baseline. Android-specific mounts, DNS and
@@ -72,6 +72,7 @@ sudo chroot "$ROOTFS" /bin/bash -euc '
   env -u NODE_OPTIONS -u NODE_PATH node -e "const http = require(\"node:http\"); const crypto = require(\"node:crypto\"); const childProcess = require(\"node:child_process\"); if (typeof http.createServer !== \"function\" || typeof crypto.createHash !== \"function\" || typeof childProcess.spawn !== \"function\") process.exit(1); console.log(\"node-bridge-runtime-ok\")"
   ffmpeg -hide_banner -version >/dev/null
   ffprobe -hide_banner -version >/dev/null
+  yt-dlp --version
 '
 
 # Exercise the actual authenticated Node Bridge inside the Debian guest, not
