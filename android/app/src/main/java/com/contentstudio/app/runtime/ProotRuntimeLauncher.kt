@@ -1,11 +1,16 @@
 package com.contentstudio.app.runtime
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.system.Os
 import android.system.OsConstants
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.security.MessageDigest
 
 /**
@@ -15,6 +20,24 @@ import java.security.MessageDigest
  */
 internal class ProotRuntimeLauncher(context: Context) {
     private val appContext = context.applicationContext
+    private val connectivityManager = appContext.getSystemService(ConnectivityManager::class.java)
+    private val dnsConfigFile = File(appContext.noBackupFilesDir, "runtime-tools/proot/resolv.conf")
+    private val dnsLock = Any()
+    @Volatile private var networkCallbackRegistered = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            connectivityManager?.getLinkProperties(network)?.let { writeResolvConf(it.dnsServers) }
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            writeResolvConf(linkProperties.dnsServers)
+        }
+
+        override fun onLost(network: Network) {
+            writeResolvConf(emptyList())
+        }
+    }
 
     data class BindMount(val host: File, val guestPath: String)
 
@@ -22,6 +45,7 @@ internal class ProotRuntimeLauncher(context: Context) {
         val proot: File,
         val libraryDirectory: File,
         val tempDirectory: File,
+        val resolvConf: File,
     )
 
     fun prepareRuntime(): RuntimeFiles {
@@ -36,6 +60,7 @@ internal class ProotRuntimeLauncher(context: Context) {
 
         val proot = File(bin, "proot")
         copyAssetAtomically(PROOT_ASSET, proot, executable = true)
+        val resolvConf = prepareResolvConf()
 
         libraries.listFiles().orEmpty().forEach { old ->
             if (!old.delete()) error("Tidak dapat membersihkan library PRoot lama")
@@ -52,7 +77,8 @@ internal class ProotRuntimeLauncher(context: Context) {
         }
 
         check(proot.isFile && proot.canExecute()) { "Binary PRoot tidak siap" }
-        return RuntimeFiles(proot, libraries, temp)
+        registerNetworkCallback()
+        return RuntimeFiles(proot, libraries, temp, resolvConf)
     }
 
     fun start(
@@ -65,7 +91,10 @@ internal class ProotRuntimeLauncher(context: Context) {
         require(guestCommand.isNotBlank()) { "Perintah guest tidak boleh kosong" }
         val guestRoot = requirePrivateRootfs(rootfs)
         val runtime = prepareRuntime()
-        val normalizedBinds = binds.map(::validateBind)
+        require(binds.none { it.guestPath == "/etc/resolv.conf" }) {
+            "DNS guest dikelola otomatis oleh runtime Android"
+        }
+        val normalizedBinds = (binds + BindMount(runtime.resolvConf, "/etc/resolv.conf")).map(::validateBind)
         val arguments = buildArguments(
             runtime.proot,
             guestRoot,
@@ -134,6 +163,56 @@ internal class ProotRuntimeLauncher(context: Context) {
         }
     }
 
+    private fun prepareResolvConf(): File {
+        writeResolvConf(currentDnsServers())
+        check(dnsConfigFile.isFile) { "Tidak dapat menyiapkan DNS resolver privat" }
+        return dnsConfigFile
+    }
+
+    private fun currentDnsServers(): List<InetAddress> {
+        val network = connectivityManager?.activeNetwork ?: return emptyList()
+        return connectivityManager?.getLinkProperties(network)?.dnsServers.orEmpty()
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallbackRegistered) return
+        val manager = connectivityManager ?: return
+        synchronized(dnsLock) {
+            if (networkCallbackRegistered) return
+            try {
+                manager.registerDefaultNetworkCallback(networkCallback)
+                networkCallbackRegistered = true
+            } catch (_: SecurityException) {
+                // The initial resolver file remains usable; the app manifest
+                // declares ACCESS_NETWORK_STATE for normal operation.
+            } catch (_: RuntimeException) {
+                // Keep PRoot startable offline; a later start refreshes DNS.
+            }
+        }
+    }
+
+    private fun writeResolvConf(dnsServers: List<InetAddress>) {
+        val content = buildResolvConf(dnsServers)
+        synchronized(dnsLock) {
+            val parent = dnsConfigFile.parentFile ?: return
+            if (!parent.exists() && !parent.mkdirs()) return
+            val temporary = File(parent, dnsConfigFile.name + ".tmp")
+            try {
+                FileOutputStream(temporary).use { output ->
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                Os.chmod(
+                    temporary.absolutePath,
+                    OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IRGRP or OsConstants.S_IROTH,
+                )
+                Os.rename(temporary.absolutePath, dnsConfigFile.absolutePath)
+            } catch (_: Exception) {
+                temporary.delete()
+            }
+        }
+    }
+
     private fun requirePrivateRootfs(rootfs: File): File {
         val canonical = rootfs.canonicalFile
         val expected = File(appContext.noBackupFilesDir, "debian-runtime/rootfs").canonicalFile
@@ -189,6 +268,20 @@ internal class ProotRuntimeLauncher(context: Context) {
     }
 
     internal companion object {
+        internal fun buildResolvConf(dnsServers: List<InetAddress>): String {
+            val addresses = dnsServers.asSequence()
+                .filterNot { it.isAnyLocalAddress || it.isMulticastAddress || (it is Inet6Address && it.isLinkLocalAddress) }
+                .mapNotNull { it.hostAddress?.substringBefore('%')?.takeIf(String::isNotBlank) }
+                .distinct()
+                .take(3)
+                .toList()
+            return buildString {
+                append("# Managed by CS-NEXT-GEN from the Android active network.\\n")
+                addresses.forEach { append("nameserver ").append(it).append('\\n') }
+                if (addresses.isNotEmpty()) append("options timeout:2 attempts:2\\n")
+            }
+        }
+
         const val PROOT_ASSET_ROOT = "runtime/proot"
         const val PROOT_ASSET = "$PROOT_ASSET_ROOT/bin/proot"
         const val PROOT_LIBRARY_ASSET_DIR = "$PROOT_ASSET_ROOT/lib"
