@@ -40,6 +40,24 @@ fn validate_guest_root(root: &Path) -> Result<()> {
     Ok(())
 }
 
+fn backup_path(destination: &Path) -> Result<PathBuf> {
+    let parent = destination.parent().context("destination must have a parent directory")?;
+    let name = destination.file_name().context("destination must have a file name")?;
+    Ok(parent.join(format!(".{}.previous", name.to_string_lossy())))
+}
+
+fn rollback(destination: &Path) -> Result<()> {
+    let backup = backup_path(destination)?;
+    if destination.exists() {
+        bail!("destination already exists; refusing to replace an active runtime during rollback");
+    }
+    if !backup.is_dir() {
+        bail!("no retained runtime backup found at {}", backup.display());
+    }
+    fs::rename(&backup, destination).context("restore previous runtime")?;
+    Ok(())
+}
+
 fn install(archive_path: &Path, expected_sha: &str, destination: &Path) -> Result<PathBuf> {
     if expected_sha.len() != 64 || !expected_sha.bytes().all(|b| b.is_ascii_hexdigit()) {
         bail!("expected SHA-256 must be exactly 64 hexadecimal characters");
@@ -67,10 +85,7 @@ fn install(archive_path: &Path, expected_sha: &str, destination: &Path) -> Resul
     tar.unpack(&root).context("safe tar extraction failed")?;
     validate_guest_root(&root)?;
 
-    let backup = parent.join(format!(
-        ".cs-rootfs-backup-{}",
-        std::process::id()
-    ));
+    let backup = backup_path(destination)?;
     if backup.exists() {
         bail!("stale runtime backup exists; refusing to overwrite it");
     }
@@ -95,12 +110,20 @@ fn install(archive_path: &Path, expected_sha: &str, destination: &Path) -> Resul
 
 fn run() -> Result<()> {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 5 || args[1] != "install" {
-        bail!("usage: cs-runtime install <rootfs.tar.gz> <expected-sha256> <destination>");
+    match args.get(1).map(String::as_str) {
+        Some("install") if args.len() == 5 => {
+            let destination = install(Path::new(&args[2]), &args[3], Path::new(&args[4]))?;
+            println!("ROOTFS_INSTALL_OK {}", destination.display());
+            Ok(())
+        }
+        Some("rollback") if args.len() == 3 => {
+            let destination = Path::new(&args[2]);
+            rollback(destination)?;
+            println!("ROOTFS_ROLLBACK_OK {}", destination.display());
+            Ok(())
+        }
+        _ => bail!("usage: cs-runtime install <rootfs.tar.gz> <expected-sha256> <destination> | rollback <destination>"),
     }
-    let destination = install(Path::new(&args[2]), &args[3], Path::new(&args[4]))?;
-    println!("ROOTFS_INSTALL_OK {}", destination.display());
-    Ok(())
 }
 
 fn main() {
@@ -113,6 +136,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rollback_restores_retained_runtime_without_overwriting_destination() {
+        let temp = tempfile::tempdir().unwrap();
+        let destination = temp.path().join("debian");
+        let backup = backup_path(&destination).unwrap();
+        fs::create_dir(&backup).unwrap();
+        fs::write(backup.join("marker"), b"previous").unwrap();
+        rollback(&destination).unwrap();
+        assert_eq!(fs::read(destination.join("marker")).unwrap(), b"previous");
+        assert!(rollback(&destination).is_err());
+    }
 
     #[test]
     fn rejects_invalid_digest_shape() {
