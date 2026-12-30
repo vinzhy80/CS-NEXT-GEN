@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from engine import provider_config as pc
-from engine.task_router import _route_for
+from engine.task_router import _route_for, select_best_route
 
 
 class ProviderTierTests(unittest.TestCase):
