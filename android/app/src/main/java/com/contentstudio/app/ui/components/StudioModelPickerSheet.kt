@@ -249,35 +249,49 @@ fun StudioModelPickerSheet(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Auto — pilih model sesuai tugas",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PickerText
+                        )
+                        if (autoActive) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = "Aktif",
+                                tint = PickerSafe,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Membaca prompt dan lampiran, mengelompokkan tugas (visual, kreatif, produksi, agen kompleks, atau chat), lalu memilih model gratis yang cocok dan tersedia.",
+                        fontSize = 11.sp,
+                        color = PickerMuted
+                    )
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Auto — pilih model sesuai tugas",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PickerText
-                            )
-                            if (autoActive) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Check,
-                                    contentDescription = "Aktif",
-                                    tint = PickerSafe,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "Membaca prompt dan lampiran, mengelompokkan tugas (visual, kreatif, produksi, agen kompleks, atau chat), lalu memilih model gratis yang cocok dan tersedia.",
+                            text = "Auto-Pindah / Fallback",
                             fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PickerText
+                        )
+                        Text(
+                            text = "Beralih ke provider cadangan saat model gagal atau kena limit. Ini tidak mengaktifkan atau menonaktifkan Mode Auto.",
+                            fontSize = 10.sp,
                             color = PickerMuted
                         )
                     }
@@ -293,23 +307,6 @@ fun StudioModelPickerSheet(
                             uncheckedThumbColor = PickerMuted,
                             uncheckedTrackColor = PickerAccent
                         )
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Auto-Pindah",
-                        fontSize = 11.sp,
-                        color = PickerMuted
-                    )
-                    Text(
-                        text = "Beralih ke provider cadangan saat model gagal atau kena limit",
-                        fontSize = 9.sp,
-                        color = PickerAccent
                     )
                 }
 

@@ -48,6 +48,16 @@ class TaskRoutingTests(unittest.TestCase):
                 self.assertEqual(profile["task_type"], "pipeline_execution")
                 self.assertTrue(profile["requires_tools"])
 
+    def test_keyword_video_search_is_a_tool_required_task(self):
+        profile = task_router.classify_task("Carikan video referensi sepakbola")
+        self.assertEqual(profile["task_type"], "pipeline_execution")
+        self.assertTrue(profile["requires_tools"])
+
+    def test_system_prompt_requires_video_search_instead_of_false_access_denial(self):
+        prompt = llm_hub._base_system_prompt("director").lower()
+        self.assertIn("search_stock_media", prompt)
+        self.assertIn("jangan mengklaim tidak punya akses web", prompt)
+
 
 class FriendlyErrorTests(unittest.TestCase):
     def test_errors_are_mapped_to_concise_messages(self):
@@ -59,6 +69,9 @@ class FriendlyErrorTests(unittest.TestCase):
         generic = operator._friendly_chat_error(RuntimeError("Traceback: raw backend exception"))
         self.assertNotIn("Traceback", generic)
         self.assertNotIn("raw backend", generic)
+        unknown_model = operator._friendly_chat_error(RuntimeError("model tidak dikenal"))
+        self.assertIn("model", unknown_model.lower())
+        self.assertNotIn("kredensial", unknown_model.lower())
 
 
 class CsNextContextTests(unittest.TestCase):

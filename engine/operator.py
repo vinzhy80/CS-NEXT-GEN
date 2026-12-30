@@ -1220,8 +1220,12 @@ Atau ketik instruksi bahasa alami bebas untuk memerintahkan AI Agent menyusun da
 def _friendly_chat_error(exc: Exception) -> str:
     """Map an exception to one concise, actionable Indonesian user message."""
     text = str(exc).lower()
-    if any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi", "unauthorized", "forbidden", "tidak dikenal")):
+    if any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi", "unauthorized", "forbidden", "authentication failed", "invalid token")):
         return "Provider AI belum siap atau kredensial ditolak. Buka Pengaturan AI untuk memeriksa API Key."
+    if any(marker in text for marker in ("unknown model", "model not found", "model tidak ditemukan", "model tidak dikenal")):
+        return "Model yang dipilih tidak tersedia di provider. Sinkronkan katalog model atau pilih model lain."
+    if any(marker in text for marker in ("unknown provider", "provider tidak dikenal", "provider tidak didukung")):
+        return "Provider yang dipilih tidak dikenali. Perbarui katalog provider atau pilih provider lain."
     if any(marker in text for marker in ("kuota", "quota", "429", "rate limit", "rate_limited", "exhausted")):
         return "Kuota provider AI sedang habis atau dibatasi. Tunggu sebentar atau pilih provider lain di Pengaturan AI."
     if any(marker in text for marker in ("tool calling", "tool-capable", "tool choice", "tool_choice", "function calling", "function call", "tidak mendukung tool")):
