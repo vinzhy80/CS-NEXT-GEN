@@ -624,9 +624,17 @@ def login_cli_provider(provider: str, timeout: int = 60) -> Dict[str, Any]:
 
 
 def _caps(multimodal: bool = False, tools: bool = False, reasoning: bool = False,
-          speed: str = "fast", coding: bool = False) -> Dict[str, Any]:
+          speed: str = "fast", coding: bool = False,
+          vision: Optional[bool] = None, audio_input: bool = False,
+          video_input: bool = False) -> Dict[str, Any]:
+    # Keep the legacy multimodal flag while exposing the exact media inputs
+    # consumed by the agent MCP media-forwarding gate.
     return {
         "multimodal": bool(multimodal),
+        "vision": bool(multimodal) if vision is None else bool(vision),
+        "images": bool(multimodal) if vision is None else bool(vision),
+        "audio_input": bool(audio_input),
+        "video_input": bool(video_input),
         "tools": bool(tools),
         "reasoning": bool(reasoning),
         "speed": speed,
@@ -1047,9 +1055,24 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
             evidence = item.get("capability_evidence")
             evidence = evidence if isinstance(evidence, dict) and evidence.get("source") == "openrouter_models_api" else {}
             modality = str(evidence.get("modality") or "")
+            raw_inputs = evidence.get("input_modalities")
+            input_modalities = {
+                str(value).lower() for value in raw_inputs if isinstance(value, str)
+            } if isinstance(raw_inputs, list) else set()
+            if not input_modalities:
+                input_prefix = modality.split("->", 1)[0]
+                input_modalities = {
+                    value.strip().lower() for value in input_prefix.split("+") if value.strip()
+                }
+            vision = "image" in input_modalities
+            audio_input = "audio" in input_modalities
+            video_input = "video" in input_modalities
             supported = set(evidence.get("supported_parameters") or [])
             capabilities = _caps(
-                multimodal="image" in modality,
+                multimodal=vision or audio_input or video_input,
+                vision=vision,
+                audio_input=audio_input,
+                video_input=video_input,
                 tools="tools" in supported,
                 reasoning="reasoning" in supported,
                 speed="fast",
@@ -1683,12 +1706,27 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                 name = str(m.get("name") or mid)
                 architecture = m.get("architecture") or {}
                 modality = str(architecture.get("modality") or "")
+                raw_inputs = architecture.get("input_modalities")
+                input_modalities = sorted({
+                    str(value).lower() for value in raw_inputs if isinstance(value, str)
+                }) if isinstance(raw_inputs, list) else []
+                if not input_modalities:
+                    input_prefix = modality.split("->", 1)[0]
+                    input_modalities = sorted({
+                        value.strip().lower() for value in input_prefix.split("+") if value.strip()
+                    })
+                vision = "image" in input_modalities
+                audio_input = "audio" in input_modalities
+                video_input = "video" in input_modalities
                 supported_parameters = sorted({
                     str(value) for value in (m.get("supported_parameters") or [])
                     if isinstance(value, str)
                 })
                 caps = _caps(
-                    multimodal="image" in modality,
+                    multimodal=vision or audio_input or video_input,
+                    vision=vision,
+                    audio_input=audio_input,
+                    video_input=video_input,
                     tools="tools" in set(supported_parameters),
                     reasoning="reasoning" in supported_parameters,
                     speed="fast",
@@ -1698,10 +1736,11 @@ def verify_and_fetch_models(provider: str, api_key: str = "",
                     free=free_variant,
                 )
                 model["auto_free"] = free_variant
-                model["multimodal"] = "image" in modality
+                model["multimodal"] = vision or audio_input or video_input
                 model["capability_evidence"] = {
                     "source": "openrouter_models_api",
                     "modality": modality,
+                    "input_modalities": input_modalities,
                     "supported_parameters": supported_parameters,
                 }
                 model["pricing_evidence"] = {
