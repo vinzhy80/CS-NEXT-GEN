@@ -6,6 +6,11 @@ set -euo pipefail
 
 DEBIAN_SUITE="${DEBIAN_SUITE:-trixie}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-https://deb.debian.org/debian}"
+YTDLP_VERSION="2026.12.12"
+YTDLP_BASE_URL="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}"
+YTDLP_BINARY_SHA256="64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
+YTDLP_SOURCE_SHA256="8376e3b29d340851a8e17fe1d061dc78c9e9ff137f0e3bc21581105039acec25"
+YTDLP_CHECKSUMS_SHA256="5c7f6f4e4a3be743b9e3bbf13f46a281e8441b8d921a4c4a55d639c0849b4949"
 OUT_DIR="${1:-build/runtime}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -44,11 +49,25 @@ if [[ "$host_arch" != "arm64" ]]; then
   exit 2
 fi
 
-mkdir -p "$OUT_DIR" "$ROOTFS"
+mkdir -p "$OUT_DIR" "$OUT_DIR/source" "$ROOTFS"
+YTDLP_BINARY="$WORK_DIR/yt-dlp"
+YTDLP_SOURCE="$WORK_DIR/yt-dlp.tar.gz"
+YTDLP_CHECKSUMS="$WORK_DIR/yt-dlp-SHA2-256SUMS"
+curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/yt-dlp" -o "$YTDLP_BINARY"
+curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/yt-dlp.tar.gz" -o "$YTDLP_SOURCE"
+curl --fail --location --retry 3 --silent --show-error "$YTDLP_BASE_URL/SHA2-256SUMS" -o "$YTDLP_CHECKSUMS"
+printf '%s  %s\\n' "$YTDLP_BINARY_SHA256" "$YTDLP_BINARY" | sha256sum --check --status
+printf '%s  %s\\n' "$YTDLP_SOURCE_SHA256" "$YTDLP_SOURCE" | sha256sum --check --status
+printf '%s  %s\\n' "$YTDLP_CHECKSUMS_SHA256" "$YTDLP_CHECKSUMS" | sha256sum --check --status
+awk -v expected="$YTDLP_BINARY_SHA256" '$1 == expected && $2 == "yt-dlp" { binary = 1 } END { exit !binary }' "$YTDLP_CHECKSUMS"
+awk -v expected="$YTDLP_SOURCE_SHA256" '$1 == expected && $2 == "yt-dlp.tar.gz" { source = 1 } END { exit !source }' "$YTDLP_CHECKSUMS"
+cp "$YTDLP_SOURCE" "$OUT_DIR/source/yt-dlp-$YTDLP_VERSION.tar.gz"
+cp "$YTDLP_CHECKSUMS" "$OUT_DIR/source/yt-dlp-$YTDLP_VERSION-SHA2-256SUMS"
+printf 'yt-dlp\\t%s\\t%s\\n' "$YTDLP_VERSION" "$YTDLP_BINARY_SHA256" > "$OUT_DIR/debian-$DEBIAN_SUITE-arm64.external-components.txt"
 sudo debootstrap \
   --arch=arm64 \
   --variant=minbase \
-  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,nodejs,procps,python3,python3-pip,python3-venv,sed,tar,unzip,yt-dlp,xz-utils \
+  --include=apt,apt-utils,bash,ca-certificates,coreutils,curl,ffmpeg,file,findutils,git,gzip,grep,nodejs,procps,python3,python3-pip,python3-venv,sed,tar,unzip,xz-utils \
   "$DEBIAN_SUITE" "$ROOTFS" "$DEBIAN_MIRROR"
 
 # Configure only the guest's baseline. Android-specific mounts, DNS and
