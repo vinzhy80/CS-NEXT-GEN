@@ -771,6 +771,35 @@ def _emit_think(message: str) -> None:
         pass
 
 
+def _load_read_only_mcp_tools() -> tuple[list[Dict[str, Any]], set[str]]:
+    """Expose only explicitly read-only MCP tools to the legacy operator path."""
+    allowed: list[Dict[str, Any]] = []
+    names: set[str] = set()
+    try:
+        discovered = get_all_mcp_tools(include_annotations=True)
+        blocked = (
+            "shell", "terminal", "filesystem", "file_system", "run_command",
+            "execute_command", "run_code", "powershell", "bash",
+            "inspect_reference_media", "save_reference_media_analysis",
+        )
+        for item in discovered:
+            function = item.get("function") if isinstance(item, dict) else None
+            annotations = item.get("annotations") if isinstance(item, dict) else None
+            if not isinstance(function, dict) or not isinstance(annotations, dict):
+                continue
+            name = str(function.get("name") or "")
+            description = str(function.get("description") or "")
+            if annotations.get("readOnlyHint") is not True:
+                continue
+            if any(marker in (name + " " + description).casefold() for marker in blocked):
+                continue
+            names.add(name)
+            allowed.append({"type": "function", "function": function})
+    except Exception as exc:
+        print(f"[!] Warning MCP: {exc}", file=sys.stderr, flush=True)
+    return allowed, names
+
+
 def execute_autonomous_agent(
     user_prompt: str,
     attached_files: List[str] = [],
@@ -790,30 +819,8 @@ def execute_autonomous_agent(
 
     # 1. Kumpulkan seluruh tools aktif (Core Tools + Remote MCP Tools)
     all_tools: List[Dict[str, Any]] = list(CORE_TOOLS)
-    mcp_tool_names: set[str] = set()
-    try:
-        discovered_mcp_tools = get_all_mcp_tools(include_annotations=True)
-        blocked_mcp_markers = (
-            "shell", "terminal", "filesystem", "file_system", "run_command",
-            "execute_command", "run_code", "powershell", "bash",
-            "inspect_reference_media", "save_reference_media_analysis",
-        )
-        for item in discovered_mcp_tools:
-            function = item.get("function") if isinstance(item, dict) else None
-            annotations = item.get("annotations") if isinstance(item, dict) else None
-            if not isinstance(function, dict) or not isinstance(annotations, dict):
-                continue
-            name = str(function.get("name") or "")
-            description = str(function.get("description") or "")
-            if annotations.get("readOnlyHint") is not True:
-                continue
-            if any(marker in (name + " " + description).casefold() for marker in blocked_mcp_markers):
-                continue
-            mcp_tool_names.add(name)
-            # MCP annotations are policy metadata, not part of OpenAI function schema.
-            all_tools.append({"type": "function", "function": function})
-    except Exception as e:
-        print(f"[!] Warning MCP: {e}", file=sys.stderr, flush=True)
+    mcp_tools, mcp_tool_names = _load_read_only_mcp_tools()
+    all_tools.extend(mcp_tools)
 
     # 2. Ambil konteks proyek dan Channel DNA
     skill_index = get_skill_index()
