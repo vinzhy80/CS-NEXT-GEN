@@ -276,18 +276,27 @@ class AgentServiceTests(unittest.TestCase):
         self.assertNotIn("SENSITIVE_BASE64_IMAGE", result)
         self.assertNotIn("SENSITIVE_BASE64_AUDIO", result)
 
-    def test_mcp_tool_catalog_excludes_shell_and_unforwardable_multimodal_tools(self):
+    def test_mcp_tool_catalog_exposes_multimodal_inspection_but_blocks_shell_and_mutation(self):
         from engine.agent_service import _configured_mcp_tool_schemas
         tools = [
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__search", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__demo__shell_exec", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__cs__inspect_reference_media", "parameters": {"type": "object", "properties": {}}}},
+            {"type": "function", "annotations": {"readOnlyHint": False}, "function": {"name": "mcp__cs__save_reference_media_analysis", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {"name": "mcp__demo__delete_record", "parameters": {"type": "object", "properties": {}}}},
             {"type": "function", "function": {"name": "mcp__demo__unannotated", "parameters": {"type": "object", "properties": {}}}},
         ]
         with patch("engine.mcp_client.get_all_mcp_tools", return_value=tools):
             selected = _configured_mcp_tool_schemas()
-        self.assertEqual(set(selected), {"mcp__demo__search"})
+        self.assertEqual(set(selected), {"mcp__demo__search", "mcp__cs__inspect_reference_media", "mcp__cs__save_reference_media_analysis"})
+
+    def test_mcp_media_envelope_decodes_only_bounded_supported_blocks(self):
+        from engine.agent_service import _decode_mcp_media_envelope
+        payload = {"__cs_mcp_content__": [{"type": "image", "mimeType": "image/png", "data": "aGVsbG8="}, {"type": "audio", "mimeType": "audio/wav", "data": "d2F2"}], "text": "coverage", "isError": False}
+        decoded = _decode_mcp_media_envelope(json.dumps(payload))
+        self.assertEqual([item["type"] for item in decoded["blocks"]], ["image", "audio"])
+        self.assertEqual(decoded["text"], "coverage")
+        self.assertIsNone(_decode_mcp_media_envelope(json.dumps({"__cs_mcp_content__": [{"type": "image", "mimeType": "text/plain", "data": "aGVsbG8="}]})))
 
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
         opener = self._opener([
