@@ -50,7 +50,7 @@ jobs:
             readelf -h "$binary" | grep -q 'AArch64'
             program_headers="$(readelf -l "$binary")"
             printf '%s\\n' "$program_headers"
-            mapfile -t load_alignments < <(printf '%s\\n' "$program_headers" | awk '$1 == "LOAD" { print $NF }')
+            mapfile -t load_alignments < <(printf '%s\\n' "$program_headers" | awk '$1 == "LOAD" { getline; print $NF }')
             if (( ${#load_alignments[@]} == 0 )); then
               echo "No LOAD segments found in $binary" >&2
               exit 1
