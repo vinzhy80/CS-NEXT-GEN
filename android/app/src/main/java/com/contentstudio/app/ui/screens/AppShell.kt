@@ -166,6 +166,12 @@ fun AppShell(
             is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio,
             is StudioRoute.Inbox, is StudioRoute.Explore -> goRoot(StudioRoute.Home)
 
+            is StudioRoute.WorkspaceConversation -> {
+                // Copilot is a child surface of Home, never an app-exit root.
+                if (stack.size > 1) stack.removeAt(stack.lastIndex)
+                else goRoot(StudioRoute.Home)
+            }
+
             is StudioRoute.Chat -> {
                 if (stack.size > 1) {
                     stack.removeAt(stack.lastIndex)
