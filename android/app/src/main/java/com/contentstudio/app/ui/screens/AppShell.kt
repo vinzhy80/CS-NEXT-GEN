@@ -144,10 +144,10 @@ fun AppShell(
             }
 
             is StudioRoute.StudioSession -> {
-                if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.Studio)
+                if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.WorkspaceList)
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio,
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery,
             is StudioRoute.Inbox, is StudioRoute.Explore -> goRoot(StudioRoute.Home)
 
             is StudioRoute.WorkspaceConversation -> {
@@ -273,7 +273,7 @@ fun AppShell(
 
                 is StudioRoute.Explore -> ExploreScreen(
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
-                    onOpenStudio = { goRoot(StudioRoute.Studio) },
+                    onOpenStudio = { goRoot(StudioRoute.WorkspaceList) },
                     onOpenLibrary = { goRoot(StudioRoute.Gallery) },
                 )
 
@@ -309,10 +309,6 @@ fun AppShell(
                     onOpenBoard = { push(StudioRoute.Board(route.name)) },
                     onOpenVoice = { push(StudioRoute.Voice(route.name)) },
                     onOpenChat = { goRoot(StudioRoute.Home) },
-                )
-
-                is StudioRoute.Studio -> StudioScreen(
-                    onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
                 )
 
                 is StudioRoute.StudioSession -> StudioScreen(
