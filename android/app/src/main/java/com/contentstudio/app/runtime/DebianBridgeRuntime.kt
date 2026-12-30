@@ -5,6 +5,8 @@ import android.system.Os
 import android.system.OsConstants
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * Runs the existing authenticated Node Bridge inside Debian while binding the
@@ -56,18 +58,21 @@ internal class DebianBridgeRuntime(
     }
 
     private fun requirePrivateHome(home: File): File {
+        val normalized = home.toPath().toAbsolutePath().normalize()
         val canonical = home.canonicalFile
         val roots = listOf(
             appContext.noBackupFilesDir.canonicalFile,
             appContext.filesDir.canonicalFile,
             appContext.cacheDir.canonicalFile,
         )
-        require(roots.any { root ->
-            canonical.path == root.path ||
-                canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
-        }) { "Home Bridge harus berada di penyimpanan privat aplikasi" }
-        if (!canonical.exists() && !canonical.mkdirs()) {
-            error("Tidak dapat membuat home Bridge privat")
+        require(canonical.toPath() == normalized && roots.any { root ->
+            canonical.path.startsWith(root.path.trimEnd(File.separatorChar) + File.separator)
+        }) { "Home Bridge harus berupa direktori privat tanpa symlink" }
+        if (!Files.exists(canonical.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            Files.createDirectories(canonical.toPath())
+        }
+        check(Files.isDirectory(canonical.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            "Home Bridge tidak boleh berupa symlink atau file biasa"
         }
         return canonical
     }
@@ -75,8 +80,9 @@ internal class DebianBridgeRuntime(
     private fun prepareBridgeAssets(home: File) {
         BRIDGE_ASSETS.forEach { (assetName, executable) ->
             val target = File(home, assetName)
-            val temporary = File(home, "$assetName.tmp")
+            var temporary: File? = null
             try {
+                temporary = Files.createTempFile(home.toPath(), ".cs-bridge-", ".tmp").toFile()
                 appContext.assets.open(assetName).use { input ->
                     FileOutputStream(temporary).use { output ->
                         input.copyTo(output)
@@ -93,7 +99,7 @@ internal class DebianBridgeRuntime(
                 )
                 Os.rename(temporary.absolutePath, target.absolutePath)
             } catch (error: Exception) {
-                temporary.delete()
+                temporary?.delete()
                 throw IllegalStateException("Aset Bridge gagal disiapkan: $assetName", error)
             }
         }
