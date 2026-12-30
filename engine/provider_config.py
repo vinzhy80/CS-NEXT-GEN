@@ -1121,7 +1121,6 @@ def provider_models(provider: str, config: Optional[Dict[str, Any]] = None) -> L
                 })
             return result
         result = []
-        result = []
         for item in verified:
             if not isinstance(item, dict):
                 continue
