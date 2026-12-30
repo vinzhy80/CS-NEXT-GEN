@@ -255,5 +255,5 @@ available with any distribution of these binaries. This bundle does not by
 itself constitute legal clearance for distribution.
 NOTICE
 tar -czf "$WORK/out/mika-sandbox-source-compliance.tar.gz" -C "$COMPLIANCE" .
-printf '%s  %s\\n' "$(sha256 "$WORK/out/mika-sandbox-source-compliance.tar.gz")" "mika-sandbox-source-compliance.tar.gz" > "$WORK/out/mika-sandbox-source-compliance.tar.gz.sha256"
+printf '%s  %s\n' "$(sha256 "$WORK/out/mika-sandbox-source-compliance.tar.gz")" "mika-sandbox-source-compliance.tar.gz" > "$WORK/out/mika-sandbox-source-compliance.tar.gz.sha256"
 
