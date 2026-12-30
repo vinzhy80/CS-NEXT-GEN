@@ -349,11 +349,15 @@ class StudioBridgeTests(StudioBase):
         super().tearDown()
 
     def test_bridge_actions_and_capabilities(self):
-        for action in ("studio.session.create", "studio.transfer", "studio.composition.create",
-                       "studio.render.timeline", "studio.chat.message.append"):
+        for action in ("studio.session.bind_conversation", "studio.session.list",
+                       "studio.composition.create", "studio.render.timeline"):
             self.assertIn(action, CAPABILITIES["domain_operations"])
-        self.assertTrue(CAPABILITIES["implemented"]["standalone_studio"])
-        self.assertTrue(CAPABILITIES["implemented"]["studio_workspace_transfer"])
+        for action in ("studio.session.create", "studio.transfer",
+                       "studio.chat.message.append", "studio.chat.turn"):
+            self.assertNotIn(action, CAPABILITIES["domain_operations"])
+        self.assertTrue(CAPABILITIES["implemented"]["conversation_bound_studio"])
+        self.assertFalse(CAPABILITIES["implemented"]["standalone_studio_compatibility_api"])
+        self.assertFalse(CAPABILITIES["implemented"]["studio_workspace_transfer"])
         session = dispatch("studio.session.create", {"title": "Bridge Studio"})
         listed = dispatch("studio.session.list", {})
         self.assertEqual([item["id"] for item in listed["sessions"]], [session["id"]])
