@@ -49,3 +49,5 @@ Current state: BLOCKED.
 - The helper Cargo.lock is now committed and the current CI workflow requires `--locked` for tests, target checks and release builds. The NDK-linked helper binary is a build artifact only; it has not been installed or executed by the Android app.
 
 - Kotlin now has an app-private adapter for installing, rolling back, recovering interrupted activation and finalizing the Debian rootfs helper. Android source validation [run #52826513607](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52826513607) is IN PROGRESS on `36dd297626`; no compile PASS is claimed yet. The adapter is not wired into first-run setup, and the active app runtime remains Termux-based.
+
+- Android source/JVM validation [run #52826513607](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52826513607) passed on exact commit `36dd2976264f6610c657d967287962c6769c196a` (`BUILD SUCCESSFUL` in 1m 50s), compiling the app-private Debian installer adapter and running JVM tests. This is not APK assembly or device/runtime acceptance.
