@@ -51,14 +51,14 @@
 - Concat v0.2.15 remains selected only for an isolated native Android editing-engine spike. It is not integrated into CS. Licence conditions, third-party notices, codec patents, API mapping, binary/resource delta and target-device performance remain open. See [source replacement evaluation](SOURCE_REPLACEMENT_EVALUATION.md).
 
 ### P2/P3 — UX, performance and release
-- The broader Beranda visual redesign, useful asset/content previews, and visible Back controls across every child route still require implementation and validation.
+- Beranda now embeds the active Workspace Conversation directly in its Home surface using the shared ChatScreen; Home composer/recent selection bind the same context, and the embedded chat has an explicit return-to-Beranda control. Exact Android source/JVM validation passed on commit `a238e242fcff14ff948c64cbffe3d3d96d1e86da` in [run #52827897721](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827897721). The broader Beranda visual redesign, useful asset/content previews, and visible Back controls across every child route still require implementation and validation.
 - Old Project/Board/Voice routes are removed from AppShell, but the orphaned screen source files have not yet been deleted or independently checked for any non-route references.
 - Physical installation, first launch, permissions, storage, RAM/thermal behavior, media editing, provider calls and recovery on the target Android device remain NOT VERIFIED.
 - Debian/PRoot acceptance, native engine parity and all product-level E2E checks must pass before APK packaging.
 
 ## Source replacement decisions
 
-- **PRoot + Debian:** required runtime direction. Debian rootfs, Android PRoot executable and Rust installer-helper Android ARM64 binary builds passed. The helper's eleven host tests and Android target build passed; Kotlin adapter compilation is pending. PRoot launch, rootfs release/download, Bridge, migration/recovery integration and physical-device acceptance remain pending.
+- **PRoot + Debian:** required runtime direction. Debian Trixie ARM64 rootfs build/smoke test passed on [run #52827448589](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52827448589); the corrected artifact includes package/version and copyright-file inventories. Its archive SHA-256 is `2295ceb161e49dd03e20a2d67a98ca6164d5c95e020214ced16c5278345426fc`. A package-level notice inventory is documented in [DEBIAN_ROOTFS_LICENSE_REVIEW.md](DEBIAN_ROOTFS_LICENSE_REVIEW.md); redistribution is **NOT CLEARED**, and the temporary Actions artifact is not a production endpoint. The Rust helper's eleven host tests and Android ARM64 build passed; Kotlin adapter compilation/JVM tests passed on [run #52826513607](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52826513607). PRoot launch, durable trusted rootfs release/download, Bridge, migration/recovery integration and physical-device acceptance remain pending.
 - **Concat:** selected for an isolated native editing-engine spike only; no code copied or integrated. Do not import its app shell or fake engine.
 - **Rig:** minimal `rig-core` only for provider abstraction; CS retains run state, orchestration, permissions, approvals, cancellation and recovery.
 - **AutoAgents:** not selected because its multi-agent runtime overlaps CS-owned orchestration.
