@@ -1,7 +1,8 @@
 package com.contentstudio.app.runtime
 
 import java.net.InetAddress
-import org.junit.Assert.assertFalse\nimport org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
