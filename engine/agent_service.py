@@ -149,6 +149,82 @@ def _requires_media_search(messages: list[dict[str, Any]]) -> bool:
     return bool(_required_media_search_type(messages))
 
 
+def _validate_mcp_tool_arguments(schema: dict[str, Any], arguments: Any) -> str:
+    if not isinstance(arguments, dict):
+        return "MCP tool arguments must be a JSON object"
+    parameters = schema.get("parameters") if isinstance(schema.get("parameters"), dict) else {}
+    properties = parameters.get("properties") if isinstance(parameters.get("properties"), dict) else {}
+    required = parameters.get("required") if isinstance(parameters.get("required"), list) else []
+    missing = [key for key in required if isinstance(key, str) and key not in arguments]
+    if missing:
+        return "MCP tool missing required arguments: " + ", ".join(missing[:12])
+    if parameters.get("additionalProperties") is False:
+        unknown = [key for key in arguments if key not in properties]
+        if unknown:
+            return "MCP tool received unknown arguments: " + ", ".join(unknown[:12])
+    for key, value in arguments.items():
+        spec = properties.get(key)
+        if not isinstance(spec, dict):
+            continue
+        kind = spec.get("type")
+        valid = True
+        if kind == "string":
+            valid = isinstance(value, str)
+        elif kind == "integer":
+            valid = isinstance(value, int) and not isinstance(value, bool)
+        elif kind == "number":
+            valid = isinstance(value, (int, float)) and not isinstance(value, bool)
+        elif kind == "boolean":
+            valid = isinstance(value, bool)
+        elif kind == "array":
+            valid = isinstance(value, list)
+        elif kind == "object":
+            valid = isinstance(value, dict)
+        if not valid:
+            return f"MCP tool argument {key} must be {kind}"
+        enum = spec.get("enum")
+        if isinstance(enum, list) and value not in enum:
+            return f"MCP tool argument {key} is outside its allowed values"
+    return ""
+
+
+def _normalize_remote_tool_calls(
+    hub: Any, parsed: dict[str, Any], data: dict[str, Any], provider: str,
+    schemas: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    if not schemas or not parsed.get("tool_calls"):
+        return parsed
+    raw_by_name: dict[str, Any] = {}
+    if provider == "gemini":
+        for candidate in (data.get("candidates") or []):
+            content = candidate.get("content") if isinstance(candidate, dict) else None
+            for part in (content.get("parts") or []) if isinstance(content, dict) else []:
+                function_call = part.get("functionCall") if isinstance(part, dict) else None
+                if isinstance(function_call, dict) and isinstance(function_call.get("name"), str):
+                    raw_by_name[function_call["name"]] = function_call.get("args")
+    else:
+        choices = data.get("choices") or []
+        message = (choices[0].get("message") if choices and isinstance(choices[0], dict) else {}) or {}
+        for raw_call in message.get("tool_calls") or []:
+            function = raw_call.get("function") if isinstance(raw_call, dict) else None
+            if isinstance(function, dict) and isinstance(function.get("name"), str):
+                raw_by_name[function["name"]] = function.get("arguments")
+    for call in parsed.get("tool_calls") or []:
+        name = str(call.get("name") or "")
+        schema = schemas.get(name)
+        if schema is None:
+            continue
+        try:
+            arguments = hub._decode_tool_call_arguments(raw_by_name.get(name), provider, name)
+            validation_error = _validate_mcp_tool_arguments(schema, arguments)
+        except Exception as exc:
+            arguments = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
+            validation_error = str(exc)[:500]
+        call["arguments"] = arguments
+        call["validation_error"] = validation_error
+    return parsed
+
+
 class HubModelAdapter:
     """One-call model adapter backed by the existing configured provider hub."""
 
@@ -330,6 +406,9 @@ class HubModelAdapter:
                 else:
                     data = hub._post_json(candidate_provider, url, headers, payload, timeout=60.0)
                 parsed = hub._parse_gemini_response(data) if candidate_provider == "gemini" else hub._parse_openai_response(data)
+                parsed = _normalize_remote_tool_calls(
+                    hub, parsed, data, candidate_provider, self.mcp_tool_schemas,
+                )
                 calls = parsed.get("tool_calls") or []
                 if force_media_search and not calls:
                     raise hub.HubError(
