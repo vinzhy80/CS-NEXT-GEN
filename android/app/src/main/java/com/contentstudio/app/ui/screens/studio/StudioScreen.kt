@@ -178,6 +178,11 @@ private fun StudioSessionDetail(
         scope.launch {
             try {
                 val url = StudioRepository.studioAssetDownloadUrl(session.id, assetId)
+                val thumbnailUrl = if (type == "image" || type == "video") {
+                    StudioRepository.studioAssetThumbnailUrl(session.id, assetId)
+                } else {
+                    ""
+                }
                 previewUrl = url
                 previewMedia = StudioMediaFile(
                     id = assetId,
@@ -189,6 +194,7 @@ private fun StudioSessionDetail(
                     sizeBytes = asset.optLong("size_bytes"),
                     updatedAt = 0L,
                     streamUrl = url,
+                    thumbUrl = thumbnailUrl,
                 )
                 showPreviewDialog = showDialog
             } catch (e: Exception) {
