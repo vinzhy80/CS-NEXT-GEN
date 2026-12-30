@@ -154,7 +154,7 @@ cat > "$OUTPUT_DIR/manifest.json" <<EOF
   "termux_packages_commit": "$SOURCE_COMMIT",
   "loader": "embedded",
   "system_linker": "/system/bin/linker64",
-  "runpath": "$ORIGIN/../lib",
+  "runpath": "\$ORIGIN/../lib",
   "patchelf_version": "$(patchelf --version)",
   "termux_app_dependency": false,
   "runtime_libraries": [
