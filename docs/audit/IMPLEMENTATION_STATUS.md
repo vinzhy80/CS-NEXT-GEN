@@ -11,7 +11,7 @@
 **NOT READY** · **APK GATE BLOCKED**
 
 - Latest inspected application code commit: `36dd297626` (full SHA recorded in Git history).
-- Latest documentation checkpoint: `2d411b43bc` (full SHA recorded in Git history).
+- Latest documentation checkpoint: `9e12fb21ac457e4db56342f56ae0a0a77239bfe3`.
 - Python validation: [run #52817660683](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52817660683), **PASS** on exact engine commit `edd032a74f04755cc2ae472e0cc1c7583048bc26`: 693 tests, 1 skipped. No Python engine changes have been made after that commit.
 - Android source/JVM validation: latest completed PASS remains [run #52820880552](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52820880552) on `4a2a4098d6c2b094ede6bf44f7e5466520c10683`. New app-side Debian installer adapter and recovery/finalize wiring are under source validation [run #52826513607](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52826513607) on `36dd297626`; it is IN PROGRESS at this checkpoint. Neither workflow assembles an APK.
 - Android ARM64 PRoot build: [run #52819051861](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52819051861), **PASS** on exact code commit `b6744a5c3c4958488596debbbd1660451a2c4255`. Artifact `cs-proot-android-arm64` (ID `18270556570`, 1,838,867 bytes; ZIP SHA-256 `240b9240d8fe51eafb91d0029174f1a623598eead3e644fb31a2fb4aa0c5c840`) passed package extraction, AArch64 ELF, `/system/bin/linker64`, dependency and embedded-loader checks.
