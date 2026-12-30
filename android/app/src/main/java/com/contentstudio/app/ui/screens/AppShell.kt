@@ -47,7 +47,6 @@ import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.ui.screens.gallery.GalleryScreen
 import com.contentstudio.app.ui.screens.settings.SettingsApiKeysScreen
 import com.contentstudio.app.ui.screens.settings.SettingsHomeScreen
-import com.contentstudio.app.ui.screens.studio.StudioScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.CsNextWorkspaceDetailsScreen
 import com.contentstudio.app.ui.screens.workspace.WorkspaceListScreen
@@ -141,10 +140,6 @@ fun AppShell(
                 if (stack.lastOrNull() !is StudioRoute.WorkspaceList) {
                     stack.add(StudioRoute.WorkspaceList)
                 }
-            }
-
-            is StudioRoute.StudioSession -> {
-                if (stack.size > 1) stack.removeAt(stack.lastIndex) else goRoot(StudioRoute.WorkspaceList)
             }
 
             is StudioRoute.WorkspaceList, is StudioRoute.Gallery,
@@ -295,7 +290,6 @@ fun AppShell(
                         // not injected as a fake user message. Existing history is resumed.
                         push(StudioRoute.WorkspaceConversation(route.id, conversationId.orEmpty()))
                     },
-                    onOpenStudio = { sessionId -> push(StudioRoute.StudioSession(sessionId)) },
                 )
 
                 is StudioRoute.Workspace -> WorkspaceDetailsScreen(
