@@ -1061,9 +1061,9 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "required": ["query"]}}},
     {"type": "function", "function": {
         "name": "search_public_sources",
-        "description": "Cari informasi, artikel, pengetahuan umum, dan publikasi ilmiah melalui Wikipedia, Crossref, dan OpenAlex. Hasil kandidat sumber, bukan fakta terverifikasi.",
+        "description": "Cari halaman web umum, artikel, pengetahuan umum, dan publikasi ilmiah melalui DuckDuckGo, Wikipedia, Crossref, dan OpenAlex. Hasil kandidat sumber, bukan fakta terverifikasi.",
         "parameters": {"type": "object", "properties": {
-            "query": {"type": "string"}, "provider": {"type": "string", "enum": ["auto", "wikipedia", "crossref", "openalex"]},
+            "query": {"type": "string"}, "provider": {"type": "string", "enum": ["auto", "web", "wikipedia", "crossref", "openalex"]},
             "limit": {"type": "integer"}}, "required": ["query"], "additionalProperties": False}}},
     {"type": "function", "function": {
         "name": "inspect_media_file",
