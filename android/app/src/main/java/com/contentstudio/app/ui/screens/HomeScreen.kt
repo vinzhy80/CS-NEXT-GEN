@@ -129,6 +129,7 @@ fun HomeScreen(
                 }
 
                 LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspace.id, selected.id)
+                if (initialPrompt.isNotBlank()) prompt = ""
                 onOpenConversation(workspace.id, selected.id, initialPrompt.trim())
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -496,7 +497,6 @@ fun HomeScreen(
                                 createNew = text.isBlank(),
                                 initialPrompt = text,
                             )
-                            prompt = ""
                         },
                     contentAlignment = Alignment.Center,
                 ) {
