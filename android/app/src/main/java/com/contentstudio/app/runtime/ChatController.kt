@@ -361,7 +361,7 @@ object ChatController {
         val nextConversationId = if (nextWorkspaceId.isBlank()) "" else conversationId?.trim().orEmpty()
         val sameContext =
             LinuxRuntimeManager.activeCsNextWorkspaceId.value == nextWorkspaceId &&
-                LinuxRuntimeManager.activeCsNextProjectId.value == nextConversationId
+                LinuxRuntimeManager.activeCsNextConversationId.value == nextConversationId
         if (sameContext) {
             refreshSessions()
             return
@@ -565,7 +565,7 @@ object ChatController {
                         }
                     }
                     val activeCsNextWorkspaceId = LinuxRuntimeManager.activeCsNextWorkspaceId.value
-                    val activeCsNextConversationId = LinuxRuntimeManager.activeCsNextProjectId.value
+                    val activeCsNextConversationId = LinuxRuntimeManager.activeCsNextConversationId.value
                     val scopedSessions = list.filter { item ->
                         if (activeCsNextWorkspaceId.isBlank()) {
                             item.csNextWorkspaceId.isBlank() &&
@@ -611,7 +611,7 @@ object ChatController {
         if (id.isBlank()) return
         val summary = _sessions.value.firstOrNull { it.id == id }
         if (summary != null) {
-            // Restore the exact Project scope when a saved session is reopened.
+            // Restore the exact Conversation scope when a saved session is reopened.
             LinuxRuntimeManager.setActiveCsNextWorkspaceId(
                 summary.csNextWorkspaceId.takeIf { it.isNotBlank() },
                 summary.csNextProjectId,
