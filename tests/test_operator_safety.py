@@ -14,8 +14,8 @@ class OperatorSafetyTests(unittest.TestCase):
                 "name": "mcp__docs__search", "description": "Search docs",
                 "parameters": {"type": "object", "properties": {}},
             }},
-            {"type": "function", "annotations": {"readOnlyHint": False}, "function": {
-                "name": "mcp__docs__delete", "description": "Delete a record",
+            {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
+                "name": "mcp__docs__delete_record", "description": "Delete a record",
                 "parameters": {"type": "object", "properties": {}},
             }},
             {"type": "function", "annotations": {"readOnlyHint": True}, "function": {
