@@ -349,6 +349,18 @@ class AgentContextTests(unittest.TestCase):
                 current_instruction="Jangan bocorkan konteks.",
             )
 
+    def test_context_does_not_force_script_or_scene_pipeline(self):
+        result = build_agent_context(
+            self.workspace_id,
+            self.project_id,
+            current_instruction="Make a silent visual meme with no narration.",
+        )
+        prompt = result["system_prompt"]
+        self.assertIn("smallest workflow", prompt)
+        self.assertIn("do not force concept, script, narration, subtitle, presenter, music, or scene", prompt)
+        self.assertIn("only when an actual plan exists", prompt)
+        self.assertNotIn("Use create_plan with structured concept, script, and scene data", prompt)
+
     def test_context_requires_a_real_user_instruction(self):
         with self.assertRaises(WorkspaceError):
             build_agent_context(self.workspace_id, self.project_id, current_instruction="  ")
