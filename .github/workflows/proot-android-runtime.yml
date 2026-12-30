@@ -1,0 +1,61 @@
+name: Build Android ARM64 PRoot runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/scripts/package-proot-runtime.sh"
+      - ".github/workflows/proot-android-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proot-android-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build pinned PRoot and Android runtime libraries
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout CS-NEXT-GEN
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Termux package build system
+        uses: actions/checkout@v4
+        with:
+          repository: termux/termux-packages
+          ref: a5f0d8f4f72ce2941cb6888acafc8cf74f954542
+          path: .build/termux-packages
+          fetch-depth: 1
+
+      - name: Build the pinned Android package-builder image
+        working-directory: .build/termux-packages
+        run: docker build --tag ghcr.io/termux/package-builder:latest scripts/
+
+      - name: Embed the PRoot loader and build ARM64 packages
+        working-directory: .build/termux-packages
+        run: |
+          grep -Fqx 'export PROOT_UNBUNDLE_LOADER=$TERMUX_PREFIX/libexec/proot' packages/proot/build.sh
+          sed -i '/^export PROOT_UNBUNDLE_LOADER=/d' packages/proot/build.sh
+          if grep -q 'PROOT_UNBUNDLE_LOADER' packages/proot/build.sh; then
+            echo "Unexpected external PRoot loader configuration remains" >&2
+            exit 1
+          fi
+          ./scripts/run-docker.sh ./build-package.sh -I -C -a aarch64 libandroid-shmem libtalloc proot
+
+      - name: Package runtime binaries and GPL source-compliance bundle
+        run: |
+          bash android/scripts/package-proot-runtime.sh \
+            .build/termux-packages dist/proot-android-arm64
+
+      - name: Upload PRoot runtime and corresponding source
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-proot-android-arm64
+          path: dist/proot-android-arm64/
+          if-no-files-found: error
+          retention-days: 14
