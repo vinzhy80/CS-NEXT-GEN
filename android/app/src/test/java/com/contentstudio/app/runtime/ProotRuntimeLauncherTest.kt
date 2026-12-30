@@ -23,6 +23,41 @@ class ProotRuntimeLauncherTest {
     }
 
     @Test
+    fun guestEnvironmentIsPassedAsSeparateArgumentsWithoutHostPaths() {
+        val args = ProotRuntimeLauncher.buildArguments(
+            File("/app/private/proot"),
+            File("/app/private/rootfs"),
+            "node /root/studio-bridge.js",
+            emptyList(),
+            mapOf(
+                "PORT" to "18950",
+                "CONTENT_STUDIO_BRIDGE_TOKEN" to "opaque-token",
+            ),
+        )
+
+        assertTrue(args.contains("PORT=18950"))
+        assertTrue(args.contains("CONTENT_STUDIO_BRIDGE_TOKEN=opaque-token"))
+        assertTrue(args.contains("LD_LIBRARY_PATH="))
+        assertTrue(args.contains("PROOT_TMP_DIR="))
+    }
+
+    @Test
+    fun rejectsHostOnlyEnvironmentVariablesInGuest() {
+        try {
+            ProotRuntimeLauncher.buildArguments(
+                File("/app/private/proot"),
+                File("/app/private/rootfs"),
+                "true",
+                emptyList(),
+                mapOf("LD_LIBRARY_PATH" to "/app/private/proot/lib"),
+            )
+            throw AssertionError("Host library path must not leak into the Debian guest")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+    }
+
+    @Test
     fun bindsUseExplicitHostAndGuestPaths() {
         val bind = ProotRuntimeLauncher.BindMount(
             host = File("/app/private/workspace"),
