@@ -92,23 +92,26 @@ internal class DebianRootfsInstaller(context: Context) {
             error("Tidak dapat membuat direktori runtime-tools")
         }
         val target = File(toolsDir, "cs-runtime")
-        if (target.isFile && target.canExecute()) return target
-
+        // Always refresh the app-private helper from the signed APK asset.
+        // A previous executable may be from an older app version and must not
+        // silently remain active after the runtime installer is updated.
         val temp = File(toolsDir, "cs-runtime.tmp")
-        appContext.assets.open(HELPER_ASSET).use { input ->
-            FileOutputStream(temp).use { output ->
-                input.copyTo(output)
-                output.fd.sync()
+        try {
+            appContext.assets.open(HELPER_ASSET).use { input ->
+                FileOutputStream(temp).use { output ->
+                    input.copyTo(output)
+                    output.fd.sync()
+                }
             }
-        }
-        Os.chmod(temp.absolutePath, OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IXUSR)
-        if (target.exists() && !target.delete()) {
+            Os.chmod(temp.absolutePath, OsConstants.S_IRUSR or OsConstants.S_IWUSR or OsConstants.S_IXUSR)
+            // Same-directory rename atomically replaces the old helper on Android filesystems.
+            Os.rename(temp.absolutePath, target.absolutePath)
+        } catch (error: Exception) {
             temp.delete()
-            error("Tidak dapat mengganti runtime helper lama")
+            throw IllegalStateException("Tidak dapat memperbarui runtime helper", error)
         }
-        if (!temp.renameTo(target)) {
-            temp.delete()
-            error("Tidak dapat memasang runtime helper")
+        check(target.isFile && target.canExecute()) {
+            "Runtime helper tidak tersedia setelah pembaruan"
         }
         return target
     }
