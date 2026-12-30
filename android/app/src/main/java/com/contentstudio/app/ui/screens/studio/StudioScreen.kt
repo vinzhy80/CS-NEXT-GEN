@@ -388,6 +388,17 @@ private fun StudioSessionDetail(
                                 message.optString("content").ifBlank { "…" },
                                 fontSize = 11.sp, lineHeight = 16.sp, color = colors.textPrimary,
                             )
+                            val toolSteps = message.optJSONObject("metadata")?.optJSONArray("tool_steps")
+                            if (!isUser && toolSteps != null && toolSteps.length() > 0) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    for (stepIndex in 0 until toolSteps.length()) {
+                                        Text(
+                                            "✓ ${toolSteps.optString(stepIndex)}",
+                                            fontSize = 9.sp, lineHeight = 13.sp, color = colors.textSecondary,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
