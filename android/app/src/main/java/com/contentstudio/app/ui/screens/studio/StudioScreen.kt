@@ -283,7 +283,44 @@ private fun StudioSessionDetail(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             listOf("editor" to "Editor", "conversation" to "Conversation", "media" to "Media").forEach { (key, label) ->
-        ticalScroll(rememberScrollState()).navigationBarsPadding()
+                val selectedPane = activePane == key
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selectedPane) colors.action else Color.Transparent)
+                        .clickable { activePane = key }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        when (key) { "editor" -> "EDIT"; "media" -> "ASSET"; else -> "CHAT" },
+                        fontSize = 9.sp, letterSpacing = 1.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (selectedPane) colors.onAction else colors.textMuted,
+                    )
+                    Text(
+                        label, fontSize = 11.sp,
+                        fontWeight = if (selectedPane) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selectedPane) colors.onAction else colors.textPrimary,
+                    )
+                }
+            }
+        }
+        if (activePane == "conversation") {
+            ChatScreen(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                workspaceId = session.sourceWorkspaceId,
+                conversationId = session.sourceConversationId,
+                bindConversationContext = true,
+                onOpenWorkspace = onOpenWorkspace,
+                onNavigateToExtensions = onNavigateToExtensions,
+                onOpenSettings = onOpenSettings,
+            )
+        } else {
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).navigationBarsPadding()
                     .padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -293,46 +330,11 @@ private fun StudioSessionDetail(
                 if (status != null) {
                     Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
                 }
-
             if (error != null) {
                 Text(error.orEmpty(), fontSize = 11.sp, color = colors.dangerText)
             }
             if (status != null) {
                 Text(status.orEmpty(), fontSize = 11.sp, color = colors.textPrimary)
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf("editor" to "Editor", "media" to "Media").forEach { (key, label) ->
-                    val selectedPane = activePane == key
-                    Column(
-                        modifier = Modifier.weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selectedPane) colors.action else Color.Transparent)
-                            .clickable { activePane = key }
-                            .padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            if (key == "editor") "EDIT" else "ASSET",
-                            fontSize = 9.sp, letterSpacing = 1.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selectedPane) colors.onAction else colors.textMuted,
-                        )
-                        Text(
-                            label, fontSize = 11.sp,
-                            fontWeight = if (selectedPane) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (selectedPane) colors.onAction else colors.textPrimary,
-                        )
-                    }
-                }
-                TextButton(onClick = onBack) { Text("Conversation") }
             }
             if (activePane == "media") {
                 Row(
