@@ -188,6 +188,7 @@ def get_server_tools(server_name: str, server_info: Dict[str, Any]) -> List[Dict
 
             converted_tools.append({
                 "type": "function",
+                "annotations": t.get("annotations") if isinstance(t.get("annotations"), dict) else {},
                 "function": {
                     "name": scoped_name,
                     "description": f"[{server_name}] {desc}",
