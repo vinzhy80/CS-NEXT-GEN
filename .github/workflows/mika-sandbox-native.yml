@@ -48,7 +48,20 @@ jobs:
           set -euo pipefail
           for binary in dist/mika-sandbox-arm64/libproot.so dist/mika-sandbox-arm64/libproot_loader.so dist/mika-sandbox-arm64/libmikarun.so; do
             readelf -h "$binary" | grep -q 'AArch64'
-            readelf -l "$binary" | awk '/LOAD/ { if ($NF != "0x4000") exit 1; found++ } END { if (found == 0) exit 1 }'
+            program_headers="$(readelf -l "$binary")"
+            printf '%s\\n' "$program_headers"
+            mapfile -t load_alignments < <(printf '%s\\n' "$program_headers" | awk '$1 == "LOAD" { print $NF }')
+            if (( ${#load_alignments[@]} == 0 )); then
+              echo "No LOAD segments found in $binary" >&2
+              exit 1
+            fi
+            for alignment in "${load_alignments[@]}"; do
+              alignment_value=$((16#${alignment#0x}))
+              if (( alignment_value < 16384 )); then
+                echo "LOAD alignment below 16 KB in $binary: $alignment" >&2
+                exit 1
+              fi
+            done
             while IFS= read -r dependency; do
               case "$dependency" in
                 libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libz.so|libc++_shared.so) ;;
