@@ -72,10 +72,14 @@
 
 ## Current interaction model — overrides historical UI notes
 
-- Treat docs/architecture/PRODUCT_CONSTITUTION.md as the authoritative current product target. Historical checkpoint entries and old screen layouts are not design requirements.
-- Bottom navigation is Beranda, Workspace, Studio, Galeri. Beranda is the primary home and contains the integrated assistant surface; do not add a separate top-level Chat tab.
-- Workspace owns its durable Conversation, DNA, references, context and production artifacts. Never split Conversation into an unrelated standalone chat or make Workspace redundant.
-- The Studio bottom-navigation tab is contextual, not a standalone workspace: it opens only against the active Workspace Conversation; without one, route the user to Workspace selection. Never expose a standalone session picker, separate Chat route, or transfer-to-Studio workflow. An embedded AI editing pane within the Studio editor is part of the same contextual workspace, not a separate destination.
+- Treat docs/architecture/PRODUCT_CONSTITUTION.md as the authoritative current product target. The 2026-12-31 navigation and Concat decision in section 8.2 supersedes the older bottom-navigation note in section 8.1.
+- Primary navigation is a collapsible left-side drawer: Beranda, Workspace, contextual Studio, Galeri and Pengaturan. Do not retain bottom navigation as a competing primary navigation.
+- Beranda is the product home with a readable integrated assistant conversation surface, active Workspace context, useful recent work/continuation and relevant content previews. Chat is not a separate top-level destination.
+- Workspace owns its durable Conversation, DNA, references, context and production artifacts. Conversation is embedded in its Workspace; never create a duplicate Project destination or split Conversation into an unrelated chat.
+- Studio opens only against the active Workspace Conversation. It is a contextual full-screen editing surface, not a separate workspace or workflow. No standalone session picker, second Chat store or transfer-to-Studio boundary.
+- Child screens expose a visible toolbar Back control. Android system Back dismisses transient UI first, then navigates the in-app route stack; it exits only from the true root according to deliberate exit behavior. Preserve active Workspace/Conversation context.
 - Research and Content Learning are backend capabilities, not standalone frontend pages.
-- Build a new CS-NEXT-GEN mobile creative workspace. Do not restore the old CS UI or treat earlier CS-NEXT-GEN UI as the target. Historical implementations are only evidence for regression detection and reusable capabilities.
+- Build a fresh CS-NEXT-GEN mobile creative workspace. Do not restore old CS UI or treat previous CS-NEXT-GEN UI as the target. Historical implementations are regression evidence and possible reusable capabilities only.
 - Keep production intent-led and flexible; optional stages must not become mandatory steps.
+- Concat is only a candidate editing engine. Integrate selectively behind a CS-owned adapter only after source/dependency/license/patent review, real Android ARM64 build, resource/performance validation and security/API review. Never replace CS product identity, Workspace, Conversation, DNA, research/learning or orchestration with Concat. A fake bridge or demo is not engine acceptance.
+- No APK build until every item in docs/audit/PRODUCT_ACCEPTANCE_GATE.md has exact-commit evidence and the gate is explicitly accepted.
