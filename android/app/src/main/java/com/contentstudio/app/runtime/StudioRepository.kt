@@ -375,6 +375,25 @@ object StudioRepository {
     }
 
 
+    suspend fun updateCsNextConversation(
+        workspaceId: String,
+        conversationId: String,
+        title: String,
+        brief: String,
+        context: JSONObject,
+    ): JSONObject? = withContext(Dispatchers.IO) {
+        val response = StudioApiClient.patchBlocking(
+            "/csnext/workspaces/${Uri.encode(workspaceId)}/conversations/${Uri.encode(conversationId)}",
+            JSONObject()
+                .put("title", title)
+                .put("brief", brief)
+                .put("context", context),
+        )
+        if (!response.isOk) throw IllegalStateException(response.error)
+        refreshCsNextConversations(workspaceId)
+        response.optJSONObject("result")
+    }
+
     suspend fun deleteCsNextConversation(workspaceId: String, conversationId: String): JSONObject? =
         withContext(Dispatchers.IO) {
             val response = StudioApiClient.deleteBlocking(
