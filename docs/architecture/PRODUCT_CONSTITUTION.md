@@ -93,3 +93,18 @@ A typical production may involve brief → research → reference learning → c
 - A successful APK build is not proof of runtime, editing, research or device acceptance.
 - Report PASS, FAIL, NOT VERIFIED and SKIPPED only with evidence for the exact commit, runtime and device.
 - Preserve existing user data during schema and architecture migration.
+
+## 8.1 Approved interaction model and visual direction (2026-12-30 clarification)
+
+These rules refine the UX principles above and take precedence over older navigation descriptions or implementation-era assumptions:
+
+- **Beranda is the primary launch surface and the product's home**, not a Chat tab renamed as Home. The bottom navigation order is Beranda, Workspace, Studio, Galeri. There is no separate top-level Chat destination.
+- Beranda contains the integrated assistant conversation surface: readable conversation history, composer, active context, attachments, model controls and a useful content/work preview. The assistant is available immediately without making chat a standalone competing product area.
+- A Workspace is the user's durable content-production context. Its Conversation is embedded in and belongs to that Workspace; it is not a separate chat-first application, a second Workspace, or a duplicate Project. Workspace content, references, DNA, generated artifacts and decisions must remain connected to its Conversation.
+- Workspace and Conversation are complementary: Workspace provides the persistent production environment and resources; Conversation is the ongoing collaboration thread within it. Do not make either redundant or isolate the Conversation from the Workspace's actual work.
+- Studio is a distinct, standalone editing/post-production environment with its own editing conversation and visual editing workspace. It is not another Workspace, not a second production pipeline, and not merely a chat screen.
+- Research, reference analysis, Content Learning, planning and orchestration are backend capabilities invoked contextually through the assistant and workflow. **Research is not a standalone user-facing destination or manual research page.** Surface useful findings, sources, evidence and controls in the relevant Workspace/Conversation context.
+- The UI target is a fresh CS-NEXT-GEN design, not a restoration of the old CS interface or a return to any earlier CS-NEXT-GEN screen. Historical implementations are comparison evidence for regressions and reusable capabilities only; they are not the visual target.
+- Design for a dynamic mobile-first creative workspace: clear hierarchy, contextual controls, meaningful content/asset previews, visible assistant progress where appropriate, smooth navigation and compact one-thumb interactions. Avoid both an empty/minimal shell and a rigid wizard/dashboard. Do not turn every backend capability into a page or every user action into a form.
+- Preserve the existing approved visual constraints: Indonesian-first labels, no orange accent, no ChatGPT logo/branding, no generic ChatGPT-clone layout, no oversized card-heavy dashboard, no decorative emoji, no meaningless statistics or heavy shadows. The interface should be visually expressive and useful without becoming cluttered.
+- Content creation is intent-driven and flexible. Never force script, narration, subtitles, presenter, music, scenes or a fixed production sequence when the requested output does not need them. Explicit user instructions override defaults; Workspace Core DNA changes require user approval.
