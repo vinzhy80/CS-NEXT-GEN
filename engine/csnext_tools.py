@@ -549,6 +549,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             workspace_id, conversation_id,
             limit=int(args.get("limit") or 100),
             since_seq=int(args.get("since_seq") or 0),
+            tail=args.get("tail") is True,
         ))
 
     if operation == "append_conversation_message":
