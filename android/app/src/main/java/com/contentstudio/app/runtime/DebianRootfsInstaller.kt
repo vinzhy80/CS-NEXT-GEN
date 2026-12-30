@@ -6,6 +6,8 @@ import android.os.StatFs
 import android.system.Os
 import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -47,6 +49,9 @@ internal class DebianRootfsInstaller(context: Context) {
             }
             val temporary = File(downloads, "debian-trixie-arm64.tar.gz.part")
             val archive = File(downloads, "debian-trixie-arm64.tar.gz")
+            if (archive.exists() && !archive.delete()) {
+                error("Tidak dapat membersihkan arsip rootfs lama")
+            }
             val connection = (URL(ROOTFS_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 30_000
@@ -71,6 +76,7 @@ internal class DebianRootfsInstaller(context: Context) {
                     FileOutputStream(temporary).use { output ->
                         val buffer = ByteArray(128 * 1024)
                         while (true) {
+                            currentCoroutineContext().ensureActive()
                             val count = input.read(buffer)
                             if (count < 0) break
                             downloaded += count
@@ -90,9 +96,6 @@ internal class DebianRootfsInstaller(context: Context) {
                 val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                 require(actualSha.equals(ROOTFS_SHA256, ignoreCase = true)) {
                     "Checksum rootfs tidak cocok"
-                }
-                if (archive.exists() && !archive.delete()) {
-                    error("Tidak dapat mengganti arsip rootfs sebelumnya")
                 }
                 check(temporary.renameTo(archive)) {
                     "Tidak dapat menyimpan arsip rootfs terverifikasi"
