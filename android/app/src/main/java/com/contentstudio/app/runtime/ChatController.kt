@@ -488,9 +488,16 @@ object ChatController {
                         }
                     }
                     val activeCsNextWorkspaceId = LinuxRuntimeManager.activeCsNextWorkspaceId.value
+                    val activeCsNextConversationId = LinuxRuntimeManager.activeCsNextProjectId.value
                     val scopedSessions = list.filter { item ->
-                        if (activeCsNextWorkspaceId.isBlank()) item.csNextWorkspaceId.isBlank() && item.workspace.isBlank()
-                        else item.csNextWorkspaceId == activeCsNextWorkspaceId
+                        if (activeCsNextWorkspaceId.isBlank()) {
+                            item.csNextWorkspaceId.isBlank() &&
+                                item.csNextProjectId.isBlank() &&
+                                item.workspace.isBlank()
+                        } else {
+                            item.csNextWorkspaceId == activeCsNextWorkspaceId &&
+                                item.csNextProjectId == activeCsNextConversationId
+                        }
                     }
                     _sessions.value = scopedSessions
                     // Keep the "still unselected?" check and initial load reservation
