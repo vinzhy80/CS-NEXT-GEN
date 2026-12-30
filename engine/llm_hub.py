@@ -1143,12 +1143,13 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
         "name": "csnext_workspace",
         "description": (
             "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Conversation, " 
-            "Reference Library, riset berbukti, planning, edit Conversation, render queue, QC, content, paket posting manual dan export. "
+            "Reference Library, riset berbukti, planning, editing Studio (aset, komposisi, track, clip, captions, render dan verifikasi), render queue, QC, content, paket posting manual dan export. "
             "Tool ini lokal dan allowlisted; bukan shell dan tidak mengunggah atau mempublikasikan ke platform. "
             "Bila belum ada Workspace aktif, mulai dengan operation=list_workspaces dan buat Workspace bila belum ada. "
             "Bila ID Workspace aktif sudah diberikan di konteks, langsung gunakan ID itu tanpa memanggil list_workspaces atau membuat Workspace baru. "
             "Conversation adalah unit kerja di dalam Workspace; gunakan list_conversations/create_conversation. "
             "Operasi spesifik Conversation memerlukan conversation_id; project_id tetap diterima sebagai alias internal. "
+            "Untuk Studio, bind sesi tunggal ke Workspace/Conversation aktif dan gunakan studio_id hasil binding; jangan membuat Studio session/chat terpisah. "
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
             "agar DNA Workspace, brief Conversation, referensi, riset, knowledge dan aset menjadi konteks kerja. "
             "Simpan sumber, klaim, dan status verifikasi secara eksplisit; jangan mengarang sumber. "
