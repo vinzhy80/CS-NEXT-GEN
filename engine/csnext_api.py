@@ -61,6 +61,33 @@ def _internal_studio_asset_path(payload: dict) -> dict:
 
 
 
+def _internal_import_conversation_media(payload: dict) -> dict:
+    """Import a staged file into the selected Conversation's editing assets."""
+    from pathlib import Path
+
+    from engine import studio as studio_domain
+
+    workspace_id = str(payload.get("workspace_id") or "").strip()
+    conversation_id = str(payload.get("conversation_id") or "").strip()
+    source_path = str(payload.get("source_path") or "").strip()
+    title = str(payload.get("title") or "").strip()
+    asset_type = str(payload.get("asset_type") or "").strip().lower()
+    import_dir = os.environ.get("CSNEXT_IMPORT_DIR", "").strip()
+    if not import_dir:
+        import_dir = str(Path.home() / ".cs-next" / "incoming")
+        os.environ["CSNEXT_IMPORT_DIR"] = import_dir
+    staging = Path(import_dir).expanduser()
+    if staging.is_symlink():
+        raise ValueError("Direktori impor tidak aman")
+    staging.mkdir(parents=True, exist_ok=True, mode=0o700)
+    session = studio_domain.bind_studio_session_to_conversation(workspace_id, conversation_id)
+    asset = studio_domain.import_studio_asset(
+        session["id"], source_path, title, asset_type=asset_type,
+        allowed_root=str(staging),
+    )
+    return {"session_id": session["id"], "asset": asset}
+
+
 def _internal_delete_conversation(payload: dict) -> dict:
     """Authenticated UI-only destructive operation; not exposed as an agent tool."""
     from engine.conversations import delete_conversation
@@ -84,6 +111,10 @@ def main() -> int:
             return 0
         if payload.get("operation") == "internal_delete_conversation":
             parsed = _internal_delete_conversation(payload)
+            print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
+            return 0
+        if payload.get("operation") == "internal_import_conversation_media":
+            parsed = _internal_import_conversation_media(payload)
             print(json.dumps({"status": "ok", "result": parsed}, ensure_ascii=False))
             return 0
         from engine.csnext_tools import execute_csnext_tool
