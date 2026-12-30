@@ -58,7 +58,7 @@ Use PASS, FAIL, NOT VERIFIED and SKIPPED accurately. A source file, test file, s
 The approved migration direction is documented in `docs/architecture/RUST_AGENT_RUNTIME_ADOPTION.md`.
 
 - Rust is the preferred implementation language for a future native agent/provider runtime, subject to ARM64 PRoot validation and measured resource budgets.
-- Rig v0.47.2 is the pinned initial framework candidate for an isolated spike, not yet a production dependency. It is pre-1.0; dependency upgrades require explicit compatibility verification.
+- `rig-core = 0.47.2` is the pinned initial provider/model abstraction candidate for an isolated spike, not yet a production dependency. Use the minimal crate/features only; do not bundle the full Rig CLI/Bevy coding-agent harness. It is pre-1.0; dependency upgrades require explicit compatibility verification.
 - Tokio is the async runtime. The official `rmcp` SDK is optional and should be added only when the Rust worker needs direct MCP protocol support.
 - CS keeps ownership of provider/cost policy, approvals, tool authorization, durable run lifecycle, Workspace/Conversation state and domain operations. Rig must not create a competing orchestration layer.
 - Kotlin remains the Android UI. Existing Python domain modules, provider catalogue and MCP server remain in place during migration and are replaced only after contract parity.
