@@ -117,7 +117,7 @@ internal class MikaSandboxLauncher(context: Context) {
     private fun ensurePrivateDirectory(vararg segments: String): File {
         var current = appContext.noBackupFilesDir.canonicalFile
         for (segment in segments) {
-            require(segment.isNotBlank() && '/' !in segment && '\\\\' !in segment) {
+            require(segment.isNotBlank() && '/' !in segment && '\\' !in segment) {
                 "Nama direktori runtime privat tidak valid"
             }
             val next = File(current, segment)
