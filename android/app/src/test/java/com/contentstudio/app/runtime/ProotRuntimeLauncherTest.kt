@@ -18,6 +18,8 @@ class ProotRuntimeLauncherTest {
         assertEquals(command, args.last())
         assertEquals("/bin/bash", args[args.indexOf("/bin/bash")])
         assertEquals("-lc", args[args.indexOf("/bin/bash") + 1])
+        assertTrue(args.contains("LD_LIBRARY_PATH="))
+        assertTrue(args.contains("PROOT_TMP_DIR="))
     }
 
     @Test
