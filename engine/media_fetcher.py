@@ -2014,23 +2014,30 @@ def _search_pixabay_videos(query: str, limit: int, key: str):
 
 
 def _require_installed_ytdlp() -> Path:
-    """Require the Bridge to install/verify yt-dlp in its own process first."""
-    ytdlp = _ensure_cache_bin() / "yt-dlp"
-    if not ytdlp.is_file() or not os.access(ytdlp, os.X_OK):
-        raise RuntimeError(
-            "yt-dlp belum terpasang; jalankan pembaruan melalui Bridge sebelum mencari atau mengunduh."
-        )
-    return ytdlp
+    """Use the verified per-user update first, then the pinned runtime package."""
+    cached = _ensure_cache_bin() / "yt-dlp"
+    if cached.is_file() and os.access(cached, os.X_OK):
+        return cached
+
+    # Debian runtime ships yt-dlp as a package so first-run acquisition does
+    # not depend on a separate network update. Termux can also provide it in
+    # PATH; the authenticated Bridge keeps its verified cache copy preferred.
+    system_path = shutil.which("yt-dlp")
+    if system_path:
+        system = Path(system_path)
+        if system.is_file() and os.access(system, os.X_OK):
+            return system.resolve()
+
+    raise RuntimeError(
+        "yt-dlp belum tersedia pada runtime; pasang paket yt-dlp atau jalankan pembaruan melalui Bridge."
+    )
 
 def _ytdlp_command(ytdlp: Path, arguments: list) -> list:
     """Run the verified Python zipapp with this interpreter, bypassing shebang dispatch.
 
-    The relocated Android Termux prefix relies on libtermux-exec to translate
-    the release zipapp's /usr/bin/env shebang. Launching that script through
-    execve adds an unnecessary native preload hook to the subprocess path.
-    Executing the same verified zipapp as a Python argument preserves yt-dlp
-    behavior while avoiding shebang interception, including in no-preload
-    diagnostic runs.
+    Both the verified release zipapp and Debian/Termux package scripts are
+    Python entry points. Launching them through the active interpreter avoids
+    shebang interception and keeps the same code path across runtime backends.
     """
     interpreter = sys.executable
     if not interpreter or not os.path.isabs(interpreter):
