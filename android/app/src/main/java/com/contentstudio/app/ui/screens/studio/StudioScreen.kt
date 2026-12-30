@@ -54,6 +54,7 @@ import com.contentstudio.app.runtime.StudioMediaFile
 import com.contentstudio.app.runtime.StudioRepository
 import com.contentstudio.app.runtime.StudioSessionSummary
 import com.contentstudio.app.ui.components.StudioMediaPlayerDialog
+import com.contentstudio.app.ui.components.StudioMediaThumbnail
 import com.contentstudio.app.ui.theme.StudioPalette
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -163,10 +164,11 @@ private fun StudioSessionDetail(
     var activeCompositionId by remember(session.id) { mutableStateOf("") }
     var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
     var previewUrl by remember { mutableStateOf("") }
+    var showPreviewDialog by remember { mutableStateOf(false) }
     var previewingId by remember { mutableStateOf<String?>(null) }
     val studioBusy = importingMedia || compositionActionBusy || !renderingId.isNullOrBlank() || !previewingId.isNullOrBlank()
 
-    fun openAssetPreview(asset: JSONObject) {
+    fun openAssetPreview(asset: JSONObject, showDialog: Boolean = true) {
         val assetId = asset.optString("id")
         val type = asset.optString("asset_type").lowercase()
         if (assetId.isBlank() || type !in setOf("video", "image", "audio")) {
@@ -188,6 +190,7 @@ private fun StudioSessionDetail(
                     updatedAt = 0L,
                     streamUrl = url,
                 )
+                showPreviewDialog = showDialog
             } catch (e: Exception) {
                 error = e.message ?: "Aset tidak dapat dibuka."
             }
@@ -326,6 +329,9 @@ private fun StudioSessionDetail(
                 trackCount = compositions.firstOrNull { it.optString("id") == activeCompositionId }
                     ?.optJSONObject("data")?.optJSONArray("tracks")?.length() ?: 0,
                 assetCount = assets.size,
+                previewMedia = previewMedia,
+                previewUrl = previewUrl,
+                onOpenPreview = { if (previewMedia != null) showPreviewDialog = true },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -414,8 +420,8 @@ private fun StudioSessionDetail(
                                         assets = latestAssets
                                         val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
                                         if (previewAsset != null) {
-                                            openAssetPreview(previewAsset)
-                                            status = "Preview siap diputar."
+                                            openAssetPreview(previewAsset, showDialog = false)
+                                            status = "Preview siap ditampilkan di canvas."
                                         } else {
                                             status = "Preview selesai dibuat, tetapi aset hasil tidak ditemukan."
                                         }
@@ -807,11 +813,11 @@ private fun StudioSessionDetail(
         }
     }
     val mediaToPreview = previewMedia
-    if (mediaToPreview != null) {
+    if (mediaToPreview != null && showPreviewDialog) {
         StudioMediaPlayerDialog(
             media = mediaToPreview,
             fullUrl = previewUrl,
-            onDismiss = { previewMedia = null; previewUrl = "" },
+            onDismiss = { showPreviewDialog = false },
         )
     }
 }
@@ -821,6 +827,9 @@ private fun StudioPreviewStage(
     title: String,
     trackCount: Int,
     assetCount: Int,
+    previewMedia: StudioMediaFile?,
+    previewUrl: String,
+    onOpenPreview: () -> Unit,
 ) {
     val colors = StudioPalette.current
     Column(
@@ -852,8 +861,16 @@ private fun StudioPreviewStage(
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(13.dp))
                 .background(Color(0xFF111318))
-                .border(1.dp, Color(0xFF343942), RoundedCornerShape(13.dp)),
+                .border(1.dp, Color(0xFF343942), RoundedCornerShape(13.dp))
+                .then(if (previewMedia != null && previewUrl.isNotBlank()) Modifier.clickable(onClick = onOpenPreview) else Modifier),
         ) {
+            if (previewMedia != null && previewUrl.isNotBlank()) {
+                StudioMediaThumbnail(
+                    media = previewMedia,
+                    fullUrl = previewUrl,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
             androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
                 val step = size.width / 12f
                 for (index in 1..11) {
@@ -912,6 +929,7 @@ private fun StudioPreviewStage(
                     color = Color.White.copy(alpha = 0.58f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+            }
             }
             Row(
                 modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
