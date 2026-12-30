@@ -88,14 +88,14 @@ def build_agent_context(
     transcript = list_conversation_messages(
         workspace_id,
         project_id,
-        limit=12,
-        since_seq=max(0, transcript_total - 12),
+        limit=8,
+        since_seq=max(0, transcript_total - 8),
     ) if transcript_total else {"messages": []}
     conversation_messages = [
         {
             "seq": item.get("seq"),
             "role": item.get("role"),
-            "content": str(item.get("content") or "")[-2_400:],
+            "content": str(item.get("content") or "")[-1_200:],
             "created_at": item.get("created_at", ""),
         }
         for item in transcript.get("messages", [])
