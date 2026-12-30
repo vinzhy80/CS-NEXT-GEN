@@ -15,8 +15,10 @@ function isBridgeRequestAuthorized(req, urlObj, expectedToken = BRIDGE_AUTH_TOKE
   const bearer = String((req.headers && req.headers.authorization) || '');
   let suppliedToken = bearer.startsWith('Bearer ') ? bearer.slice(7) : '';
   const pathname = urlObj.pathname;
+  const studioAssetMediaAllowed = req.method === 'GET' &&
+    /^\/csnext\/studio\/sessions\/[^/]+\/assets\/[^/]+\/(download|thumb)$/.test(pathname);
   const mediaQueryAllowed = req.method === 'GET' &&
-    (pathname === '/api/media/stream' || pathname === '/api/media/thumb');
+    (pathname === '/api/media/stream' || pathname === '/api/media/thumb' || studioAssetMediaAllowed);
   if (!suppliedToken && mediaQueryAllowed) {
     suppliedToken = String(urlObj.searchParams.get('access_token') || '');
   }
