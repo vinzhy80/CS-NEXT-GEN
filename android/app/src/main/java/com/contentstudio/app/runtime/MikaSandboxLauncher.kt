@@ -58,7 +58,7 @@ internal class MikaSandboxLauncher(context: Context) {
         command: List<String>,
         binds: List<BindMount> = emptyList(),
         guestEnvironment: Map<String, String> = emptyMap(),
-        allowNetwork: Boolean = true,
+        allowNetwork: Boolean = false,
         timeoutSeconds: Int = 0,
         maxFileMb: Long = DEFAULT_MAX_FILE_MB,
         logFile: File? = null,
@@ -75,7 +75,8 @@ internal class MikaSandboxLauncher(context: Context) {
         require(maxFileMb in 1..1_048_576) { "Batas ukuran file sandbox tidak valid" }
 
         val deviceBinds = DEVICE_BINDS.filter { File(it).exists() }
-        val normalizedBinds = (binds + BindMount(dnsFile, "/etc/resolv.conf")).map(::validateBind)
+        require(binds.none { it.guestPath == "/etc/resolv.conf" }) { "DNS guest dikelola otomatis oleh runtime Android" }
+        val normalizedBinds = binds.map(::validateBind) + BindMount(dnsFile, "/etc/resolv.conf")
         val arguments = buildArguments(
             runtime.runner, runtime.proot, guestRoot, command, normalizedBinds, deviceBinds,
             allowNetwork, timeoutSeconds, maxFileMb,
@@ -147,9 +148,9 @@ internal class MikaSandboxLauncher(context: Context) {
         }
     }
 
-    private fun writeResolvConf(servers: List<InetAddress>) {
-        val parent = dnsFile.parentFile ?: return
-        if (!parent.exists() && !parent.mkdirs()) return
+    private fun writeResolvConf(servers: List<InetAddress>) = synchronized(prepareLock) {
+        val parent = dnsFile.parentFile ?: return@synchronized
+        if (!parent.exists() && !parent.mkdirs()) return@synchronized
         val temporary = File(parent, dnsFile.name + ".tmp")
         try {
             FileOutputStream(temporary).use { output ->
@@ -182,7 +183,7 @@ internal class MikaSandboxLauncher(context: Context) {
             if (!path.startsWith("/") || path == "/" || path.contains(':') ||
                 path.contains('\u0000') || path.contains('\n') || path.contains('\r') || path.contains('\\')
             ) return false
-            if (listOf("/dev", "/proc", "/sys").any { path == it || path.startsWith("$it/") }) return false
+            if (listOf("/dev", "/proc", "/sys", "/etc").any { path == it || path.startsWith("$it/") }) return false
             return path.drop(1).split('/').all { it.isNotBlank() && it != "." && it != ".." }
         }
 
@@ -254,6 +255,8 @@ internal class MikaSandboxLauncher(context: Context) {
                 add("${bind.host.canonicalPath}:${bind.guestPath}")
             }
             addAll(listOf("-w", "/root"))
+            // PRoot needs these host-only variables, but guest programs must not inherit them.
+            addAll(listOf("/usr/bin/env", "-u", "PROOT_LOADER", "-u", "PROOT_TMP_DIR", "-u", "LD_LIBRARY_PATH", "-u", "LD_PRELOAD"))
             addAll(command)
         }
     }
