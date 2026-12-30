@@ -65,11 +65,22 @@ class HubModelAdapter:
             )
         if selected_provider not in pc.PROVIDER_IDS:
             raise ValueError("Provider AI tidak dikenal")
+        if selected_provider in pc.NO_AUTH_PROVIDERS or selected_provider in pc.LOCAL_PROVIDERS:
+            raise ValueError(
+                f"Provider {selected_provider} tidak memiliki tool calling terverifikasi untuk agent run. "
+                "Pilih provider API dengan model yang mendukung tools."
+            )
         if not selected_model or selected_model == "smart-auto":
             models = pc.provider_models(selected_provider, self.cfg)
             if not models:
                 raise ValueError("Model provider tidak tersedia dalam katalog")
             selected_model = str(models[0].get("id") or "")
+        model_info = pc.get_model(selected_provider, selected_model, self.cfg)
+        model_caps = (model_info or {}).get("capabilities") if isinstance(model_info, dict) else None
+        if isinstance(model_caps, dict) and model_caps.get("tools") is False:
+            raise ValueError(
+                f"Model {selected_provider}/{selected_model} tidak mendukung tool calling untuk agent run."
+            )
         self.provider = selected_provider
         self.model = selected_model
         if not pc.is_configured(selected_provider, self.cfg):

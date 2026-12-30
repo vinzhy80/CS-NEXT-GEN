@@ -925,6 +925,57 @@ def _parse_openai_response(data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _csnext_context_block() -> str:
+    """Compact active CS-next Workspace/Conversation context for every chat turn."""
+    ws_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
+    if not ws_id:
+        return ""
+    parts: List[str] = []
+    try:
+        from engine.workspaces import get_workspace
+        ws = get_workspace(ws_id)
+        parts.append(
+            "KONTEKS WORKSPACE CS-NEXT AKTIF: " + str(ws.get("name") or "") + " (ID " + ws_id + ")"
+        )
+        description = str(ws.get("description") or "").strip()
+        if description:
+            parts.append("Deskripsi Workspace: " + description[:600])
+        dna = ws.get("dna") if isinstance(ws.get("dna"), dict) else {}
+        summary = {
+            key: dna[key] for key in (
+                "content_type", "aspect_ratio", "tone", "language", "visual_style_anchor",
+                "mechanics_summary", "pacing_profile", "sources_priority", "layout_pattern",
+                "audio_modality", "visual_continuity",
+            ) if dna.get(key)
+        }
+        if summary:
+            parts.append(
+                "DNA Workspace (preferensi, bukan aturan mutlak): "
+                + json.dumps(summary, ensure_ascii=False)[:1200]
+            )
+    except Exception:
+        parts.append("Workspace CS-next aktif (ID " + ws_id + ")")
+    conv_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    if conv_id:
+        try:
+            from engine.conversations import get_conversation
+            conv = get_conversation(ws_id, conv_id)
+            parts.append(
+                "KONTEKS CONVERSATION AKTIF: " + str(conv.get("title") or "") + " (ID " + conv_id + ")"
+            )
+            brief = str(conv.get("brief") or "").strip()
+            if brief:
+                parts.append("Brief Conversation: " + brief[:1500])
+            context = conv.get("context") if isinstance(conv.get("context"), dict) else {}
+            if context:
+                parts.append(
+                    "Konteks Conversation: " + json.dumps(context, ensure_ascii=False)[:800]
+                )
+        except Exception:
+            pass
+    return "\n".join(parts)
+
+
 def _base_system_prompt(mode: str = "director") -> str:
     mode_line = {
         "director": "Mode CREATIVE PRODUCER: bantu membuat dan mengoordinasikan output konten dalam format yang diminta.",
@@ -947,6 +998,8 @@ def _base_system_prompt(mode: str = "director") -> str:
         "Jaga data, kredensial, dan batas Workspace. Jangan melakukan biaya berbayar tanpa persetujuan; jangan fallback berbayar diam-diam.\n"
         "Untuk run_studio_cli, gunakan schema tool yang tersedia dan kirim setiap token CLI sebagai item argv terpisah.\n"
         "Untuk impor audio, gunakan URL file langsung atau mode extract-audio sesuai metadata sumber; teruskan atribusi yang tersedia dan jangan mengarangnya.\n"
+        "Jawab pertanyaan biasa secara langsung tanpa memanggil tool. Tool hanya dipakai bila tugas memang membutuhkan aksi atau data eksternal.\n"
+        "Pesan pendek (misalnya satu kata seperti 'tea') adalah pesan percakapan yang sah sesuai konteks; jangan dianggap salah ketik dan jangan mengganti maksud pengguna.\n"
         "Ikuti bahasa dan format yang paling membantu pengguna.\n"
     )
     active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
@@ -954,9 +1007,15 @@ def _base_system_prompt(mode: str = "director") -> str:
     if active_workspace_id:
         prompt += (
             "\nACTIVE CS-NEXT WORKSPACE ID: " + active_workspace_id +
-            "\nGunakan ID Workspace ini sebagai scope default untuk semua tool csnext_workspace. "
-            "Jangan memilih Workspace lain atau meminta ID ulang kecuali pengguna memang meminta berpindah."
+            "\nWorkspace CS-next sudah aktif. Jangan meminta pengguna membuat atau memilih Workspace "
+            "dan jangan beri jawaban onboarding generik. Langsung jawab atau kerjakan permintaan "
+            "dengan konteks Workspace dan Conversation berikut.\nGunakan ID Workspace ini sebagai scope default "
+            "untuk semua tool csnext_workspace. Jangan memilih Workspace lain atau meminta ID ulang "
+            "kecuali pengguna memang meminta berpindah."
         )
+        context_block = _csnext_context_block()
+        if context_block:
+            prompt += "\n\n" + context_block
     if active_project_id:
         prompt += (
             "\nACTIVE CS-NEXT CONVERSATION ID: " + active_project_id +
@@ -1015,7 +1074,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Operasikan domain CS-NEXT-GEN yang durable: Workspace dan DNA, Conversation, " 
             "Reference Library, riset berbukti, planning, edit project, render queue, QC, content, paket posting manual dan export. "
             "Tool ini lokal dan allowlisted; bukan shell dan tidak mengunggah atau mempublikasikan ke platform. "
-            "Mulai dengan operation=list_workspaces; buat Workspace bila belum ada. "
+            "Bila belum ada Workspace aktif, mulai dengan operation=list_workspaces dan buat Workspace bila belum ada. "
+            "Bila ID Workspace aktif sudah diberikan di konteks, langsung gunakan ID itu tanpa memanggil list_workspaces atau membuat Workspace baru. "
             "Conversation adalah unit kerja di dalam Workspace; gunakan list_conversations/create_conversation. "
             "Operasi spesifik Conversation memerlukan conversation_id; project_id tetap diterima sebagai alias internal. "
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
@@ -2330,6 +2390,127 @@ def _is_retryable(exc: Exception) -> bool:
     return isinstance(exc, (TimeoutError, ConnectionError, OSError))
 
 
+def _run_durable_csnext_task(
+    user_prompt: str, workspace: str, session_id: Optional[str],
+    attachments: List[str], provider: str, model: Optional[str], effort: str, mode: str,
+    on_delta: Optional[Callable[[str], None]],
+    event_callback: Optional[Callable[[Dict[str, Any]], None]],
+    cfg: Dict[str, Any], route: Dict[str, Any], profile: Dict[str, Any],
+    started: float, context_persistence_warnings: List[str],
+) -> Optional[Dict[str, Any]]:
+    """Route CS-next tool tasks through the durable CS-owned Agent Orchestrator.
+
+    Returns None when the chosen route cannot run a tool-calling agent so the
+    caller can use the existing direct/CLI path. Ordinary chat never enters here.
+    """
+    ws_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
+    if not ws_id or attachments:
+        return None
+    pid = str(route.get("provider") or "").lower()
+    if pid in pc.CLI_PROVIDERS or pid in pc.NO_AUTH_PROVIDERS or pid in pc.LOCAL_PROVIDERS:
+        return None
+    if pid not in pc.PROVIDER_IDS:
+        return None
+    conv_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip() or None
+    mid = str(route.get("model") or "")
+    _emit_think(
+        f"Tugas butuh tool: menjalankan durable Agent Orchestrator ({pid}/{mid or 'auto'})."
+    )
+    from engine import agent_service
+    try:
+        run = agent_service.start_agent_run(
+            ws_id, user_prompt, conv_id, provider=pid, model=mid,
+        )
+    except Exception as exc:
+        raise HubError(502, "Agent run gagal: " + str(exc)[:240], pid) from exc
+    for item in run.get("messages") or []:
+        if item.get("role") == "tool":
+            _emit_step(f"Tool {item.get('name') or 'csnext_workspace'} selesai")
+    status = str(run.get("status") or "")
+    if status in ("failed", "denied", "cancelled"):
+        detail = str(run.get("error") or status)
+        raise HubError(502, "Agent run tidak selesai: " + detail[:240], pid)
+    reply = str(((run.get("result") or {}).get("content")) or "").strip()
+    if status == "awaiting_approval":
+        pending = run.get("pending_approval") or {}
+        reply = reply or (
+            "Aksi " + str(pending.get("name") or "tool") +
+            " menunggu persetujuan pengguna di UI sebelum dijalankan."
+        )
+    if not reply:
+        raise HubError(502, "Agent run selesai tanpa jawaban akhir.", pid)
+    if on_delta:
+        on_delta(reply)
+    used_provider = str(run.get("provider") or pid)
+    used_model = str(run.get("model") or mid)
+    conversation = str(run.get("project_id") or conv_id or "")
+    if conversation:
+        try:
+            from engine.conversations import append_conversation_message
+            append_conversation_message(ws_id, conversation, "user", user_prompt)
+            append_conversation_message(ws_id, conversation, "assistant", reply)
+        except Exception:
+            pass
+    _persist_context_safely(
+        context_persistence_warnings,
+        lambda: cm.record_turn(
+            "user", user_prompt, used_model, used_provider, "", session_id,
+            workspace, attachments=[],
+        ),
+    )
+    _persist_context_safely(
+        context_persistence_warnings,
+        lambda: cm.record_turn(
+            "assistant", reply, used_model, used_provider,
+            f"durable_agent_run:{run.get('run_id')}", session_id, workspace, attachments=[],
+        ),
+    )
+    try:
+        ut.record_usage(used_provider, used_model, tokens=0, requests=0)
+    except Exception:
+        pass
+    tool_steps = [
+        f"{item.get('name') or 'tool'}: durable agent step"
+        for item in (run.get("messages") or []) if item.get("role") == "tool"
+    ]
+    meta = {
+        "mode": "auto" if (provider or "auto").lower() == "auto" else "manual",
+        "taskType": profile.get("task_type"),
+        "provider": used_provider,
+        "model": used_model,
+        "multimodal": False,
+        "tokens": 0,
+        "latencyMs": int((time.time() - started) * 1000),
+        "switchedFrom": "",
+        "fallback_reason": "",
+        "orchestrator": "durable",
+        "agent_run_id": run.get("run_id"),
+        "agent_status": status,
+        "memory_persisted": not context_persistence_warnings,
+        "memory_warning": (
+            _CONTEXT_PERSISTENCE_WARNING if context_persistence_warnings else ""
+        ),
+    }
+    _emit_meta(meta)
+    if event_callback:
+        try:
+            event_callback({"type": "meta", **meta})
+        except Exception:
+            pass
+    return {
+        "status": "ok",
+        "reply": reply,
+        "provider": used_provider,
+        "model": used_model,
+        "task_type": profile.get("task_type"),
+        "meta": meta,
+        "steps": [
+            {"tool": s.split(":")[0], "status": "done", "detail": s[:160]}
+            for s in tool_steps
+        ],
+    }
+
+
 def run_agent_turn(
     user_prompt: str,
     workspace: str = "",
@@ -2362,6 +2543,14 @@ def run_agent_turn(
         raise HubError(0, f"Provider {route.get('provider')} belum dikonfigurasi", route.get("provider", ""))
 
     profile = route.get("profile") or tr.classify_task(user_prompt, attachments)
+    if profile.get("requires_tools"):
+        durable = _run_durable_csnext_task(
+            user_prompt, workspace, session_id, attachments, provider, model,
+            effort, mode, on_delta, event_callback, cfg, route, profile,
+            started, context_persistence_warnings,
+        )
+        if durable is not None:
+            return durable
     chain = _fallback_chain_for(route, cfg, profile)
     candidates = [{"provider": route.get("provider"), "model": route.get("model"),
                    "kind": route.get("kind", "direct")}] + chain

@@ -526,11 +526,11 @@ fun VoiceoverScreen(
         // TOP BAR
         StudioTopBar(
             title = "Audio Studio",
-            subtitle = if (activeWorkspace.isNotBlank()) "Project: $activeWorkspace" else null,
+            subtitle = if (activeWorkspace.isNotBlank()) "Workspace: $activeWorkspace" else null,
             onBack = onBack,
             actions = {
                 StudioSmallButton(
-                    text = if (activeWorkspace.isNotBlank()) activeWorkspace else "Switch Project",
+                    text = if (activeWorkspace.isNotBlank()) activeWorkspace else "Pilih Workspace",
                     onClick = {
                         scope.launch(Dispatchers.IO) {
                             val res = LinuxRuntimeManager.listWorkspaces()
@@ -569,7 +569,7 @@ fun VoiceoverScreen(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = "Select or create a project in Projects tab first.",
+                    text = "Pilih atau buat Workspace terlebih dahulu.",
                     fontFamily = FontFamily.Default,
                     fontSize = 12.sp,
                     color = TextSecondary
@@ -1298,7 +1298,7 @@ fun VoiceoverScreen(
                     ) {
                         Text(
                             text = if (activeWorkspace.isBlank()) {
-                                "Select a project in Projects tab to view audio files."
+                                "Pilih Workspace untuk melihat file audio."
                             } else {
                                 "Belum ada file audio di folder audio/ proyek ini."
                             },
@@ -1532,7 +1532,7 @@ fun VoiceoverScreen(
             shape = RoundedCornerShape(6.dp),
             title = {
                 Text(
-                    text = "Switch Project",
+                    text = "Pilih Workspace",
                     fontFamily = FontFamily.Default,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
@@ -1542,7 +1542,7 @@ fun VoiceoverScreen(
             text = {
                 if (availableProjects.isEmpty()) {
                     Text(
-                        text = "No projects found.",
+                        text = "Belum ada Workspace.",
                         fontFamily = FontFamily.Default,
                         fontSize = 12.sp,
                         color = TextSecondary

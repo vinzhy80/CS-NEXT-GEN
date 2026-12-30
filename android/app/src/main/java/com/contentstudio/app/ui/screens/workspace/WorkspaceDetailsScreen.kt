@@ -257,7 +257,7 @@ fun WorkspaceDetailsScreen(
 
     if (showCreateProject) {
         StudioCreateWorkspaceDialog(
-            title = "Proyek Baru",
+            title = "Conversation Baru",
             onDismiss = { showCreateProject = false },
             onCreated = {
                 showCreateProject = false
@@ -274,7 +274,7 @@ private fun WorkspaceTabs(
     modifier: Modifier = Modifier,
 ) {
     val colors = StudioPalette.current
-    val labels = listOf("Proyek", "Galeri", "Panduan")
+    val labels = listOf("Conversation", "Galeri", "Panduan")
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -358,7 +358,7 @@ private fun WorkspaceProjectsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "+ Proyek Baru",
+                text = "+ Conversation Baru",
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,

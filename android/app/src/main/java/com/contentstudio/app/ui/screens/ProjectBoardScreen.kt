@@ -830,7 +830,7 @@ fun ProjectBoardScreen(
         // TOP BAR
         StudioTopBar(
             title = workspaceName,
-            subtitle = "Project Production Board",
+            subtitle = "Papan Produksi",
             onBack = onBack,
             actions = {
                 StudioBadge(text = aspectRatio, isAccent = true)
@@ -2667,7 +2667,7 @@ fun ProjectBoardScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Ask anything about this project and stage",
+                                    text = "Tanya tentang Conversation dan tahap ini",
                                     fontFamily = FontFamily.Default,
                                     fontSize = 12.sp,
                                     color = TextSecondary

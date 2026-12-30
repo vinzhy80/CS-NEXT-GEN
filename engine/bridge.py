@@ -122,7 +122,7 @@ CAPABILITIES = {
         "conversation.list", "conversation.create", "conversation.get", "conversation.update",
         "conversation.message.list", "conversation.message.append", "conversation.migrate_legacy",
         "studio.session.create", "studio.session.list", "studio.session.get", "studio.session.update",
-        "studio.chat.message.list", "studio.chat.message.append", "studio.transfer",
+        "studio.chat.message.list", "studio.chat.message.append", "studio.chat.turn", "studio.transfer",
         "studio.asset.list", "studio.asset.get", "studio.asset.import",
         "studio.composition.create", "studio.composition.list", "studio.composition.get",
         "studio.composition.update", "studio.composition.archive",
@@ -199,6 +199,8 @@ CAPABILITIES = {
         "studio_media_render": True,
         "durable_agent_runs_via_orchestrator": True,
         "agent_run_scope_enforcement": True,
+        "durable_agent_runs_in_chat_loop": True,
+        "studio_ai_editing_chat": True,
         "workspace_reference_library": True,
         "project_reference_linking": True,
         "workspace_media_library": True,
@@ -566,6 +568,11 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return studio_domain.append_studio_message(
             data.get("studio_id"), data.get("role"), data.get("content"),
             metadata=data.get("metadata"),
+        )
+    if action == "studio.chat.turn":
+        return studio_domain.studio_chat_turn(
+            data.get("studio_id"), data.get("content"),
+            provider=data.get("provider", ""), model=data.get("model", ""),
         )
     if action == "studio.transfer":
         return studio_domain.transfer_from_workspace(

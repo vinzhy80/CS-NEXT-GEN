@@ -338,6 +338,99 @@ def list_studio_messages(session_id: str, *, limit: int = 100, since_seq: int = 
     }
 
 
+def studio_chat_turn(
+    session_id: str, message: str, *, provider: str = "", model: str = "",
+) -> dict[str, Any]:
+    """Run one AI editing-Chat turn inside a standalone Studio session.
+
+    The user message is persisted before the provider call, so it survives a
+    failed or unavailable provider. The reply is advisory/instructional; it
+    never claims an edit or render happened unless a real operation runs.
+    """
+    clean = _text(message, "Instruksi editing", 12_000, required=True)
+    directory = _session_dir(session_id)
+    previous = [
+        item for item in _read_messages(directory)
+        if item.get("role") in ("user", "assistant")
+    ][-10:]
+    assets = list_studio_assets(session_id)
+    compositions = list_studio_compositions(session_id)
+    append_studio_message(session_id, "user", clean)
+    asset_summary = ", ".join(
+        f"{item.get('title') or 'Aset'} ({item.get('asset_type') or 'media'})" for item in assets[:12]
+    ) or "belum ada"
+    comp_summary = ", ".join(
+        f"{item.get('title') or 'Komposisi'} (revisi {item.get('revision') or 1})"
+        for item in compositions[:8]
+    ) or "belum ada"
+    system = (
+        "Kamu asisten editing di Studio CS-NEXT-GEN, ruang post-production mandiri. "
+        "Sarankan operasi editing yang konkret sesuai aset dan komposisi yang ada. "
+        "Jangan mengklaim render atau perubahan file sudah terjadi tanpa hasil tool nyata. "
+        "Jawab ringkas dalam bahasa pengguna.\n"
+        f"ASET STUDIO: {asset_summary}\nKOMPOSISI STUDIO: {comp_summary}"
+    )
+    from engine import llm_hub as hub
+    from engine import provider_config as pc
+    from engine import task_router as tr
+    cfg = pc.load_config()
+    requested = (provider or "").strip().lower()
+    if requested and requested != "auto":
+        chosen_provider = requested
+        chosen_model = (model or "").strip()
+    else:
+        profile = tr.classify_task(clean)
+        route = tr.select_best_route(profile, pc.catalog(cfg))
+        if not route.get("provider"):
+            raise WorkspaceError(
+                str(route.get("no_provider_reason") or "Belum ada provider AI gratis yang siap digunakan.")
+            )
+        chosen_provider = str(route["provider"])
+        chosen_model = str(route.get("model") or "")
+    if chosen_provider in pc.CLI_PROVIDERS:
+        raise WorkspaceError("Provider CLI belum didukung untuk chat editing Studio; pilih provider API.")
+    handoff = {
+        "system": system,
+        "messages": [
+            {"role": item["role"], "content": item["content"]} for item in previous
+        ],
+    }
+    try:
+        result = hub.direct_chat(
+            chosen_provider, chosen_model, handoff, clean,
+            tools=False, cfg=cfg, workspace="", required_tool_call=False,
+        )
+    except Exception as exc:
+        text = str(exc).lower()
+        if any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi")):
+            friendly = "Provider AI belum siap atau kredensial ditolak. Buka Pengaturan AI untuk memeriksa API Key."
+        elif any(marker in text for marker in ("kuota", "quota", "429", "rate limit", "exhausted")):
+            friendly = "Kuota provider AI sedang habis atau dibatasi. Coba lagi nanti atau pilih provider lain."
+        elif any(marker in text for marker in ("timeout", "timed out", "batas waktu")):
+            friendly = "Permintaan ke provider AI melewati batas waktu. Coba lagi."
+        elif any(marker in text for marker in ("koneksi", "connection", "network", "jaringan")):
+            friendly = "Tidak dapat terhubung ke provider AI. Periksa koneksi jaringan lalu coba lagi."
+        else:
+            friendly = "Asisten editing belum dapat menjawab. Coba lagi atau periksa Pengaturan AI."
+        raise WorkspaceError(friendly) from exc
+    reply = str(result.get("content") or "").strip()
+    if not reply:
+        raise WorkspaceError("Provider mengembalikan jawaban kosong untuk chat editing.")
+    used_provider = str(result.get("provider") or chosen_provider)
+    used_model = str(result.get("model") or chosen_model)
+    saved = append_studio_message(
+        session_id, "assistant", reply,
+        {"provider": used_provider, "model": used_model},
+    )
+    return {
+        "studio_id": session_id,
+        "reply": reply,
+        "message": saved,
+        "provider": used_provider,
+        "model": used_model,
+    }
+
+
 def _remap_asset_ids(value: Any, mapping: dict[str, str]) -> Any:
     if isinstance(value, str):
         return mapping.get(value, value)

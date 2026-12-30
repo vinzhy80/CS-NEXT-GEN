@@ -10,10 +10,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class StudioTab(val title: String, val icon: ImageVector) {
     CHAT("Chat", Icons.Outlined.ChatBubbleOutline),
+    HOME("Beranda", Icons.Outlined.Home),
     WORKSPACE("Workspace", Icons.Outlined.VideoLibrary),
     STUDIO("Studio", Icons.Outlined.Edit),
     GALLERY("Galeri", Icons.Outlined.CollectionsBookmark),
-    HOME("Beranda", Icons.Outlined.Home),
 }
 
 sealed interface StudioRoute {

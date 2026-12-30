@@ -1368,7 +1368,7 @@ fun ChatScreen(
                     text = if (activeCsNextWorkspaceId.isNotBlank()) {
                         "Workspace aktif: ${activeCsNextWorkspaceId.take(8)}"
                     } else {
-                        "Belum ada Workspace CS-next yang dipilih. Buka Workspace untuk mengatur DNA dan Project."
+                        "Belum ada Workspace CS-next yang dipilih. Buka Workspace untuk mengatur DNA dan Conversation."
                     },
                     fontSize = 12.sp,
                     color = TextSecondary
@@ -1455,7 +1455,7 @@ fun ChatScreen(
                 val targetUrl = previewTarget.downloadUrl
                 previewMediaTarget = null
                 ChatController.sendMessage(
-                    "Unduh dan pasangkan media ke scene proyek: $targetUrl",
+                    "Unduh dan pasangkan media ke scene Conversation ini: $targetUrl",
                     activeWorkspace
                 )
             }
@@ -1494,7 +1494,7 @@ private fun GuidedEmptyState(
 ) {
     val actions = listOf(
         "Bedah Referensi Video" to "Bedah referensi video ini: hook 3 detik pertama, pacing, gaya visual, dan pola retensi yang bisa saya tiru.",
-        "Buat Proyek Short atau Long" to "Buatkan project baru, tentukan short atau long-form, lalu siapkan plan.json dan struktur scene-nya.",
+        "Rencanakan Konten Baru" to "Buatkan rencana konten baru di Conversation aktif: tentukan format short atau long-form, lalu siapkan struktur scene dan rencananya.",
         "Analisis Gambar atau Screenshot" to "Analisis gambar atau screenshot yang saya lampirkan: komposisi, warna, teks, dan peluang ide kontennya.",
         "Cek Status Kuota" to "Tampilkan status kuota harian dan bulanan semua provider, lalu rekomendasikan provider paling aman untuk tugas berikutnya."
     )
@@ -1824,14 +1824,14 @@ private fun AgentMessageView(
                                         .background(StudioPalette.current.surface)
                                         .clickable {
                                             ChatController.sendMessage(
-                                                "Unduh dan pasangkan media ke scene proyek: ${media.downloadUrl}",
+                                                "Unduh dan pasangkan media ke scene Conversation ini: ${media.downloadUrl}",
                                                 ""
                                             )
                                         }
                                         .padding(horizontal = 5.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "+ Project",
+                                        text = "+ Conversation",
                                         fontFamily = FontFamily.Monospace,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -2392,7 +2392,7 @@ private fun InlineMediaPreviewDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "+ Add to Project",
+                            text = "+ Ke Conversation",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = StudioPalette.current.bg

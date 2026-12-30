@@ -138,6 +138,23 @@ FAST_HINTS = (
     "halo", "hai", "hi", "terima kasih", "makasih", "apa kabar", "singkat", "cepat",
     "ringkas", "variasi keyword", "sinonim", "berapa", "ya", "tidak", "oke",
 )
+# Pertanyaan tentang kemampuan/fitur dijawab langsung tanpa memanggil tool.
+QUESTION_STARTS = (
+    "apakah", "bisa", "bisakah", "apa ", "bagaimana", "gimana", "kenapa",
+    "mengapa", "berapa", "kapan", "dimana", "di mana", "siapa", "can ",
+    "could ", "do you", "does ", "is ", "are ", "how ", "what ", "why ",
+    "when ", "where ",
+)
+META_QUESTION_HINTS = (
+    "mendukung", "didukung", "support", "tersedia", "bisa produksi",
+    "bisa buat", "bisa bikin", "apakah bisa", "apakah kamu bisa", "fitur",
+    "kemampuan",
+)
+ACTION_REQUEST_HINTS = (
+    "buatkan", "bikinin", "kerjakan", "jalankan", "render sekarang", "susun",
+    "tuliskan", "carikan", "cari ", "unduh", "download", "simpan", "transfer",
+    "hapus", "mulai ", "eksekusi", "lanjutkan",
+)
 
 
 def _has_visual_attachment(attachments: Optional[List[str]]) -> bool:
@@ -156,8 +173,13 @@ def _count_hits(text: str, hints: tuple) -> int:
 
 
 def classify_task(prompt: str, attachments: Optional[List[str]] = None,
-                  project_context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Klasifikasi zero-latency menjadi salah satu dari 5 profil tugas."""
+                  project_context: Optional[Dict[str, Any]] = None,
+                  requires_tools: Optional[bool] = None) -> Dict[str, Any]:
+    """Klasifikasi zero-latency menjadi salah satu dari 5 profil tugas.
+
+    requires_tools=True memaksa profil tugas yang membutuhkan tool calling
+    (misalnya durable agent run), tanpa mengubah klasifikasi teks biasa.
+    """
     text = (prompt or "").lower()
     attachments = attachments or []
     project_context = project_context or {}
@@ -183,12 +205,32 @@ def classify_task(prompt: str, attachments: Optional[List[str]] = None,
     if fast_hits:
         signals.append(f"fast_hints={fast_hits}")
 
+    stripped = text.strip()
+    question_like = stripped.endswith("?") or any(stripped.startswith(word) for word in QUESTION_STARTS)
+    action_request = any(hint in text for hint in ACTION_REQUEST_HINTS)
+    meta_question = (
+        question_like
+        and any(hint in text for hint in META_QUESTION_HINTS)
+        and not action_request
+    )
+    if meta_question:
+        signals.append("meta_question")
+
     task_type = "fast_chat"
     if visual_attachment or visual_hits >= 1:
         task_type = "multimodal_visual"
+    elif meta_question:
+        # Pertanyaan tentang dukungan/kemampuan adalah percakapan biasa,
+        # bukan instruksi produksi yang mewajibkan tool calling.
+        task_type = "fast_chat"
     elif complex_hits >= 1:
         task_type = "complex_agent"
-    elif pipeline_hits >= 1:
+    elif pipeline_hits >= 1 or (action_request and any(
+        hint in text for hint in (
+            "video", "gambar", "caption", "postingan", "carousel", "artikel",
+            "naskah", "audio", "storyboard", "konten",
+        )
+    )):
         # Aksi tool yang eksplisit (render, publish, download, CLI, dsb.) menang
         # atas label kreatif yang mungkin juga disebut dalam brief.
         task_type = "pipeline_execution"
@@ -201,8 +243,15 @@ def classify_task(prompt: str, attachments: Optional[List[str]] = None,
         # Tool execution dipilih dari maksud eksplisit, bukan sekadar konteks proyek.
         task_type = "fast_chat"
 
+    forced_tools = requires_tools is True
+    if forced_tools and task_type not in ("pipeline_execution", "complex_agent"):
+        task_type = "pipeline_execution"
     requires_multimodal = task_type == "multimodal_visual"
-    requires_tools = task_type in ("pipeline_execution", "complex_agent") or pipeline_hits >= 1
+    requires_tools = (
+        forced_tools
+        or task_type in ("pipeline_execution", "complex_agent")
+        or (pipeline_hits >= 1 and not meta_question)
+    )
     requires_reasoning = task_type in ("deep_creative", "complex_agent") or deep_hits >= 1
     preferred_speed = {
         "fast_chat": "ultra",

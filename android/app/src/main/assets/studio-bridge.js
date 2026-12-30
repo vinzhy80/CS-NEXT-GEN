@@ -4896,6 +4896,24 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const csNextStudioChatTurnMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/chat$/);
+  if (req.method === 'POST' && csNextStudioChatTurnMatch) {
+    let body = {};
+    try { body = await readJsonBody(req); } catch (error) {
+      if (rejectJsonBodyReadFailure(res, error)) return;
+    }
+    try {
+      const result = await runCsNextApi({
+        operation: 'studio_chat_turn',
+        studio_id: decodeURIComponent(csNextStudioChatTurnMatch[1]),
+        content: body.content, provider: body.provider || '', model: body.model || '',
+      });
+      return sendJson(res, result.status === 'ok' ? 200 : 400, result);
+    } catch (e) {
+      return sendJson(res, 503, { status: 'error', error: e.message || 'Gagal menjalankan chat editing Studio' });
+    }
+  }
+
   const csNextStudioMessagesMatch = pathname.match(/^\/csnext\/studio\/sessions\/([^/]+)\/messages$/);
   if (req.method === 'GET' && csNextStudioMessagesMatch) {
     try {

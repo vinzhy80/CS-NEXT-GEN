@@ -445,6 +445,17 @@ object StudioRepository {
             response.optJSONObject("result")
         }
 
+    suspend fun sendStudioChatTurn(studioId: String, content: String): JSONObject? =
+        withContext(Dispatchers.IO) {
+            val response = StudioApiClient.postBlocking(
+                "/csnext/studio/sessions/${Uri.encode(studioId)}/chat",
+                JSONObject().put("content", content),
+                190_000,
+            )
+            if (!response.isOk) throw IllegalStateException(response.error)
+            response.optJSONObject("result")
+        }
+
     suspend fun listStudioAssets(studioId: String): List<JSONObject> = withContext(Dispatchers.IO) {
         val response = StudioApiClient.getBlocking(
             "/csnext/studio/sessions/${Uri.encode(studioId)}/assets"

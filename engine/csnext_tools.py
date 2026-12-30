@@ -31,6 +31,7 @@ KNOWN_OPERATIONS = frozenset({
     "update_studio_session",
     "list_studio_messages",
     "append_studio_message",
+    "studio_chat_turn",
     "transfer_to_studio",
     "list_studio_assets",
     "get_studio_asset",
@@ -235,6 +236,12 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
             description=args.get("description"), status=status,
         ))
 
+    if operation == "studio_chat_turn":
+        from engine.studio import studio_chat_turn
+        return _safe_result(studio_chat_turn(
+            _required_text(args, "studio_id"), _required_text(args, "content"),
+            provider=str(args.get("provider") or ""), model=str(args.get("model") or ""),
+        ))
     if operation == "list_studio_messages":
         from engine.studio import list_studio_messages
         return _safe_result(list_studio_messages(

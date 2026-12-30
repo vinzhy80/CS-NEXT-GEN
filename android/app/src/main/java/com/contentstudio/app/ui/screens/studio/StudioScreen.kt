@@ -204,6 +204,7 @@ private fun StudioSessionDetail(
     var assets by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var compositions by remember(session.id) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var chatInput by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var renderingId by remember { mutableStateOf<String?>(null) }
@@ -325,21 +326,28 @@ private fun StudioSessionDetail(
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(
-                enabled = chatInput.trim().isNotBlank(),
+                enabled = chatInput.trim().isNotBlank() && !sending,
                 onClick = {
                     val text = chatInput.trim()
+                    if (text.isBlank() || sending) return@TextButton
+                    sending = true
+                    error = null
+                    status = null
+                    chatInput = ""
                     scope.launch {
                         try {
-                            StudioRepository.appendStudioMessage(session.id, "user", text)
-                            chatInput = ""
-                            status = "Pesan editing tersimpan."
+                            StudioRepository.sendStudioChatTurn(session.id, text)
+                            status = "Balasan editing tersimpan."
                             refresh()
                         } catch (e: Exception) {
-                            error = e.message ?: "Pesan editing gagal disimpan."
+                            error = e.message ?: "Chat editing gagal diproses. Coba lagi."
+                            refresh()
+                        } finally {
+                            sending = false
                         }
                     }
                 },
-            ) { Text("Simpan pesan editing") }
+            ) { Text(if (sending) "Memproses..." else "Kirim") }
         }
     }
 }

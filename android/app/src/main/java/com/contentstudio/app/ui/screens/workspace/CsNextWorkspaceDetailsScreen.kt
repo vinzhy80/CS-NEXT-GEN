@@ -448,7 +448,7 @@ private fun CsNextConversationCard(
         ) {
             Text(
                 text = conversation.status.uppercase() +
-                    if (conversation.migratedFrom.isNotBlank()) " · dipindahkan dari Project lama" else "",
+                    if (conversation.migratedFrom.isNotBlank()) " · dipindahkan dari data lama" else "",
                 fontSize = 9.sp,
                 color = colors.textSecondary,
             )

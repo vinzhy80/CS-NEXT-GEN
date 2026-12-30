@@ -172,7 +172,7 @@ fun AppShell(
                 }
             }
 
-            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Home)
+            is StudioRoute.WorkspaceList, is StudioRoute.Gallery, is StudioRoute.Studio -> goRoot(StudioRoute.Chat)
 
             is StudioRoute.Chat -> {
                 if (stack.size > 1) {
@@ -284,17 +284,17 @@ fun AppShell(
                             stack.add(StudioRoute.WorkspaceList)
                         }
                     },
-                    onOpenChat = { projectId ->
-                        val projectContext = if (projectId.isNullOrBlank()) {
-                            "Pilih Project yang relevan dari Workspace ini sebelum membuat konten."
+                    onOpenChat = { conversationId ->
+                        val conversationContext = if (conversationId.isNullOrBlank()) {
+                            "Gunakan Conversation utama Workspace ini sebagai konteks kerja aktif."
                         } else {
-                            "Gunakan Project ID $projectId sebagai konteks kerja aktif."
+                            "Gunakan Conversation ID $conversationId sebagai konteks kerja aktif."
                         }
-                        ChatController.setCsNextWorkspaceContext(route.id, projectId)
+                        ChatController.setCsNextWorkspaceContext(route.id, conversationId)
                         // A different Workspace must never inherit another Workspace's chat history.
                         ChatController.requestNewSessionOnNextSend()
                         ChatController.setDraftPrompt(
-                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $projectContext Jangan membuat Workspace atau Project baru kecuali diminta."
+                            "Gunakan Workspace CS-next ID ${route.id} sebagai konteks utama. $conversationContext Jangan membuat Workspace atau Conversation baru kecuali diminta."
                         )
                         push(StudioRoute.Chat)
                     },

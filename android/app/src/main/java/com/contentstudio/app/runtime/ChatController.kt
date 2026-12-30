@@ -56,6 +56,32 @@ object ChatController {
      * buang baris [SUGGESTIONS] / [ACTION_PLAN] beserta pecahan JSON yang bocor
      * akibat marker terpotong di tengah chunk jaringan.
      */
+    private fun userFacingError(raw: String): String {
+        val text = raw.trim().removePrefix("[ERR]").trim()
+        val lower = text.lowercase()
+        return when {
+            lower.isBlank() -> "Permintaan gagal diproses. Coba lagi."
+            lower.contains("401") || lower.contains("403") || lower.contains("kredensial") ||
+                lower.contains("api key") || lower.contains("unauthorized") || lower.contains("belum dikonfigurasi") ->
+                "Provider AI belum siap atau kredensial ditolak. Buka Pengaturan AI untuk memeriksa API Key."
+            lower.contains("kuota") || lower.contains("quota") || lower.contains("429") ||
+                lower.contains("rate limit") || lower.contains("exhausted") ->
+                "Kuota provider AI sedang habis atau dibatasi. Tunggu sebentar atau pilih provider lain di Pengaturan AI."
+            lower.contains("tool calling") || lower.contains("tool-capable") || lower.contains("tool choice") ||
+                lower.contains("function calling") || lower.contains("tidak mendukung tool") ->
+                "Model ini tidak mendukung eksekusi tool yang dibutuhkan. Pilih model dengan dukungan tool di Pengaturan AI."
+            lower.contains("timeout") || lower.contains("timed out") || lower.contains("batas waktu") ->
+                "Permintaan ke provider AI melewati batas waktu. Coba lagi."
+            lower.contains("koneksi") || lower.contains("connection") || lower.contains("network") ||
+                lower.contains("jaringan") || lower.contains("unreachable") ->
+                "Tidak dapat terhubung ke provider AI. Periksa koneksi jaringan lalu coba lagi."
+            lower.contains("exception") || lower.contains("traceback") ||
+                lower.startsWith("agent hub gagal") ->
+                "Permintaan AI gagal diproses. Coba lagi atau periksa Pengaturan AI."
+            else -> text
+        }
+    }
+
     private fun sanitizeAgentText(raw: String): String {
         if (raw.isBlank()) return raw
         var text = raw
@@ -770,6 +796,8 @@ object ChatController {
 
     fun retryLastFailed(projectName: String?) {
         val key = _activeSessionId.value
+        // Never submit a duplicate retry while a stream for this session is active.
+        if (isSessionRunning(key)) return
         val prompt = sessionFailedPrompts[key]
             ?: stateFor(key).messages.lastOrNull { it.isUser }?.text
             ?: return
@@ -1049,7 +1077,7 @@ object ChatController {
                         val effectiveSuggestions = if (receivedSuggestions.isNotEmpty()) {
                             receivedSuggestions
                         } else if (workspace.isNullOrBlank()) {
-                            listOf("Buat Project Baru", "Riset Ide Niche")
+                            listOf("Rencanakan Konten", "Riset Ide Niche")
                         } else {
                             listOf("Pecah ke Scenes", "Cari Stok Media", "Generate Voiceover")
                         }
@@ -1087,14 +1115,16 @@ object ChatController {
                     if (streamIsCurrent()) {
                         sessionConnections.remove(streamKey)
                         streamCallbacks.clear(streamKey, streamToken)
+                        val cleanErr = userFacingError(err)
                         val textSoFar = sanitizeAgentText(responseBuilder.toString())
                         updateSession(streamKey) { s ->
                             val list = s.messages.toMutableList()
                             val idx = list.indexOfLast { it.id == assistantId }
                             if (idx != -1) {
                                 if (textSoFar.isNotBlank()) {
+                                    // Keep partial text only; the single error card renders the error once.
                                     list[idx] = list[idx].copy(
-                                        text = "$textSoFar\n\nError: $err",
+                                        text = textSoFar,
                                         isStreaming = false,
                                     )
                                 } else {
@@ -1107,11 +1137,11 @@ object ChatController {
                                 liveStatus = "",
                                 thinkingStartTimeMs = null,
                                 thinkingEntries = emptyList(),
-                                error = err,
+                                error = cleanErr,
                             )
                         }
-                        _errorMessage.value = err
-                        _lastError.value = err
+                        _errorMessage.value = cleanErr
+                        _lastError.value = cleanErr
                         sessionJobs.remove(streamKey)
                         updateRunningSessions()
                         refreshSessions()

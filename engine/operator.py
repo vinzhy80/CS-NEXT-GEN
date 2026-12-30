@@ -1217,6 +1217,24 @@ Atau ketik instruksi bahasa alami bebas untuk memerintahkan AI Agent menyusun da
 # MAIN CONSOLE ENTRYPOINT FOR CHAQUOPY & CLI
 # ==============================================================================
 
+def _friendly_chat_error(exc: Exception) -> str:
+    """Map an exception to one concise, actionable Indonesian user message."""
+    text = str(exc).lower()
+    if any(marker in text for marker in ("401", "403", "kredensial", "api key", "belum dikonfigurasi", "unauthorized", "forbidden", "tidak dikenal")):
+        return "Provider AI belum siap atau kredensial ditolak. Buka Pengaturan AI untuk memeriksa API Key."
+    if any(marker in text for marker in ("kuota", "quota", "429", "rate limit", "rate_limited", "exhausted")):
+        return "Kuota provider AI sedang habis atau dibatasi. Tunggu sebentar atau pilih provider lain di Pengaturan AI."
+    if any(marker in text for marker in ("tool calling", "tool-capable", "tool choice", "tool_choice", "function calling", "function call", "tidak mendukung tool")):
+        return "Model ini tidak mendukung eksekusi tool yang dibutuhkan. Pilih model dengan dukungan tool di Pengaturan AI."
+    if any(marker in text for marker in ("timeout", "timed out", "batas waktu")):
+        return "Permintaan ke provider AI melewati batas waktu. Coba lagi."
+    if any(marker in text for marker in ("koneksi", "connection", "network", "jaringan", "dns", "unreachable")):
+        return "Tidak dapat terhubung ke provider AI. Periksa koneksi jaringan lalu coba lagi."
+    if any(marker in text for marker in ("semua provider gagal", "semua route", "tidak ada provider")):
+        return "Belum ada provider AI yang bisa menjawab. Buka Pengaturan AI untuk melengkapi API Key atau provider publik/lokal."
+    return "Permintaan AI gagal diproses. Coba lagi atau periksa Pengaturan AI."
+
+
 def execute_command(
     input_text: str,
     attached_files: List[str] = [],
@@ -1268,14 +1286,15 @@ def execute_command(
             "logs": ["Dieksekusi via Unified Agent Hub V3.7."],
         }
     except Exception as exc:
+        friendly = _friendly_chat_error(exc)
         return {
             "status": "error",
             "mode": "agent",
             "active_workspace": workspace,
-            "reply": f"[ERR] Agent Hub gagal: {exc}",
+            "reply": f"[ERR] {friendly}",
             "steps": [],
             "action_cards": [],
-            "logs": [f"[ERR] {exc}"],
+            "logs": [f"[ERR] {friendly} ({type(exc).__name__}: {str(exc)[:300]})"],
         }
 
 if __name__ == "__main__":
