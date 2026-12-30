@@ -747,6 +747,43 @@ object LinuxRuntimeManager {
                 _setupStage.value = 1
                 _setupMessage.value = "Menyiapkan sistem dasar Linux..."
                 val paths = BootstrapInstaller.getPaths(context)
+                if (hasMikaDebianRuntime(context)) {
+                    appendLog("[1/4] Mika Debian runtime terverifikasi; melewati bootstrap Termux.")
+                    if (!RuntimeSetupGate.runAfterConfirmedShutdown(::shutdownServerCleanly) {
+                        val home = File(paths.homeDir)
+                        if (!home.exists() && !home.mkdirs()) {
+                            throw IllegalStateException("Tidak dapat menyiapkan home privat Debian.")
+                        }
+                        extractStudioCore(context, File(home, "ContentStudio").absolutePath)
+                        File(home, "ContentStudio/workspaces").mkdirs()
+                    }) {
+                        throw RuntimeException("Bridge lama belum dipastikan berhenti; aktivasi Debian dibatalkan.")
+                    }
+
+                    _setupStage.value = 4
+                    _setupMessage.value = "Menyalakan Bridge pada Debian..."
+                    appendLog("[4/4] Menjalankan Bridge melalui Mika mikarun/PRoot.")
+                    if (!startBackgroundNodeServers(context, paths)) {
+                        throw RuntimeException("Bridge Debian gagal dimulai.")
+                    }
+                    var healthOk = false
+                    for (attempt in 1..20) {
+                        val health = refreshHealth()
+                        if (health != null && health.optString("status") == "ok") {
+                            healthOk = true
+                            break
+                        }
+                        delay(500)
+                    }
+                    if (!healthOk) {
+                        throw RuntimeException("Bridge Debian pada port $BRIDGE_PORT tidak merespons.")
+                    }
+                    _isReady.value = true
+                    _setupMessage.value = "Runtime Debian & Bridge siap."
+                    appendLog("[OK] Setup Debian selesai. Bridge aktif di 127.0.0.1:$BRIDGE_PORT")
+                    return@launch
+                }
+
                 appendLog("[1/4] Memastikan Bridge lama berhenti sebelum setup pada ${paths.prefixDir}")
                 if (!RuntimeSetupGate.runAfterConfirmedShutdown(::shutdownServerCleanly) {
                     // Bootstrap, scripts, and the production core are mutable runtime state.
