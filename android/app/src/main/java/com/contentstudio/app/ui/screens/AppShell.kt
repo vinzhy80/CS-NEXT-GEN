@@ -258,7 +258,11 @@ fun AppShell(
                 is StudioRoute.Home -> HomeScreen(
                     onOpenWorkspace = { goRoot(StudioRoute.WorkspaceList) },
                     onOpenConversation = { workspaceId, conversationId, initialPrompt ->
+                        // Context changes clear stale attachments. Preserve the files the
+                        // user deliberately selected in Beranda for this new Conversation.
+                        val homeAttachments = ChatController.pendingAttachments.value
                         ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
+                        homeAttachments.forEach(ChatController::addAttachment)
                         if (initialPrompt.isNotBlank()) {
                             ChatController.setDraftPrompt(initialPrompt)
                         }
