@@ -216,14 +216,23 @@ fn sync_parent(path: &Path) {
 
 fn rollback(destination: &Path) -> Result<()> {
     let destination = canonical_destination(destination)?;
-    if !existing_real_directory(&destination, "active runtime")? {
-        bail!("active runtime does not exist at {}", destination.display());
-    }
+    let has_active = existing_real_directory(&destination, "active runtime")?;
     let backup = backup_path(&destination)?;
     if !existing_real_directory(&backup, "previous runtime backup")? {
         bail!("no retained runtime backup found at {}", backup.display());
     }
     validate_guest_root(&backup)?;
+
+    // A process/device crash can occur after the old runtime is renamed to
+    // .previous but before the staged rootfs is renamed into place. Recover
+    // that exact state by restoring the backup directly into the empty slot.
+    if !has_active {
+        fs::rename(&backup, &destination)
+            .context("restore previous runtime after interrupted activation")?;
+        sync_parent(&destination);
+        return Ok(());
+    }
+
     let failed = failed_path(&destination)?;
     if fs::symlink_metadata(&failed).is_ok() {
         bail!("failed-runtime path already exists; refusing to overwrite it");
@@ -391,6 +400,19 @@ mod tests {
         assert_eq!(fs::read(destination.join("marker")).unwrap(), b"previous-good");
         assert!(!backup.exists());
         assert!(!failed_path(&destination).unwrap().exists());
+    }
+
+    #[test]
+    fn rollback_recovers_when_activation_was_interrupted_before_new_rootfs_rename() {
+        let temp = tempfile::tempdir().unwrap();
+        let destination = temp.path().join("debian");
+        let backup = backup_path(&destination).unwrap();
+        make_root(&backup, "previous-good");
+
+        rollback(&destination).unwrap();
+
+        assert_eq!(fs::read(destination.join("marker")).unwrap(), b"previous-good");
+        assert!(!backup.exists());
     }
 
     #[test]
