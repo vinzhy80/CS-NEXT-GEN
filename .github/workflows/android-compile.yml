@@ -10,7 +10,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  # New main commits supersede stale source-validation runs; keep CI focused on the latest code.
+  cancel-in-progress: true
 
 permissions:
   contents: read
