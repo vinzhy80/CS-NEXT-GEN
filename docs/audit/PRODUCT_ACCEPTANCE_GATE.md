@@ -32,4 +32,9 @@ No criterion is accepted based on documentation, source-file presence, mocked te
 - PASS result and relevant run/artifact identifiers;
 - remaining limitations, if any.
 
-Current state: BLOCKED. The existing APK workflow run #295 on commit `d5acdbe8fdc6e57d1efaeb8e0615979506ba270e` proves packaging only. It does not satisfy product or device acceptance.
+Current state: BLOCKED.
+
+- Latest provider/agent code checkpoint: `b2ef03049251e99bf95dc955aee28c13e6d563e6`; Python validation run [52806680093](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52806680093) passed (688 tests, 1 skipped). This verifies source-level and mocked integration behavior only.
+- The prior APK workflow run #295 on commit `d5acdbe8fdc6e57d1efaeb8e0615979506ba270e` proves packaging only. It does not satisfy product or device acceptance.
+- Documentation-only status reconciliation commits after the tested code checkpoint do not change the code test result and are not a new APK candidate.
+- Do not dispatch another APK build until every required criterion above has exact-commit evidence and the gate is explicitly accepted.
