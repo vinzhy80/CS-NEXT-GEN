@@ -5,7 +5,7 @@ import json
 import re
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from typing import Any
 
@@ -106,7 +106,7 @@ class _SearchResultParser(HTMLParser):
             self._active = None
             if self._row.get("url") and self._row.get("title"):
                 self.rows.append(self._row)
-        elif tag in {"div", "td"} and self._active == "snippet":
+        elif tag in {"a", "div", "td"} and self._active == "snippet":
             snippet = _plain_text("".join(self._parts), 1200)
             if snippet and self.rows:
                 self.rows[-1]["snippet"] = snippet
@@ -135,6 +135,11 @@ def _search_web(query: str, limit: int, timeout: float) -> dict[str, Any]:
     seen: set[str] = set()
     for row in parser.rows:
         target = row.get("url", "").strip()
+        if target.startswith("//"):
+            target = "https:" + target
+        parsed = urlsplit(target)
+        if "duckduckgo.com" in (parsed.hostname or ""):
+            target = parse_qs(parsed.query).get("uddg", [""])[0]
         if not target.startswith("https://") or target in seen:
             continue
         seen.add(target)
