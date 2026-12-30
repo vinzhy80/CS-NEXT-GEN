@@ -168,12 +168,13 @@ fun CsNextWorkspaceDetailsScreen(
                 Text("Workspace", fontSize = 10.sp, color = colors.textSecondary)
             }
             TextButton(
+                enabled = conversations.isNotEmpty(),
                 onClick = {
-                    val defaultConversation = conversations.firstOrNull { it.kind == "default" }
+                    val targetConversation = conversations.firstOrNull { it.kind == "default" }
                         ?: conversations.firstOrNull()
-                    onOpenChat(defaultConversation?.id)
+                    targetConversation?.let { onOpenChat(it.id) }
                 },
-            ) { Text("Lanjutkan") }
+            ) { Text(if (conversations.isEmpty()) "Belum ada Conversation" else "Lanjutkan") }
         }
 
         if (loading) {

@@ -293,6 +293,9 @@ fun ChatScreen(
             require(!workspaceId.isNullOrBlank()) { "Workspace ID wajib untuk Conversation terikat." }
             require(!conversationId.isNullOrBlank()) { "Conversation ID wajib untuk rute Workspace." }
             ChatController.setCsNextWorkspaceContext(workspaceId, conversationId)
+        } else {
+            // Standalone Chat must never inherit the last Workspace Conversation scope.
+            ChatController.setCsNextWorkspaceContext(null, null)
         }
     }
 
