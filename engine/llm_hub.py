@@ -1068,7 +1068,7 @@ def _base_system_prompt(mode: str = "director", current_instruction: str = "") -
         "Ikuti bahasa dan format yang paling membantu pengguna.\n"
     )
     active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
-    active_project_id = os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
+    active_conversation_id = (os.environ.get("CSNEXT_ACTIVE_CONVERSATION_ID", "").strip() or os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip())
     if active_workspace_id:
         prompt += (
             "\nACTIVE CS-NEXT WORKSPACE ID: " + active_workspace_id +
@@ -1081,9 +1081,9 @@ def _base_system_prompt(mode: str = "director", current_instruction: str = "") -
         context_block = _csnext_context_block(current_instruction)
         if context_block:
             prompt += "\n\n" + context_block
-    if active_project_id:
+    if active_conversation_id:
         prompt += (
-            "\nACTIVE CS-NEXT CONVERSATION ID: " + active_project_id +
+            "\nACTIVE CS-NEXT CONVERSATION ID: " + active_conversation_id +
             "\nGunakan ID Conversation ini sebagai scope default untuk operasi yang memerlukan conversation_id."
         )
     return prompt
@@ -1148,7 +1148,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "Bila belum ada Workspace aktif, mulai dengan operation=list_workspaces dan buat Workspace bila belum ada. "
             "Bila ID Workspace aktif sudah diberikan di konteks, langsung gunakan ID itu tanpa memanggil list_workspaces atau membuat Workspace baru. "
             "Conversation adalah unit kerja di dalam Workspace; gunakan list_conversations/create_conversation. "
-            "Operasi spesifik Conversation memerlukan conversation_id; project_id tetap diterima sebagai alias internal. "
+            "Operasi spesifik Conversation hanya menggunakan conversation_id; jangan kirim project_id. "
             "Untuk Studio, bind sesi tunggal ke Workspace/Conversation aktif dan gunakan studio_id hasil binding; jangan membuat Studio session/chat terpisah. "
             "Sebelum mengembangkan konsep, naskah atau produksi, panggil get_agent_context "
             "agar DNA Workspace, brief Conversation, referensi, riset, knowledge dan aset menjadi konteks kerja. "
@@ -1161,7 +1161,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "operation": {"type": "string", "enum": [
                 "list_workspaces", "create_workspace", "get_workspace",
                 "list_conversations", "create_conversation", "get_conversation", "update_conversation",
-                "list_conversation_messages", "append_conversation_message", "migrate_legacy_projects",
+                "list_conversation_messages", "append_conversation_message",
                 "list_conversation_outputs", "list_assets",
                 # Studio editing uses one idempotently bound session inside this
                 # Workspace/Conversation. Never create a standalone session or Studio chat.
@@ -1174,7 +1174,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
                 "discover_sources", "discover_media", "capture_reference",
                 "list_workspace_references", "create_workspace_reference",
                 "list_workspace_knowledge", "create_workspace_knowledge",
-                "list_projects", "create_project", "get_project", "get_agent_context", "update_project",
+                "get_agent_context",
                 "list_references", "create_reference", "analyze_reference", "update_reference",
                 "list_research", "create_research", "update_research",
                 "create_plan", "save_plan", "get_plan", "validate_plan",
@@ -1191,9 +1191,8 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "description": {"type": "string"},
             "dna": {"type": "object"},
             "patch": {"type": "object"},
-            "project_id": {"type": "string"},
-            "project_title": {"type": "string"},
             "conversation_id": {"type": "string"},
+            "conversation_title": {"type": "string"},
             "studio_id": {"type": "string"},
             "composition_id": {"type": "string"},
             "track_id": {"type": "string"},
@@ -1251,7 +1250,7 @@ TOOL_SCHEMAS: List[Dict[str, Any]] = [
             "title": {"type": "string"},
             "brief": {"type": "string"},
             "creative_overrides": {"type": "object"},
-            "project_status": {"type": "string"},
+            "conversation_status": {"type": "string"},
             "source_url": {"type": "string"},
             "reference_id": {"type": "string"},
             "reference_status": {"type": "string", "enum": ["inbox", "analyzed", "archived"]},

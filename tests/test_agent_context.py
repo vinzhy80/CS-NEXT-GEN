@@ -12,6 +12,7 @@ from engine.agent_context import _select, build_agent_context
 from engine.workspaces import create_workspace
 from engine.conversations import create_conversation, append_conversation_message
 from engine.projects import create_project
+from engine.conversations import create_conversation
 from engine.references import create_reference, update_reference
 from engine.research import create_research_item, update_research_item, record_research_discovery
 from engine.workspace_knowledge import create_workspace_knowledge, link_knowledge_to_project
@@ -36,11 +37,11 @@ class AgentContextTests(unittest.TestCase):
             {"voice": "tegas", "custom_rule": "DNA_MARKER_CONTEXT_42"},
         )
         self.workspace_id = workspace["id"]
-        project = create_project(
+        conversation = create_conversation(
             self.workspace_id, "Project Utama", "Brief khusus project",
             creative_overrides={"voice": "lebih santai", "format": "vertical"},
         )
-        self.project_id = project["id"]
+        self.project_id = conversation["id"]
         self.reference = create_reference(
             self.workspace_id, self.project_id, "Sumber primer",
             source_url="https://example.org/report", source_type="article",
@@ -153,13 +154,13 @@ class AgentContextTests(unittest.TestCase):
             "Buat konsep baru tanpa menyalin topik referensi.",
         )
         self.assertEqual(result["context"]["workspace"]["dna"]["custom_rule"], "DNA_MARKER_CONTEXT_42")
-        self.assertEqual(result["context"]["project"]["creative_overrides"]["voice"], "lebih santai")
+        self.assertEqual(result["context"]["conversation"]["creative_overrides"]["voice"], "lebih santai")
         self.assertEqual(
             result["context"]["creative_precedence"],
             [
                 "safety_and_platform_constraints",
                 "current_explicit_user_instruction",
-                "project_brief_and_project_creative_overrides",
+                "conversation_brief_and_conversation_creative_overrides",
                 "workspace_dna_defaults",
             ],
         )
@@ -383,8 +384,8 @@ class AgentContextTests(unittest.TestCase):
         self.assertIn("active Workspace and Conversation IDs", prompt)
         self.assertIn("Conversation brief/overrides", prompt)
         self.assertIn("conversation_id", prompt)
-        self.assertNotIn("Workspace/Project IDs", prompt)
-        self.assertNotIn("brief Project", prompt)
+        self.assertNotIn("Workspace/Conversation IDs", prompt)
+        self.assertNotIn("brief Conversation", prompt)
 
     def test_context_does_not_force_script_or_scene_pipeline(self):
         result = build_agent_context(

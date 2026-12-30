@@ -1,7 +1,7 @@
-"""Allowlisted Workspace/Project domain tools for the CS-NEXT-GEN agent.
+"""Allowlisted Workspace/Conversation domain tools for the CS-NEXT-GEN agent.
 
 No shell, arbitrary path, network fetch, or external publishing is exposed here.
-Each operation calls a typed domain module with Workspace/Project isolation.
+Each operation calls a typed domain module with Workspace/Conversation isolation.
 """
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ KNOWN_OPERATIONS = frozenset({
     "update_conversation",
     "list_conversation_messages",
     "append_conversation_message",
-    "migrate_legacy_projects",
     "list_conversation_outputs",
     "list_assets",
     "bind_studio_session_to_conversation",
@@ -52,9 +51,6 @@ KNOWN_OPERATIONS = frozenset({
     "create_workspace_reference",
     "list_workspace_knowledge",
     "create_workspace_knowledge",
-    "list_projects",
-    "create_project",
-    "get_project",
     "get_agent_context",
     "start_agent_run",
     "list_agent_runs",
@@ -62,7 +58,6 @@ KNOWN_OPERATIONS = frozenset({
     "resume_agent_run",
     "approve_agent_run",
     "cancel_agent_run",
-    "update_project",
     "list_references",
     "create_reference",
     "analyze_reference",
@@ -93,6 +88,14 @@ KNOWN_OPERATIONS = frozenset({
     "update_workspace_dna",
     "patch_workspace_dna",
 })
+
+LEGACY_OPERATION_ALIASES = {
+    "list_projects": "list_conversations",
+    "create_project": "create_conversation",
+    "get_project": "get_conversation",
+    "update_project": "update_conversation",
+    "migrate_legacy_projects": "list_conversations",
+}
 
 
 def _required_text(args: dict[str, Any], key: str) -> str:
@@ -134,34 +137,32 @@ def _resolve_workspace_id(args: dict[str, Any], active_workspace: str = "") -> s
 
 
 def _resolve_project_id(workspace_id: str, args: dict[str, Any]) -> str:
-    from engine.projects import get_project, list_projects
+    from engine.conversations import get_conversation, list_conversations
 
-    explicit = str(args.get("project_id") or args.get("conversation_id") or "").strip()
+    explicit = str(args.get("conversation_id") or args.get("project_id") or "").strip()
     if explicit:
-        get_project(workspace_id, explicit)
+        list_conversations(workspace_id)
+        get_conversation(workspace_id, explicit)
         return explicit
-    title = str(args.get("project_title") or args.get("conversation_title") or "").strip()
+    title = str(args.get("conversation_title") or args.get("project_title") or "").strip()
     if title:
-        matches = [
-            row for row in list_projects(workspace_id)
-            if str(row.get("title") or "").casefold() == title.casefold()
-        ]
+        matches = [row for row in list_conversations(workspace_id) if str(row.get("title") or "").casefold() == title.casefold()]
         if len(matches) == 1:
             return str(matches[0]["id"])
         if len(matches) > 1:
-            raise ValueError("Judul Conversation ambigu; kirim project_id atau conversation_id.")
-    raise ValueError(
-        "conversation_id wajib. Panggil list_projects atau list_conversations untuk memperoleh ID."
-    )
+            raise ValueError("Judul Conversation ambigu; kirim conversation_id.")
+    raise ValueError("conversation_id wajib. Panggil list_conversations untuk memperoleh ID.")
 
 
 def _agent_run_summary(run: dict[str, Any]) -> dict[str, Any]:
     fields = (
-        "run_id", "workspace_id", "project_id", "status", "prompt",
+        "run_id", "workspace_id", "status", "prompt",
         "created_at", "updated_at", "step", "pending_approval",
         "result", "error", "provider", "model",
     )
-    return {key: run.get(key) for key in fields}
+    summary = {key: run.get(key) for key in fields}
+    summary["conversation_id"] = run.get("project_id")
+    return summary
 
 
 def _scoped_agent_run(args: dict[str, Any], active_workspace: str) -> dict[str, Any]:
@@ -179,6 +180,8 @@ def _scoped_agent_run(args: dict[str, Any], active_workspace: str) -> dict[str, 
 
 
 def _safe_result(value: Any, *, max_chars: int = MAX_RESULT_CHARS) -> str:
+    from engine.conversation_compat import publicize_conversation_scope
+    value = publicize_conversation_scope(value)
     root = os.environ.get("CONTENTSTUDIO_ROOT", "")
     text = json.dumps(value, ensure_ascii=False, default=str)
     if root:
@@ -199,25 +202,32 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
     # model cannot accidentally fall back to a legacy Workspace or another ID.
     scoped_args = dict(args)
     active_workspace_id = os.environ.get("CSNEXT_ACTIVE_WORKSPACE_ID", "").strip()
-    active_project_id = (
-        os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
-        or os.environ.get("CSNEXT_ACTIVE_CONVERSATION_ID", "").strip()
+    active_conversation_id = (
+        os.environ.get("CSNEXT_ACTIVE_CONVERSATION_ID", "").strip()
+        or os.environ.get("CSNEXT_ACTIVE_PROJECT_ID", "").strip()
     )
     if active_workspace_id:
         requested_workspace_id = str(scoped_args.get("workspace_id") or "").strip()
         if requested_workspace_id and requested_workspace_id != active_workspace_id:
             raise PermissionError("Tool ditolak: Workspace ID berbeda dari scope CS-next yang sedang dipilih.")
         scoped_args["workspace_id"] = active_workspace_id
-    if active_project_id:
-        requested_project_id = str(
-            scoped_args.get("project_id") or scoped_args.get("conversation_id") or ""
-        ).strip()
-        if requested_project_id and requested_project_id != active_project_id:
-            raise PermissionError("Tool ditolak: Project ID berbeda dari scope CS-next yang sedang dipilih.")
-        scoped_args["project_id"] = active_project_id
-        scoped_args.setdefault("conversation_id", active_project_id)
+    legacy_id = str(scoped_args.get("project_id") or "").strip()
+    canonical_id = str(scoped_args.get("conversation_id") or "").strip()
+    if legacy_id and canonical_id and legacy_id != canonical_id:
+        raise PermissionError("Tool ditolak: alias Project berbeda dari Conversation aktif.")
+    if legacy_id and not canonical_id:
+        scoped_args["conversation_id"] = legacy_id
+    if active_conversation_id:
+        requested_conversation_id = str(scoped_args.get("conversation_id") or "").strip()
+        if requested_conversation_id and requested_conversation_id != active_conversation_id:
+            raise PermissionError("Tool ditolak: Conversation ID berbeda dari scope CS-next yang sedang dipilih.")
+        scoped_args["conversation_id"] = active_conversation_id
+    if scoped_args.get("conversation_id"):
+        scoped_args["project_id"] = scoped_args["conversation_id"]
     args = scoped_args
     operation = _required_text(args, "operation")
+    operation = LEGACY_OPERATION_ALIASES.get(operation, operation)
+    args["operation"] = operation
     if operation not in KNOWN_OPERATIONS:
         raise ValueError(f"Operasi CS-next tidak dikenal: {operation}")
 
@@ -652,30 +662,6 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         asset_type = args.get("asset_type")
         return _safe_result({"assets": list_assets(workspace_id, conversation_id, asset_type=asset_type)})
 
-    if operation == "list_projects":
-        from engine.projects import list_projects
-        return _safe_result({"projects": list_projects(workspace_id)})
-
-    if operation == "create_project":
-        from engine.projects import create_project
-        brief = args.get("brief", "")
-        if not isinstance(brief, str):
-            raise ValueError("brief harus berupa teks")
-        creative_overrides = args.get("creative_overrides")
-        if creative_overrides is not None and not isinstance(creative_overrides, dict):
-            raise ValueError("creative_overrides harus berupa objek JSON")
-        return _safe_result(create_project(
-            workspace_id,
-            _required_text(args, "title"),
-            brief,
-            creative_overrides,
-        ))
-
-    if operation == "get_project":
-        from engine.projects import get_project
-        project_id = _resolve_project_id(workspace_id, args)
-        return _safe_result(get_project(workspace_id, project_id))
-
     if operation == "get_agent_context":
         from engine.agent_context import build_agent_context
         project_id = _resolve_project_id(workspace_id, args)
@@ -689,9 +675,7 @@ def execute_csnext_tool(args: dict[str, Any], active_workspace: str = "") -> str
         context.pop("context", None)
         return _safe_result(context, max_chars=64_000)
 
-    if operation == "update_project":
-        from engine.projects import update_project
-        project_id = _resolve_project_id(workspace_id, args)
+    project_id = _resolve_project_id(workspace_id, args)
         return _safe_result(update_project(
             workspace_id, project_id,
             title=args.get("title"),

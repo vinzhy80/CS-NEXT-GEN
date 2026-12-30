@@ -16,7 +16,8 @@ from engine.conversations import list_conversation_messages
 from engine.evidence import is_snapshot_valid, is_provenance_snapshot_valid
 from engine.jobs import list_jobs
 from engine.planning import get_plan
-from engine.projects import get_project
+from engine.conversations import get_conversation, list_conversations
+from engine.conversation_compat import publicize_conversation_scope
 from engine.references import list_references
 from engine.research import (assess_fact_verification, assess_source_independence, assess_source_quality,
     list_research_items, get_research_review_state, is_research_integrity_valid, summarize_claim_corroboration)
@@ -73,7 +74,8 @@ def build_agent_context(
         raise WorkspaceError(f"Batas konteks harus 2000–{MAX_CONTEXT_CHARS} karakter")
 
     workspace = get_workspace(workspace_id)
-    project = get_project(workspace_id, project_id)
+    list_conversations(workspace_id)  # migrate legacy work records before resolving scope
+    conversation = get_conversation(workspace_id, project_id)
     # Conversation transcript is first-class working context, not merely a
     # renamed Project brief. Read only the latest bounded user/assistant turns.
     try:
@@ -158,7 +160,7 @@ def build_agent_context(
     query_material = " ".join((
         current_instruction,
         " ".join(item["content"] for item in conversation_messages),
-        project.get("title", ""), project.get("brief", ""),
+        conversation.get("title", ""), project.get("brief", ""),
         json.dumps(workspace.get("dna", {}), ensure_ascii=False),
         json.dumps(project.get("creative_overrides", {}), ensure_ascii=False),
     ))
@@ -483,8 +485,8 @@ def build_agent_context(
         },
         "conversation_history": conversation_messages,
         "conversation_history_total": transcript_total,
-        "project": {
-            "id": project["id"],
+        "conversation": {
+            "id": conversation["id"],
             "title": project["title"],
             "brief": project.get("brief", ""),
             "creative_overrides": project.get("creative_overrides", {}),
@@ -493,7 +495,7 @@ def build_agent_context(
         "creative_precedence": [
             "safety_and_platform_constraints",
             "current_explicit_user_instruction",
-            "project_brief_and_project_creative_overrides",
+            "conversation_brief_and_conversation_creative_overrides",
             "workspace_dna_defaults",
         ],
         "dna_mutation_policy": "never mutates Workspace DNA",
@@ -572,7 +574,7 @@ def build_agent_context(
     else:
         interface_rules = (
             "Before creative work, use the available csnext_workspace tool with operation=get_agent_context, "
-            "workspace_id, conversation_id, and current_instruction. The backend accepts project_id as an internal alias for conversation_id. If IDs are missing, use list_workspaces and list_conversations; "
+            "workspace_id, conversation_id, and current_instruction. Use conversation_id as the only public scope identifier; legacy storage identifiers are internal. If IDs are missing, use list_workspaces and list_conversations; "
             "never guess or silently create a new Workspace or Conversation. "
             "Use only operations exposed by csnext_workspace: list/get/create Workspace and Conversation; "
             "discover_sources, discover_media, capture_reference, analyze_reference, and update_reference; "
@@ -609,6 +611,7 @@ def build_agent_context(
         "Do not claim an edit is rendered, QC-passed, or export-ready unless the relevant operation returned that exact result. "
         "Keep data isolated to the selected Workspace and Conversation. Preserve existing records, do not create duplicates, and do not perform external publishing without explicit user approval."
     )
+    context = publicize_conversation_scope(context)
     encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     prompt = rules + "\n\nACTIVE WORKSPACE CONTEXT (JSON):\n" + encoded
     if len(prompt) > max_chars:
@@ -618,7 +621,7 @@ def build_agent_context(
 
     return {
         "workspace_id": workspace_id,
-        "project_id": project_id,
+        "conversation_id": project_id,
         "system_prompt": prompt,
         "user_message": current_instruction.strip(),
         "context_characters": len(prompt),

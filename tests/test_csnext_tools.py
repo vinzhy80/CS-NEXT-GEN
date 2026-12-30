@@ -9,7 +9,7 @@ from engine.llm_hub import TOOL_SCHEMAS
 
 
 class CsNextChatDomainToolTests(unittest.TestCase):
-    def test_workspace_and_project_operations_are_scoped(self):
+    def test_workspace_and_conversation_operations_are_scoped(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
         ):
@@ -28,7 +28,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertEqual(listed["workspaces"][0]["id"], workspace_id)
 
             project = json.loads(execute_csnext_tool({
-                "operation": "create_project",
+                "operation": "create_conversation",
                 "workspace_id": workspace_id,
                 "title": "Launch Short",
                 "brief": "Original short-form content",
@@ -36,17 +36,37 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             project_id = project["id"]
 
             projects = json.loads(execute_csnext_tool({
-                "operation": "list_projects",
+                "operation": "list_conversations",
                 "workspace_id": workspace_id,
             }))
-            self.assertEqual([item["id"] for item in projects["projects"]], [project_id])
+            self.assertEqual([item["id"] for item in projects["conversations"]], [project_id])
 
             fetched = json.loads(execute_csnext_tool({
-                "operation": "get_project",
+                "operation": "get_conversation",
                 "workspace_id": workspace_id,
-                "project_id": project_id,
+                "conversation_id": project_id,
             }))
             self.assertEqual(fetched["title"], "Launch Short")
+
+    def test_public_tool_contract_uses_only_conversation_scope(self):
+        schema = next(item for item in TOOL_SCHEMAS if item.get("function", {}).get("name") == "csnext_workspace")["function"]["parameters"]
+        properties = schema["properties"]
+        operations = set(properties["operation"]["enum"])
+        self.assertIn("create_conversation", operations)
+        self.assertIn("list_conversations", operations)
+        self.assertTrue({"list_projects", "create_project", "get_project", "update_project"}.isdisjoint(operations))
+        self.assertNotIn("project_id", properties)
+        self.assertNotIn("project_title", properties)
+        self.assertIn("conversation_id", properties)
+
+    def test_legacy_project_operation_alias_creates_a_conversation(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {"CSNEXT_WORKSPACES_DIR": root}):
+            workspace = json.loads(execute_csnext_tool({"operation": "create_workspace", "name": "Legacy Alias"}))
+            created = json.loads(execute_csnext_tool({"operation": "create_project", "workspace_id": workspace["id"], "title": "Mapped Conversation"}))
+            self.assertEqual(created["title"], "Mapped Conversation")
+            self.assertNotIn("project_id", created)
+            listed = json.loads(execute_csnext_tool({"operation": "list_conversations", "workspace_id": workspace["id"]}))
+            self.assertEqual([item["id"] for item in listed["conversations"]], [created["id"]])
 
     def test_conversation_message_tool_forwards_tail_pagination(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
@@ -117,7 +137,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             self.assertIn(workspace["id"], context["system_prompt"])
             self.assertIn(project["id"], context["system_prompt"])
 
-    def test_selected_workspace_and_project_are_enforced_as_tool_scope(self):
+    def test_selected_workspace_and_conversation_are_enforced_as_tool_scope(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
         ):
@@ -135,7 +155,7 @@ class CsNextChatDomainToolTests(unittest.TestCase):
             }))
             with patch.dict(os.environ, {
                 "CSNEXT_ACTIVE_WORKSPACE_ID": first["id"],
-                "CSNEXT_ACTIVE_PROJECT_ID": first_project["id"],
+                "CSNEXT_ACTIVE_CONVERSATION_ID": first_project["id"],
             }):
                 context = json.loads(execute_csnext_tool({
                     "operation": "get_agent_context",
@@ -149,13 +169,13 @@ class CsNextChatDomainToolTests(unittest.TestCase):
                     execute_csnext_tool({
                         "operation": "get_workspace", "workspace_id": other["id"]
                     })
-                with self.assertRaisesRegex(PermissionError, "Project ID berbeda"):
+                with self.assertRaisesRegex(PermissionError, "Conversation ID berbeda"):
                     execute_csnext_tool({
                         "operation": "get_project", "workspace_id": first["id"],
                         "project_id": other_project["id"],
                     })
 
-    def test_workspace_and_project_creation_reject_malformed_objects(self):
+    def test_workspace_and_conversation_creation_reject_malformed_objects(self):
         with tempfile.TemporaryDirectory() as root, patch.dict(
             os.environ, {"CSNEXT_WORKSPACES_DIR": root}
         ):

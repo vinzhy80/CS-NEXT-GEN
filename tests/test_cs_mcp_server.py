@@ -11,11 +11,11 @@ import unittest
 from unittest.mock import patch
 
 from engine.csnext_mcp_server import TOOLS, _coverage_state_is_incomplete, handle_message, parse_args
-from engine.projects import create_project
+from engine.conversations import create_conversation
 from engine.references import create_reference, get_reference, update_reference
 from engine.workspaces import create_workspace, get_workspace
 
-def _inspection_fingerprint(workspace_id, project_id, reference_id):
+def _inspection_fingerprint(workspace_id, conversation_id, reference_id):
     record = get_reference(workspace_id, project_id, reference_id)
     inspection = record["analysis"]["media_inspection"]
     return hashlib.sha256(
@@ -30,9 +30,18 @@ class CSMCPServerTests(unittest.TestCase):
         os.environ["CSNEXT_WORKSPACES_DIR"] = self.temp.name
         workspace = create_workspace("MCP Test", "Scoped MCP tests", {"voice": "precise"})
         self.workspace_id = workspace["id"]
-        project = create_project(self.workspace_id, "Project Test", "Test brief")
-        self.project_id = project["id"]
+        project = create_conversation(self.workspace_id, "Conversation Test", "Test brief")
+        self.conversation_id = project["id"]
         self.scopes = {(self.workspace_id, self.project_id)}
+
+    def test_public_tools_use_conversation_scope(self):
+        names = {tool["name"] for tool in TOOLS}
+        self.assertIn("cs.create_edit_sequence", names)
+        self.assertNotIn("cs.create_edit_project", names)
+        for tool in TOOLS:
+            properties = tool["inputSchema"].get("properties", {})
+            self.assertNotIn("project_id", properties)
+            self.assertNotIn("edit_project_id", properties)
 
     def tearDown(self):
         if self.previous is None:
@@ -93,7 +102,7 @@ class CSMCPServerTests(unittest.TestCase):
                 }},
             }, self.scopes)
 
-        created = call("cs.create_edit_project", {
+        created = call("cs.create_edit_sequence", {
             "title": "Agent cut", "data": {"deliverable_type": "custom", "tracks": []},
         }, 80)
         self.assertFalse(created["result"]["isError"])
@@ -101,12 +110,12 @@ class CSMCPServerTests(unittest.TestCase):
         edit_id = record["id"]
         self.assertEqual(record["revision"], 1)
 
-        listed = call("cs.list_edit_projects", {}, 81)
+        listed = call("cs.list_edit_sequences", {}, 81)
         self.assertFalse(listed["result"]["isError"])
         listing = json.loads(listed["result"]["content"][0]["text"])
         self.assertEqual([item["id"] for item in listing["items"]], [edit_id])
 
-        updated = call("cs.update_edit_project", {
+        updated = call("cs.update_edit_sequence", {
             "edit_id": edit_id, "title": "Agent cut revised",
         }, 82)
         self.assertFalse(updated["result"]["isError"])
@@ -125,7 +134,7 @@ class CSMCPServerTests(unittest.TestCase):
         self.assertEqual(restored_record["revision"], 3)
         self.assertEqual(restored_record["title"], "Agent cut")
 
-        fetched = call("cs.get_edit_project", {"edit_id": edit_id}, 85)
+        fetched = call("cs.get_edit_sequence", {"edit_id": edit_id}, 85)
         self.assertFalse(fetched["result"]["isError"])
         self.assertEqual(json.loads(fetched["result"]["content"][0]["text"])["revision"], 3)
 
