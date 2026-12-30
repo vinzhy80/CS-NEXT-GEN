@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from engine.csnext_tools import execute_csnext_tool
+from engine.llm_hub import TOOL_SCHEMAS
 
 
 class CsNextChatDomainToolTests(unittest.TestCase):
@@ -389,3 +390,43 @@ class CsNextChatDomainToolTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConversationStudioToolSchemaTests(unittest.TestCase):
+    def test_shared_conversation_tool_exposes_bound_studio_editing_without_a_second_chat(self):
+        tool = next(
+            item["function"] for item in TOOL_SCHEMAS
+            if item.get("function", {}).get("name") == "csnext_workspace"
+        )
+        properties = tool["parameters"]["properties"]
+        operations = set(properties["operation"]["enum"])
+
+        expected_operations = {
+            "bind_studio_session_to_conversation",
+            "list_studio_assets",
+            "get_studio_asset",
+            "list_studio_compositions",
+            "create_studio_composition",
+            "get_studio_composition",
+            "update_studio_composition",
+            "studio_composition_action",
+            "studio_captions",
+            "studio_render_timeline",
+            "studio_verify_render",
+            "studio_render_media",
+        }
+        self.assertTrue(expected_operations.issubset(operations))
+        self.assertNotIn("create_studio_session", operations)
+        self.assertNotIn("studio_chat_turn", operations)
+        self.assertNotIn("list_studio_messages", operations)
+        self.assertNotIn(
+            "studio_workspace",
+            {item["function"]["name"] for item in TOOL_SCHEMAS},
+        )
+
+        required_fields = {
+            "studio_id", "composition_id", "studio_action", "asset_id",
+            "clip_type", "start_ms", "duration_ms", "properties",
+            "track_type", "target_track_id", "caption_action", "render_id",
+        }
+        self.assertTrue(required_fields.issubset(properties))
