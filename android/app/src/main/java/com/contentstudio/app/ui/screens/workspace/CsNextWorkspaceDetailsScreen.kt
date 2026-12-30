@@ -411,7 +411,7 @@ fun CsNextWorkspaceDetailsScreen(
                 ) {
                     Text(target.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                     Text(
-                        "Aset, komposisi, dan konten yang dipilih akan disalin ke Studio dengan provenance Workspace/Conversation ini.",
+                        "Aset, komposisi, dan konten yang dipilih akan disalin ke Studio dengan provenance Workspace/Conversation ini. Aset yang dipakai komposisi ikut disalin otomatis agar timeline tetap utuh.",
                         fontSize = 11.sp,
                         color = colors.textSecondary,
                     )
@@ -503,12 +503,18 @@ fun CsNextWorkspaceDetailsScreen(
                                 }
                             }
                         }
-                        if (total == 0 && outputs.optJSONArray("assets")?.length() == 0 &&
-                            outputs.optJSONArray("compositions")?.length() == 0 &&
-                            outputs.optJSONArray("content")?.length() == 0
-                        ) {
+                        val available = (outputs.optJSONArray("assets")?.length() ?: 0) +
+                            (outputs.optJSONArray("compositions")?.length() ?: 0) +
+                            (outputs.optJSONArray("content")?.length() ?: 0)
+                        if (available == 0) {
                             Text(
-                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Tambahkan output lewat Chat terlebih dahulu.",
+                                "Conversation ini belum memiliki aset, komposisi, atau konten untuk ditransfer. Buat output terlebih dahulu.",
+                                fontSize = 11.sp,
+                                color = colors.textSecondary,
+                            )
+                        } else if (total == 0) {
+                            Text(
+                                "Pilih minimal satu item untuk melanjutkan transfer.",
                                 fontSize = 11.sp,
                                 color = colors.textSecondary,
                             )
@@ -532,7 +538,6 @@ fun CsNextWorkspaceDetailsScreen(
                                     editIds = selectedEditIds.toList(),
                                     contentIds = selectedContentIds.toList(),
                                 )
-                                val title = session?.optString("title").orEmpty().ifBlank { "Studio" }
                                 val studioId = session?.optString("id").orEmpty()
                                 if (studioId.isBlank()) {
                                     transferError = "Transfer berhasil dibuat, tetapi ID sesi Studio tidak diterima. Buka Studio untuk menemukannya."
