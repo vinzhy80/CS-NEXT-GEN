@@ -32,6 +32,7 @@ const SESSIONS_DIR = path.join(HOME_DIR, '.contentstudio', 'sessions');
 const DELETED_SESSIONS_DIR = path.join(SESSIONS_DIR, '.deleted');
 const STATE_FILE = path.join(HOME_DIR, '.contentstudio', 'state.json');
 const RENDER_JOBS_DIR = path.join(HOME_DIR, '.contentstudio', 'render-jobs');
+const CSNEXT_IMPORT_DIR = process.env.CSNEXT_IMPORT_DIR || path.join(HOME_DIR, '.cs-next', 'incoming');
 const CHANNELS_FILE = path.join(CONTENT_STUDIO_DIR, 'channels.json');
 const PATTERNS_FILE = path.join(CONTENT_STUDIO_DIR, 'patterns.json');
 const LIBRARY_DIR = path.join(CONTENT_STUDIO_DIR, 'library');
@@ -5758,6 +5759,60 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { status: 'ok', ...saved });
     } catch (e) {
       return sendJson(res, 500, { status: 'error', error: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && pathname === '/api/upload-workspace-media') {
+    const workspaceId = String(req.headers['x-workspace-id'] || '').trim();
+    const conversationId = String(req.headers['x-conversation-id'] || '').trim();
+    const rawName = String(req.headers['x-file-name'] || query.name || 'media');
+    const baseName = path.basename(rawName).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 100) || 'media';
+    const ext = path.extname(baseName).toLowerCase();
+    const allowed = [
+      '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.heic',
+      '.mp4', '.mov', '.mkv', '.webm', '.avi',
+      '.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac',
+    ];
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId) ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+      return sendJson(res, 400, { status: 'error', error: 'Workspace atau Conversation tidak valid' });
+    }
+    if (!allowed.includes(ext)) {
+      return sendJson(res, 400, { status: 'error', error: 'Format media tidak didukung' });
+    }
+    let stagedPath = '';
+    try {
+      const buf = await readRawBody(req, 25 * 1024 * 1024);
+      if (!buf || buf.length === 0) {
+        return sendJson(res, 400, { status: 'error', error: 'File kosong' });
+      }
+      fs.mkdirSync(CSNEXT_IMPORT_DIR, { recursive: true, mode: 0o700 });
+      stagedPath = path.join(CSNEXT_IMPORT_DIR, `${crypto.randomUUID()}${ext}`);
+      fs.writeFileSync(stagedPath, buf, { flag: 'wx', mode: 0o600 });
+      const assetType = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.heic'].includes(ext)
+        ? 'image'
+        : ['.mp4', '.mov', '.mkv', '.webm', '.avi'].includes(ext) ? 'video' : 'audio';
+      const result = await runCsNextApi({
+        operation: 'internal_import_conversation_media',
+        workspace_id: workspaceId,
+        conversation_id: conversationId,
+        source_path: stagedPath,
+        title: baseName,
+        asset_type: assetType,
+      });
+      if (result.status !== 'ok' || !result.result || !result.result.asset) {
+        return sendJson(res, 400, {
+          status: 'error',
+          error: result.error || 'Media tidak dapat ditautkan ke Conversation',
+        });
+      }
+      return sendJson(res, 200, { status: 'ok', result: result.result });
+    } catch (e) {
+      return sendJson(res, 500, { status: 'error', error: e.message || 'Gagal mengimpor media ke Conversation' });
+    } finally {
+      if (stagedPath) {
+        try { fs.unlinkSync(stagedPath); } catch (_) {}
+      }
     }
   }
 
