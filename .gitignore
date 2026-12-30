@@ -26,3 +26,7 @@ config/providers.json
 .toolchain/
 .DS_Store
 Thumbs.db
+
+# Rust runtime helper build outputs
+android/runtime-helper/target/
+android/runtime-helper/build/
