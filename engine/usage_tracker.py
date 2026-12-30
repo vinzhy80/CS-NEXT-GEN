@@ -460,24 +460,27 @@ def update_from_headers(provider: str, headers: Any, model: str = "") -> Dict[st
                             target[out_key] = int(n)
                     break
 
-        for key in (
-            "requests_limit", "requests_remaining", "tokens_limit",
-            "tokens_remaining", "reset_at",
-        ):
-            if target.get(key) is not None:
-                live[key] = target[key]
+        model_scoped = bool(model) and (provider or "").lower() in MODEL_SCOPED_QUOTA_PROVIDERS
+        if not model_scoped:
+            for key in (
+                "requests_limit", "requests_remaining", "tokens_limit",
+                "tokens_remaining", "reset_at",
+            ):
+                if target.get(key) is not None:
+                    live[key] = target[key]
 
         now = int(time.time())
         remaining = target.get("requests_remaining")
+        retry_entry = target if model_scoped else entry
         if retry_after_deadline is not None:
-            entry["retry_after_until"] = max(0, retry_after_deadline)
+            retry_entry["retry_after_until"] = max(0, retry_after_deadline)
         elif retry_after_seconds is not None:
-            entry["retry_after_until"] = now + retry_after_seconds if retry_after_seconds > 0 else 0
+            retry_entry["retry_after_until"] = now + retry_after_seconds if retry_after_seconds > 0 else 0
         elif remaining is not None and int(remaining) > 0:
-            entry["retry_after_until"] = 0
+            retry_entry["retry_after_until"] = 0
         elif remaining is not None and int(remaining) <= 0:
             reset_at = int(target.get("reset_at") or 0)
-            entry["retry_after_until"] = reset_at if reset_at > now else now + 60
+            retry_entry["retry_after_until"] = reset_at if reset_at > now else now + 60
         entry["live_limits"] = live
         entry["synced_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     return entry
