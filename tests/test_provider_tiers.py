@@ -321,6 +321,31 @@ class ProviderTierTests(unittest.TestCase):
         self.assertEqual(manual["provider"], "horde")
 
 
+    def test_openrouter_media_capabilities_are_mapped_to_agent_media_gates(self):
+        cfg = pc.default_config()
+        cfg["keys"]["openrouter"] = "test-key"
+        cfg["verified_models"]["openrouter"] = [{
+            "id": "provider/vision-audio:free",
+            "label": "Vision and audio free model",
+            "pricing_evidence": {
+                "source": "openrouter_models_api", "prompt": "0", "completion": "0",
+            },
+            "capability_evidence": {
+                "source": "openrouter_models_api",
+                "modality": "text+image+audio->text",
+                "input_modalities": ["text", "image", "audio"],
+                "supported_parameters": ["tools"],
+            },
+        }]
+        with patch.object(pc, "_openrouter_price_evidence_is_fresh", return_value=True):
+            model = pc.get_model("openrouter", "provider/vision-audio:free", cfg)
+        self.assertIsNotNone(model)
+        self.assertTrue(model["capabilities"]["multimodal"])
+        self.assertTrue(model["capabilities"]["vision"])
+        self.assertTrue(model["capabilities"]["audio_input"])
+        self.assertFalse(model["capabilities"]["video_input"])
+        self.assertTrue(model["capabilities"]["tools"])
+
     def test_nvidia_nim_is_manual_trial_only_until_account_billing_is_verified(self):
         self.assertIn("nvidia", pc.PROVIDER_IDS)
         self.assertEqual(pc.PROVIDER_META["nvidia"]["free_status"], "trial")
