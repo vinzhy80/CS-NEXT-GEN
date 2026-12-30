@@ -349,6 +349,7 @@ def studio_chat_turn(
     """
     clean = _text(message, "Instruksi editing", 12_000, required=True)
     directory = _session_dir(session_id)
+    session = _read_session(directory)
     previous = [
         item for item in _read_messages(directory)
         if item.get("role") in ("user", "assistant")
@@ -394,7 +395,7 @@ def studio_chat_turn(
     asset_summary = "\n".join(asset_lines) or "- belum ada aset"
     comp_summary = "\n".join(composition_lines) or "- belum ada komposisi"
     system = (
-        "Kamu adalah AI editing agent di Studio CS-NEXT-GEN, ruang post-production mandiri. "
+        "Kamu adalah AI editing agent di Studio CS-NEXT-GEN, ruang post-production yang terhubung ke konteks Workspace/Conversation asal. "
         "Kamu memiliki tool nyata untuk mengubah aset dan timeline. Jangan hanya memberi "
         "langkah manual bila tool Studio dapat menjalankannya.\n"
         f"STUDIO SESSION ID: {session_id}\n"
@@ -420,6 +421,32 @@ def studio_chat_turn(
         "8. Koreksi terbaru pengguna mengalahkan asumsi sebelumnya. Jangan mengulangi pola edit yang sudah ditolak.\n"
         "Jawab ringkas dalam bahasa pengguna."
     )
+
+    # Attach the source Workspace/Conversation as read-only creative context.
+    # Editing tools remain scoped to this Studio session's own asset/timeline store.
+    source_workspace_id = str(session.get("source_workspace_id") or "").strip()
+    source_conversation_id = str(session.get("source_conversation_id") or "").strip()
+    if source_workspace_id and source_conversation_id:
+        try:
+            from engine.agent_context import build_agent_context
+            scoped_context = build_agent_context(
+                source_workspace_id,
+                source_conversation_id,
+                current_instruction=clean,
+                max_chars=24_000,
+                agent_interface="studio",
+            )
+            system += "\\n\\n" + str(scoped_context.get("system_prompt") or "")
+        except Exception as exc:
+            raise WorkspaceError(
+                "Konteks Workspace/Conversation sumber Studio tidak dapat dimuat. "
+                "Periksa koneksi sesi dan ulangi; konteks tidak akan ditebak."
+            ) from exc
+    else:
+        system += (
+            "\\n\\nStudio belum terhubung ke Workspace/Conversation sumber. "
+            "Jangan mengarang DNA, brief, referensi, atau konteks Workspace."
+        )
 
     from engine import llm_hub as hub
     from engine import provider_config as pc
