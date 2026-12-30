@@ -8,12 +8,14 @@ application and are never selected by arbitrary import or shell execution.
 from __future__ import annotations
 
 import json
+import fcntl
 import os
 import re
 import tempfile
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from functools import wraps
 from pathlib import Path
@@ -70,6 +72,24 @@ class JsonRunStore:
             raise AgentError("Invalid run id")
         return self.root / (run_id + ".json")
 
+    @contextmanager
+    def run_lock(self, run_id: str):
+        """Cross-thread and cross-process exclusive lock for one durable run."""
+        lock_path = self.root / (self._path(run_id).stem + ".lock")
+        flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+        try:
+            fd = os.open(lock_path, flags, 0o600)
+        except OSError as exc:
+            raise AgentError("Unable to acquire durable run lock") from exc
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
     def save(self, run: AgentRun) -> None:
         path = self._path(run.run_id)
         payload = json.dumps(asdict(run), ensure_ascii=False, separators=(",", ":"))
@@ -110,15 +130,13 @@ class JsonRunStore:
 
 
 def _serialized_run(method):
-    """Serialize state transitions for one run across concurrent API requests."""
+    """Serialize a run transition across threads and independent worker processes."""
     @wraps(method)
     def wrapped(self, run_or_id, *args, **kwargs):
         run_id = run_or_id.run_id if isinstance(run_or_id, AgentRun) else run_or_id
         if not isinstance(run_id, str) or not _ID.fullmatch(run_id):
             raise AgentError("Invalid run id")
-        with self._run_locks_guard:
-            lock = self._run_locks.setdefault(run_id, threading.RLock())
-        with lock:
+        with self.store.run_lock(run_id):
             return method(self, run_or_id, *args, **kwargs)
     return wrapped
 
@@ -145,8 +163,6 @@ class AgentOrchestrator:
         if not 1 <= max_steps <= MAX_STEPS:
             raise AgentError("Invalid step limit")
         self.store, self.model, self.max_steps = store, model, max_steps
-        self._run_locks_guard = threading.Lock()
-        self._run_locks: dict[str, threading.RLock] = {}
         self.tools: dict[str, ToolSpec] = {}
         for tool in tools or []:
             if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", tool.name):
@@ -211,7 +227,6 @@ class AgentOrchestrator:
             self.store.save(run)
         return run
 
-    @_serialized_run
     def _advance(self, run: AgentRun) -> AgentRun:
         while run.status == "running" and run.step < self.max_steps:
             run.step += 1
