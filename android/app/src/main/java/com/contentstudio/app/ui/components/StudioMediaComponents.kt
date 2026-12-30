@@ -212,7 +212,6 @@ fun StudioMediaPlayerDialog(
                                     val controller = MediaController(ctx)
                                     controller.setAnchorView(this)
                                     setMediaController(controller)
-                                    setVideoURI(Uri.parse(fullUrl))
                                     setOnPreparedListener { player ->
                                         player.isLooping = false
                                         start()
@@ -221,6 +220,7 @@ fun StudioMediaPlayerDialog(
                                         videoError = true
                                         true
                                     }
+                                    setVideoURI(Uri.parse(fullUrl))
                                 }
                             },
                             modifier = Modifier
