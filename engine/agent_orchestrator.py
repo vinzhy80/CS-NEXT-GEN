@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
+from functools import wraps
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
@@ -108,6 +109,20 @@ class JsonRunStore:
         return sorted(runs, key=lambda item: item.created_at, reverse=True)[:limit]
 
 
+def _serialized_run(method):
+    """Serialize state transitions for one run across concurrent API requests."""
+    @wraps(method)
+    def wrapped(self, run_or_id, *args, **kwargs):
+        run_id = run_or_id.run_id if isinstance(run_or_id, AgentRun) else run_or_id
+        if not isinstance(run_id, str) or not _ID.fullmatch(run_id):
+            raise AgentError("Invalid run id")
+        with self._run_locks_guard:
+            lock = self._run_locks.setdefault(run_id, threading.RLock())
+        with lock:
+            return method(self, run_or_id, *args, **kwargs)
+    return wrapped
+
+
 class AgentOrchestrator:
     """Bounded tool-calling loop with durable state and explicit approvals.
 
@@ -130,6 +145,8 @@ class AgentOrchestrator:
         if not 1 <= max_steps <= MAX_STEPS:
             raise AgentError("Invalid step limit")
         self.store, self.model, self.max_steps = store, model, max_steps
+        self._run_locks_guard = threading.Lock()
+        self._run_locks: dict[str, threading.RLock] = {}
         self.tools: dict[str, ToolSpec] = {}
         for tool in tools or []:
             if not re.fullmatch(r"[a-z][a-z0-9_.-]{0,79}", tool.name):
@@ -151,6 +168,7 @@ class AgentOrchestrator:
         self.store.save(run)
         return self._advance(run)
 
+    @_serialized_run
     def resume(self, run_id: str) -> AgentRun:
         run = self.store.get(run_id)
         if run.status in _TERMINAL:
@@ -159,6 +177,7 @@ class AgentOrchestrator:
             return run
         return self._advance(run)
 
+    @_serialized_run
     def approve(self, run_id: str, approved: bool) -> AgentRun:
         run = self.store.get(run_id)
         if run.status != "awaiting_approval" or not run.pending_approval:
@@ -182,6 +201,7 @@ class AgentOrchestrator:
         self.store.save(run)
         return self._advance(run) if run.status == "running" else run
 
+    @_serialized_run
     def cancel(self, run_id: str) -> AgentRun:
         run = self.store.get(run_id)
         if run.status not in _TERMINAL:
@@ -191,6 +211,7 @@ class AgentOrchestrator:
             self.store.save(run)
         return run
 
+    @_serialized_run
     def _advance(self, run: AgentRun) -> AgentRun:
         while run.status == "running" and run.step < self.max_steps:
             run.step += 1
