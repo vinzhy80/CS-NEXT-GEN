@@ -64,7 +64,7 @@ Cybara is not a runtime dependency. Domain capabilities are registered as explic
 
 ## Verification status
 
-Source integration and build automation are present, but do not infer a successful APK or device workflow from source files alone. Use the latest GitHub Actions run and device acceptance evidence for the exact commit. Current verified and unverified items are recorded in [implementation status](docs/audit/IMPLEMENTATION_STATUS.md).
+Source integration and build automation are present, but do not infer a successful APK or device workflow from source files alone. Use the exact-commit evidence in the [canonical completion tracker](docs/CS_NEXT_GEN_COMPLETION_PLAN.md); the [implementation status summary](docs/audit/IMPLEMENTATION_STATUS.md) points back to it. APK readiness is controlled separately by the [product acceptance gate](docs/audit/PRODUCT_ACCEPTANCE_GATE.md).
 
 ## Approved interaction model
 
