@@ -1,7 +1,6 @@
 package com.contentstudio.app.ui.screens
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
@@ -11,7 +10,6 @@ enum class StudioTab(val title: String, val icon: ImageVector) {
     HOME("Beranda", Icons.Outlined.Home),
     INBOX("Inbox", Icons.Outlined.Inbox),
     EXPLORE("Explore", Icons.Outlined.Explore),
-    COPILOT("Copilot", Icons.Outlined.ChatBubbleOutline),
 }
 
 sealed interface StudioRoute {
