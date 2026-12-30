@@ -182,7 +182,7 @@ internal class ProotRuntimeLauncher(context: Context) {
                 require(key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
                     "Nama environment guest tidak valid"
                 }
-                require(!value.contains('\\u0000') && !value.contains('\\n') && !value.contains('\\r')) {
+                require(!value.contains('\u0000') && !value.contains('\n') && !value.contains('\r')) {
                     "Nilai environment guest tidak valid"
                 }
                 require(key != "LD_LIBRARY_PATH" && key != "PROOT_TMP_DIR") {
