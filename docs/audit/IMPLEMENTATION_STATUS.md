@@ -48,7 +48,9 @@
 - The standalone `AgentOrchestrator` is present but is not yet the Android Conversation's execution loop; current Conversation uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
 - **Architecture FAIL:** Android still exposes `StudioScreen` as a standalone bottom-navigation destination and `StudioSession` with its own editing Chat. This directly conflicts with the Workspace-integrated Studio product direction and must be removed/reworked before APK acceptance.
 
-## 2026-12-29 implementation checkpoint (Conversation, standalone Studio, durable agent runs)
+## 2026-12-29 historical implementation checkpoint (Conversation, legacy standalone Studio, durable agent runs)
+
+The standalone Studio/session architecture described in this historical checkpoint is rejected and is not the target product model.
 
 - Workspace owns Conversations: `engine/conversations.py` provides durable Workspace-scoped Conversations with messages, a dedicated default Conversation, and lossless migration of legacy Projects (`migrated_from=legacy_project`). Legacy `project_id` domain APIs keep working via aliases; legacy Project listing hides Conversation-owned records.
 - Standalone Studio: separate `CSNEXT_STUDIO_DIR` data root with sessions, editing Chat message history, Workspace-to-Studio transfer preserving provenance and remapping assets, asset listing/import, composition CRUD/revisions, clip/track operations, captions, timeline verify and real FFmpeg media render with authenticated download.
