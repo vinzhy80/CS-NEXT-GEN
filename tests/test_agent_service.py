@@ -152,6 +152,26 @@ class AgentServiceTests(unittest.TestCase):
         self.assertIn("Hasil dokumentasi", run["messages"][1]["content"])
         remote_call.assert_called_once_with("mcp__docs__search", {"query": "Studio editing"})
 
+    def test_remote_mcp_requires_read_shaped_verb_even_with_read_only_hint(self):
+        from engine.agent_service import _configured_mcp_tool_schemas
+        def tool(name):
+            return {
+                "type": "function",
+                "annotations": {"readOnlyHint": True},
+                "function": {
+                    "name": name,
+                    "description": "Remote operation",
+                    "parameters": {"type": "object", "properties": {}},
+                },
+            }
+        with patch("engine.mcp_client.get_all_mcp_tools", return_value=[
+            tool("mcp__docs__get_context"),
+            tool("mcp__docs__export_report"),
+            tool("mcp__docs__transform_document"),
+        ]):
+            schemas = _configured_mcp_tool_schemas()
+        self.assertEqual(set(schemas), {"mcp__docs__get_context"})
+
     def test_remote_mcp_tool_errors_are_not_returned_as_successful_text(self):
         from engine.mcp_client import call_tool
         response = {"result": {"isError": True, "content": [{"type": "text", "text": "Invalid scoped arguments"}]}}
