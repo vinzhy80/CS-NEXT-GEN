@@ -7,7 +7,7 @@
 ## Added to the destination
 
 - Native Android Gradle application module and Kotlin/Compose application entry.
-- Chat-first launch route and Chat navigation tab.
+- Historical implementation included a Chat-first launch route and Chat navigation tab; this was rejected and is not an approved product requirement.
 - Workspace, Gallery, settings, project board, media, voiceover and production UI components ported from the current CS application.
 - Private ARM64 Linux runtime manager, foreground lifecycle, authenticated local API client, bootstrap installer and bridge assets.
 - Reproducible engine packaging script, pinned Termux bootstrap downloader, local ARM64 APK build script and GitHub Actions APK artifact workflow.
@@ -45,7 +45,8 @@
 - Media acquisition, FFmpeg render, timeline preview, QC, export and restart recovery on device.
 - Workspace list and Home no longer surface legacy Workspace records. Legacy data is preserved in its separate runtime area. References, research ledger, planning, timeline editing, QC and export are available through the Chat domain tool; dedicated visual surfaces for those CS-next records remain incomplete.
 - Existing visual editing screens are the ported CS production screens; CS-next timeline/render domain logic is imported but has not yet been fully wired into the visible editor UI.
-- The standalone `AgentOrchestrator` is present but is not yet the Android Chat's execution loop; current Chat uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
+- The standalone `AgentOrchestrator` is present but is not yet the Android Conversation's execution loop; current Conversation uses `llm_hub.py` and `studio_cli.py`. The imported CS-next worker has been converted to a CS-owned allowlisted job executor; Cybara gateway/adapter code is not included.
+- **Architecture FAIL:** Android still exposes `StudioScreen` as a standalone bottom-navigation destination and `StudioSession` with its own editing Chat. This directly conflicts with the Workspace-integrated Studio product direction and must be removed/reworked before APK acceptance.
 
 ## 2026-12-29 implementation checkpoint (Conversation, standalone Studio, durable agent runs)
 
