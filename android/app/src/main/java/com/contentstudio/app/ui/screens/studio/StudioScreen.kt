@@ -338,7 +338,12 @@ private fun StudioSessionDetail(
             }
             }
             if (activePane == "editor") {
+            val activeSettings = compositions.firstOrNull { it.optString("id") == activeCompositionId }
+                ?.optJSONObject("data")?.optJSONObject("settings")
+            val (canvasAspectRatio, canvasAspectLabel) = studioAspectRatio(activeSettings)
             StudioPreviewStage(
+                aspectRatio = canvasAspectRatio,
+                aspectLabel = canvasAspectLabel,
                 title = compositions.firstOrNull { it.optString("id") == activeCompositionId }
                     ?.optString("title").orEmpty().ifBlank { session.title },
                 trackCount = compositions.firstOrNull { it.optString("id") == activeCompositionId }
@@ -964,8 +969,22 @@ private fun StudioSessionDetail(
     }
 }
 
+private fun studioAspectRatio(settings: JSONObject?): Pair<Float, String> {
+    val raw = settings?.optString("aspect_ratio").orEmpty().trim()
+    val parts = raw.split(":")
+    val width = if (parts.size == 2) parts[0].toFloatOrNull() else settings?.optInt("width")?.toFloat()
+    val height = if (parts.size == 2) parts[1].toFloatOrNull() else settings?.optInt("height")?.toFloat()
+    if (width != null && height != null && width > 0f && height > 0f) {
+        val label = if (parts.size == 2) raw else "${width.toInt()}:${height.toInt()}"
+        return (width / height).coerceIn(0.25f, 4f) to label
+    }
+    return (16f / 9f) to "16:9"
+}
+
 @Composable
 private fun StudioPreviewStage(
+    aspectRatio: Float,
+    aspectLabel: String,
     title: String,
     trackCount: Int,
     assetCount: Int,
@@ -994,13 +1013,13 @@ private fun StudioPreviewStage(
                     .border(1.dp, colors.border, RoundedCornerShape(7.dp))
                     .padding(horizontal = 9.dp, vertical = 5.dp),
             ) {
-                Text("16:9", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                Text(aspectLabel, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
             }
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(aspectRatio)
                 .clip(RoundedCornerShape(13.dp))
                 .background(Color(0xFF111318))
                 .border(1.dp, Color(0xFF343942), RoundedCornerShape(13.dp))
@@ -1080,7 +1099,7 @@ private fun StudioPreviewStage(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("LIVE CANVAS", fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.72f))
-                Text("16:9  ·  00:00", fontSize = 8.sp, color = Color.White.copy(alpha = 0.62f))
+                Text("$aspectLabel  ·  00:00", fontSize = 8.sp, color = Color.White.copy(alpha = 0.62f))
             }
         }
         Row(
@@ -1090,7 +1109,7 @@ private fun StudioPreviewStage(
             listOf(
                 "TRACK" to trackCount.toString(),
                 "MEDIA" to assetCount.toString(),
-                "FORMAT" to "16:9",
+                "FORMAT" to aspectLabel,
             ).forEach { (label, value) ->
                 Column(
                     modifier = Modifier.weight(1f)
