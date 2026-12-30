@@ -20,17 +20,16 @@ import java.security.MessageDigest
 /**
  * App-private installer adapter for the Rust Debian rootfs helper.
  *
- * This class is intentionally not wired into first-run setup yet. The caller
- * must supply an archive and SHA-256 obtained from a separately trusted
- * release manifest. Existing runtime state is not deleted by this adapter.
+ * The first-run setup uses the pinned release URL and SHA-256 below. Installation
+ * stages privately and retains the previous rootfs until Bridge health passes.
  */
 internal class DebianRootfsInstaller(context: Context) {
     private val appContext = context.applicationContext
 
     /**
      * Download the pinned Debian rootfs release asset, verify its exact size and
-     * SHA-256, then install it. The release must be published separately after
-     * the package redistribution review; this method is not called by setup yet.
+     * SHA-256, then stage/activate it. The immutable release must be published
+     * only after package redistribution review is approved.
      */
     suspend fun downloadAndInstall(onProgress: (Long, Long) -> Unit = { _, _ -> }): File =
         withContext(Dispatchers.IO) {
