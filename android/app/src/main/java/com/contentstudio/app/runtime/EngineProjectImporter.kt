@@ -31,52 +31,57 @@ internal object EngineProjectImporter {
                 val rawJson = readBoundedContentUri(context, uri)
                 val source = EngineProjectPackageContract.parse(rawJson)
 
-                val createdWorkspace = StudioRepository.createCsNextWorkspace(
-                    name = uniqueWorkspaceName(source.projectName),
-                    description = "Diimpor dari Content Studio Web · ${source.projectName.take(400)}",
-                    dna = EngineProjectPackageMapper.toWorkspaceDna(source),
-                ) ?: error("Bridge tidak mengembalikan Workspace hasil impor")
-                val workspaceId = createdWorkspace.optString("id").trim()
-                require(workspaceId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) {
-                    "ID Workspace hasil impor tidak valid"
-                }
-
-                // Workspace creation provisions one default Conversation. Reuse it so
-                // "Lanjutkan" opens the imported work instead of an empty placeholder.
-                val defaultConversation = createdWorkspace.optJSONObject("conversation")
-                    ?: error("Workspace tidak menyediakan Conversation awal")
-                val conversationId = defaultConversation.optString("id").trim()
-                require(conversationId.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) {
-                    "ID Conversation hasil impor tidak valid"
-                }
-
-                val archive = File(context.filesDir, "csnext-imports/$workspaceId/source.csproject")
+                val archiveBytes = rawJson.toByteArray(Charsets.UTF_8)
+                val expectedHash = sha256(archiveBytes)
+                val archive = File(context.filesDir, "csnext-imports/pending-${UUID.randomUUID()}.csproject")
                 atomicWrite(archive, rawJson)
-                val expectedHash = sha256(rawJson.toByteArray(Charsets.UTF_8))
                 require(sha256(archive.readBytes()) == expectedHash) {
-                    "Verifikasi arsip .csproject gagal"
+                    "Verifikasi arsip impor lokal gagal"
                 }
 
-                val importContext = JSONObject().put(
-                    "source_import",
-                    JSONObject()
-                        .put("application", "Content Studio Web")
-                        .put("source_project_id", source.sourceProjectId)
-                        .put("source_workspace_id", source.sourceWorkspaceId)
-                        .put("exported_at", source.exportedAt)
-                        .put("archive_storage", "android_app_private_files")
-                        .put("android_private_archive_relative_path", "csnext-imports/$workspaceId/source.csproject")
-                        .put("archive_sha256", expectedHash),
-                )
-                StudioRepository.updateCsNextConversation(
-                    workspaceId = workspaceId,
-                    conversationId = conversationId,
-                    title = source.projectName.take(120).ifBlank { "Impor Production Plan" },
-                    brief = EngineProjectPackageMapper.buildConversationBrief(source),
-                    context = importContext,
-                ) ?: error("Conversation hasil impor tidak dapat diperbarui")
-
-                Result.success(ImportedCsNextPackage(workspaceId, conversationId))
+                try {
+                    val importContext = JSONObject().put(
+                        "source_import",
+                        JSONObject()
+                            .put("application", "Content Studio Web")
+                            .put("source_project_id", source.sourceProjectId)
+                            .put("source_workspace_id", source.sourceWorkspaceId)
+                            .put("exported_at", source.exportedAt),
+                    )
+                    val imported = StudioRepository.importCsNextWorkspace(
+                        name = uniqueWorkspaceName(source.projectName),
+                        description = "Diimpor dari Content Studio Web · ${source.projectName.take(400)}",
+                        dna = EngineProjectPackageMapper.toWorkspaceDna(source),
+                        conversationTitle = source.projectName.take(120).ifBlank { "Impor Production Plan" },
+                        brief = EngineProjectPackageMapper.buildConversationBrief(source),
+                        context = importContext,
+                        archiveBase64 = android.util.Base64.encodeToString(archiveBytes, android.util.Base64.NO_WRAP),
+                        archiveSha256 = expectedHash,
+                    )
+                    val workspace = imported.optJSONObject("workspace")
+                        ?: error("Workspace hasil impor tidak tersedia")
+                    val conversation = imported.optJSONObject("conversation")
+                        ?: error("Conversation hasil impor tidak tersedia")
+                    val workspaceId = workspace.optString("id").trim()
+                    val conversationId = conversation.optString("id").trim()
+                    require(workspaceId.matches(UUID_PATTERN)) { "ID Workspace hasil impor tidak valid" }
+                    require(conversationId.matches(UUID_PATTERN)) { "ID Conversation hasil impor tidak valid" }
+                    val archiveResult = imported.optJSONObject("archive")
+                        ?: error("Status arsip hasil impor tidak tersedia")
+                    require(archiveResult.optBoolean("verified") &&
+                        archiveResult.optString("sha256") == expectedHash) {
+                        "Arsip backend belum terverifikasi"
+                    }
+                    val retained = File(context.filesDir, "csnext-imports/$workspaceId/source.csproject")
+                    check(retained.parentFile?.mkdirs() == true || retained.parentFile?.isDirectory == true) {
+                        "Direktori arsip lokal tidak dapat disiapkan"
+                    }
+                    check(archive.renameTo(retained)) { "Arsip lokal tidak dapat dipindahkan ke lokasi final" }
+                    Result.success(ImportedCsNextPackage(workspaceId, conversationId))
+                } catch (error: Exception) {
+                    archive.delete()
+                    throw error
+                }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Result.failure(error)
@@ -158,6 +163,8 @@ internal object EngineProjectImporter {
             if (temporary.exists()) temporary.delete()
         }
     }
+
+    private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xff) }
