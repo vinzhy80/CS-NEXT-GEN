@@ -51,6 +51,7 @@ fun CsNextWorkspaceDetailsScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit,
     onOpenChat: (String?) -> Unit,
+    onOpenStudio: (String) -> Unit,
 ) {
     val colors = StudioPalette.current
     val conversationMap by StudioRepository.csNextConversations.collectAsState()
@@ -235,6 +236,7 @@ fun CsNextWorkspaceDetailsScreen(
                 CsNextConversationCard(
                     conversation = conversation,
                     onOpen = { onOpenChat(conversation.id) },
+                    onOpenStudio = { onOpenStudio(conversation.id) },
                     onDelete = { deleteTarget = conversation },
                 )
             }
@@ -397,6 +399,7 @@ fun CsNextWorkspaceDetailsScreen(
 private fun CsNextConversationCard(
     conversation: CsNextConversationSummary,
     onOpen: () -> Unit,
+    onOpenStudio: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = StudioPalette.current
@@ -424,6 +427,7 @@ private fun CsNextConversationCard(
                 color = colors.textSecondary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onOpenStudio) { Text("Studio") }
                 TextButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = null); Text("Hapus") }
             }
         }
