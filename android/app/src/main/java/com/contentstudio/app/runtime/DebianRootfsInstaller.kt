@@ -2,6 +2,7 @@ package com.contentstudio.app.runtime
 
 import android.content.Context
 import android.os.Build
+import android.os.StatFs
 import android.system.Os
 import android.system.OsConstants
 import kotlinx.coroutines.Dispatchers
@@ -9,6 +10,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 /**
  * App-private installer adapter for the Rust Debian rootfs helper.
@@ -19,6 +23,93 @@ import java.io.RandomAccessFile
  */
 internal class DebianRootfsInstaller(context: Context) {
     private val appContext = context.applicationContext
+
+    /**
+     * Download the pinned Debian rootfs release asset, verify its exact size and
+     * SHA-256, then install it. The release must be published separately after
+     * the package redistribution review; this method is not called by setup yet.
+     */
+    suspend fun downloadAndInstall(onProgress: (Long, Long) -> Unit = { _, _ -> }): File =
+        withContext(Dispatchers.IO) {
+            val runtimeHome = File(appContext.noBackupFilesDir, "debian-runtime")
+            if (!runtimeHome.exists() && !runtimeHome.mkdirs()) {
+                error("Tidak dapat membuat direktori runtime privat")
+            }
+            val requiredFree = ROOTFS_ARCHIVE_BYTES + ROOTFS_UNPACKED_BYTES + INSTALL_SAFETY_BYTES
+            val available = StatFs(runtimeHome.absolutePath).availableBytes
+            require(available >= requiredFree) {
+                "Ruang penyimpanan privat tidak cukup: perlu sekitar ${requiredFree / 1_000_000} MB"
+            }
+
+            val downloads = File(runtimeHome, "downloads")
+            if (!downloads.exists() && !downloads.mkdirs()) {
+                error("Tidak dapat membuat direktori unduhan runtime")
+            }
+            val temporary = File(downloads, "debian-trixie-arm64.tar.gz.part")
+            val archive = File(downloads, "debian-trixie-arm64.tar.gz")
+            val connection = (URL(ROOTFS_URL).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 30_000
+                readTimeout = 120_000
+                instanceFollowRedirects = true
+                setRequestProperty("Accept-Encoding", "identity")
+            }
+
+            try {
+                val response = connection.responseCode
+                check(response == HttpURLConnection.HTTP_OK) {
+                    "Unduhan rootfs gagal: HTTP $response"
+                }
+                val contentLength = connection.contentLengthLong
+                require(contentLength == ROOTFS_ARCHIVE_BYTES) {
+                    "Ukuran rootfs tidak sesuai manifest: $contentLength"
+                }
+
+                val digest = MessageDigest.getInstance("SHA-256")
+                var downloaded = 0L
+                connection.inputStream.use { input ->
+                    FileOutputStream(temporary).use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            require(downloaded <= ROOTFS_ARCHIVE_BYTES) {
+                                "Unduhan rootfs melebihi ukuran yang diharapkan"
+                            }
+                            digest.update(buffer, 0, count)
+                            output.write(buffer, 0, count)
+                            onProgress(downloaded, ROOTFS_ARCHIVE_BYTES)
+                        }
+                        output.fd.sync()
+                    }
+                }
+                require(downloaded == ROOTFS_ARCHIVE_BYTES) {
+                    "Unduhan rootfs terpotong: $downloaded byte"
+                }
+                val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                require(actualSha.equals(ROOTFS_SHA256, ignoreCase = true)) {
+                    "Checksum rootfs tidak cocok"
+                }
+                if (archive.exists() && !archive.delete()) {
+                    error("Tidak dapat mengganti arsip rootfs sebelumnya")
+                }
+                check(temporary.renameTo(archive)) {
+                    "Tidak dapat menyimpan arsip rootfs terverifikasi"
+                }
+            } catch (error: Exception) {
+                temporary.delete()
+                throw error
+            } finally {
+                connection.disconnect()
+            }
+
+            try {
+                install(archive, ROOTFS_SHA256)
+            } finally {
+                archive.delete()
+            }
+        }
 
     suspend fun install(archive: File, expectedSha256: String): File = withContext(Dispatchers.IO) {
         require(expectedSha256.matches(Regex("[A-Fa-f0-9]{64}"))) {
@@ -232,6 +323,11 @@ internal class DebianRootfsInstaller(context: Context) {
 
     private companion object {
         const val HELPER_ASSET = "runtime/cs-runtime-android-arm64"
+        const val ROOTFS_URL = "https://github.com/vinzhy80/CS-NEXT-GEN/releases/download/cs-debian-trixie-arm64-v1/debian-trixie-arm64.tar.gz"
+        const val ROOTFS_SHA256 = "ceb01d17b748681fddb96adfcc1964d0c750a375a69becc31978089ad080525f"
+        const val ROOTFS_ARCHIVE_BYTES = 249_048_741L
+        const val ROOTFS_UNPACKED_BYTES = 701_818_772L
+        const val INSTALL_SAFETY_BYTES = 128L * 1024L * 1024L
         const val INSTALL_TIMEOUT_MINUTES = 45L
         const val MAX_LOG_CHARS = 4_000
     }
