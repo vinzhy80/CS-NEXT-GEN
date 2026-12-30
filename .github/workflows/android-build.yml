@@ -95,7 +95,6 @@ jobs:
           path: |
             dist/ContentStudio-arm64-debug.apk
             dist/ContentStudio-arm64-debug.apk.sha256
-            dist/runtime-compliance/mika-sandbox-source-compliance.tar.gz
-            dist/runtime-compliance/mika-sandbox-source-compliance.tar.gz.sha256
+            dist/runtime-compliance/**
           if-no-files-found: error
           retention-days: 14
