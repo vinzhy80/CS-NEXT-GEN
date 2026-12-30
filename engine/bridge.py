@@ -121,7 +121,7 @@ CAPABILITIES = {
         "workspace.list", "workspace.create", "workspace.get", "workspace.update_dna", "workspace.patch_dna",
         "conversation.list", "conversation.create", "conversation.get", "conversation.update",
         "conversation.message.list", "conversation.message.append", "conversation.migrate_legacy",
-        "studio.session.create", "studio.session.list", "studio.session.get", "studio.session.update",
+        "studio.session.create", "studio.session.bind_conversation", "studio.session.list", "studio.session.get", "studio.session.update",
         "studio.chat.message.list", "studio.chat.message.append", "studio.chat.turn", "studio.transfer",
         "studio.asset.list", "studio.asset.get", "studio.asset.import",
         "studio.composition.create", "studio.composition.list", "studio.composition.get",
@@ -550,6 +550,10 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
 
     if action == "studio.session.create":
         return studio_domain.create_studio_session(data.get("title"), data.get("description", ""))
+    if action == "studio.session.bind_conversation":
+        return studio_domain.bind_studio_session_to_conversation(
+            w, data.get("conversation_id"),
+        )
     if action == "studio.session.list":
         return {"sessions": studio_domain.list_studio_sessions()}
     if action == "studio.session.get":
