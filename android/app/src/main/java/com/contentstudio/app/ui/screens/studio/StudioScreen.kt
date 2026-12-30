@@ -824,40 +824,126 @@ private fun StudioPreviewStage(
 ) {
     val colors = StudioPalette.current
     Column(
-        modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("CANVAS PREVIEW", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = colors.textSecondary)
-            Text("16:9", fontSize = 9.sp, color = colors.textMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("PRATINJAU KOMPOSISI", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp, color = colors.textPrimary)
+                Text("Canvas aktif · perubahan tersimpan pada Conversation", fontSize = 10.sp, color = colors.textSecondary)
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(colors.pill)
+                    .border(1.dp, colors.border, RoundedCornerShape(7.dp))
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+            ) {
+                Text("16:9", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+            }
         }
         Box(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
                 .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.pill),
-            contentAlignment = Alignment.Center,
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFF111318))
+                .border(1.dp, Color(0xFF343942), RoundedCornerShape(13.dp)),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("PREVIEW", fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = colors.textMuted)
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Render preview untuk melihat hasil komposisi", fontSize = 9.sp, color = colors.textSecondary)
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val step = size.width / 12f
+                for (index in 1..11) {
+                    val x = step * index
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.035f),
+                        start = androidx.compose.ui.geometry.Offset(x, 0f),
+                        end = androidx.compose.ui.geometry.Offset(x, size.height),
+                        strokeWidth = 1f,
+                    )
+                }
+                val rowStep = size.height / 8f
+                for (index in 1..7) {
+                    val y = rowStep * index
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.035f),
+                        start = androidx.compose.ui.geometry.Offset(0f, y),
+                        end = androidx.compose.ui.geometry.Offset(size.width, y),
+                        strokeWidth = 1f,
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.10f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        if (trackCount > 0) "KOMPOSISI SIAP DIPREVIEW" else "CANVAS KOSONG",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        color = Color.White.copy(alpha = 0.78f),
+                    )
+                }
+                Text(
+                    title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Text(
+                    if (trackCount > 0) "Jalankan Preview untuk melihat hasil render aktual"
+                    else "Tambahkan media ke timeline untuk mulai menyusun",
+                    fontSize = 10.sp,
+                    color = Color.White.copy(alpha = 0.58f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+            Row(
+                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.32f))
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("LIVE CANVAS", fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color.White.copy(alpha = 0.72f))
+                Text("16:9  ·  00:00", fontSize = 8.sp, color = Color.White.copy(alpha = 0.62f))
             }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("$trackCount track", fontSize = 9.sp, color = colors.textSecondary)
-            Text("$assetCount media tersedia", fontSize = 9.sp, color = colors.textSecondary)
+            listOf(
+                "TRACK" to trackCount.toString(),
+                "MEDIA" to assetCount.toString(),
+                "FORMAT" to "16:9",
+            ).forEach { (label, value) ->
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(9.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(label, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp, color = colors.textMuted)
+                    Text(value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                }
+            }
         }
     }
 }
