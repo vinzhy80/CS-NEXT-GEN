@@ -51,5 +51,5 @@ CS-NEXT-GEN adalah **studio produksi konten umum** berbasis Android, bukan wizar
 - HEAD saat pemeriksaan: `f81caecfa65d50ce47d8853b3ffc448c623289cc`.
 - Android source validation: run [#52880342668](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52880342668) **SUCCESS** pada SHA `a14e72e070a46f50718546fa546631adb4061984`; hasil ini hanya compile + JVM unit test, bukan device acceptance.
 - Concat: workflow eksperimen ARM64/profil ringan tersedia; belum ada adapter/editor Concat yang terintegrasi ke Studio.
-- Perubahan awal integrasi: `cdf30d8` (trigger validasi mencakup script/profil/Android source) dan `55ef567` (runtime JNA UniFFI). Ini belum merupakan integrasi engine.
+- Perubahan awal integrasi: `cdf30d8` (trigger validasi mencakup script/profil/Android source), `55ef567` (runtime JNA UniFFI), dan `0dcde94` (satu build Concat aktif per branch agar build mahal tidak bertumpuk). Ini belum merupakan integrasi engine.
 - Berikutnya: siapkan build pinned Concat + generate UniFFI bindings + native libraries ke source set CS, lalu buat CS-owned adapter yang menolak fake engine.
