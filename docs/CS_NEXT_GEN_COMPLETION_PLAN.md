@@ -33,7 +33,7 @@ DONE tidak otomatis berarti PASS. Source/compile pass juga tidak otomatis berart
 | Task ID | Status | Bukti terakhir | Langkah berikutnya |
 |---|---|---|---|
 | **T4.1** Studio timeline zoom/scroll + compile | **PASS — SOURCE CI** | [Android run #52875895778](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52875895778) pada commit perbaikan `a5e4fefa934243720074038abf5559daf983b1ab`: job `compile` sukses; langkah Kotlin compile + JVM unit tests selesai sukses. | Pertahankan bukti; device acceptance tetap terbuka. |
-| **T4.2** Media3 adapter terbatas | **PARTIAL — SCHEMA MAPPER + AUTHENTICATED MEDIA URI ADAPTER / CI PENDING** | Commit terbaru `d9c1b1c0bd6e7e748d2f2f9cc33532dd4353ab06` (dengan rangkaian implementasi `23e72f4`, `fb332c7`, `8ebe9f6`, `4b82e99`, `acbe33e`, `4e90287`) menambah mapper composition JSON + daftar aset persisten, resolver URI Media3, serta helper `studioAssetMediaUrl()` yang memakai `LinuxRuntimeManager.authenticatedMediaUrl()` untuk endpoint loopback Studio yang tepat. Tes menutup video+audio, asset ID hilang, track teks, URL remote asing, dan URL unduh Studio bertoken. | Sambungkan `Media3StudioCompositionMapper` ke pemuatan komposisi/asset Studio dan lifecycle `Media3CompositionRuntime`; jalankan CI (run #52877150224) lalu smoke test preview/export dan uji keamanan token. |
+| **T4.2** Media3 adapter terbatas | **PARTIAL — MEDIA3 PREVIEW PATH WIRED / CI PENDING** | Commit terbaru `d9c1b1c0bd6e7e748d2f2f9cc33532dd4353ab06` (dengan rangkaian implementasi `23e72f4`, `fb332c7`, `8ebe9f6`, `4b82e99`, `acbe33e`, `4e90287`) menambah mapper composition JSON + daftar aset persisten, resolver URI Media3, serta helper `studioAssetMediaUrl()` yang memakai `LinuxRuntimeManager.authenticatedMediaUrl()` untuk endpoint loopback Studio yang tepat. Tes menutup video+audio, asset ID hilang, track teks, URL remote asing, dan URL unduh Studio bertoken. | Sambungkan `Media3StudioCompositionMapper` ke pemuatan komposisi/asset Studio dan lifecycle `Media3CompositionRuntime`; jalankan CI (run #52877150224) lalu smoke test preview/export dan uji keamanan token. |
 | **T4.3** Pengurangan ukuran Concat | **SPIKE PASS / SIZE RISK OPEN** | [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) berhasil. `libconcat_mobile.so`: 95,617,408 → 79,593,600 bytes setelah strip (hemat ±16.7%); artefak ZIP 41,680,986 bytes. SHA-256 ZIP `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`; checksum file native lulus. | Spike ARM64 terbukti build dan strip; ukuran 79.6 MB masih terlalu besar untuk langsung diterima sebagai payload aplikasi ringan. Evaluasi pemangkasan fitur/dependency atau pemuatan engine terpisah sebelum integrasi produk. |
 | **T3.1** Kontrak payload referensi multimodal | PASS — PYTHON CI | [Python run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 passed, 1 skipped. | Pertahankan sebagai milestone; lanjutkan uji kualitas semantik provider dan alur Android end-to-end. |
 
@@ -157,10 +157,25 @@ Langkah berikutnya: lanjutkan integrasi aset Media3.
 Waktu: 2026-12-31 (Asia/Jakarta)
 Task ID: T4.2
 Perubahan/unit: menambah adapter dari schema JSON composition + daftar aset Studio persisten ke Media3CompositionPlan, termasuk validasi jenis track/clip, asset ID, timing, dan URI lokal.
-Status: IMPLEMENTED / VALIDATION PENDING; adapter URL aset memakai token bridge yang sudah ada, tetapi pemanggilan mapper dari UI/repository dan lifecycle preview/export belum terhubung.
+Status: IMPLEMENTED / VALIDATION PENDING; repository sekarang membaca composition + aset persisten dan menghasilkan Media3 plan dengan token bridge; tombol Preview mencoba Media3 CompositionPlayer + PlayerView pada canvas, lalu fallback ke render backend bila komposisi di luar subset Media3.
 Commit: 23e72f4493a12ec6a5ab8370130d4a60c446d7ee; fb332c73234c46021e4a79a13e9e33a1b25137a3; 8ebe9f6da4d038e80c8c266182210ca59f75606e; 4b82e99c593fb2f0b6987cd8cc1b70a5a6f21478; acbe33e45bd7905b7bc1141e547a6c7048154b04; 4e90287dacf4595a3dde3e2c0280efd9254863fb; d9c1b1c0bd6e7e748d2f2f9cc33532dd4353ab06.
 File: android/app/src/main/java/com/contentstudio/app/runtime/media/Media3StudioCompositionMapper.kt; android/app/src/main/java/com/contentstudio/app/runtime/StudioRepository.kt; android/app/src/test/java/com/contentstudio/app/runtime/media/Media3TimelineMapperTest.kt.
-Validasi dan bukti: empat tes mapping ditambahkan untuk video+audio, penolakan URL remote asing, penerimaan endpoint Studio loopback bertoken, dan penolakan track teks; Android CI terbaru #52877150224 queued saat checkpoint ini.
-Risiko/yang belum terverifikasi: helper URI bertoken sudah ada, tetapi belum dibuktikan Media3 Transformer/CompositionPlayer benar-benar dapat membaca endpoint tersebut; kebocoran token ke log/telemetri, refresh token, serta preview/export end-to-end belum diuji. Overlay/track selain video/audio harus tetap dirender backend.
+Validasi dan bukti: tes mapping untuk video+audio, penolakan URL remote asing, penerimaan endpoint Studio loopback bertoken, dan penolakan track teks sudah ditambahkan. Run #52877150224 gagal pada nullable Uri.path dan diperbaiki pada commit `a7939374e8ecb04bd82ada596c954f63b392ceaa`; run #52877677657 queued saat checkpoint ini.
+Risiko/yang belum terverifikasi: CompositionPlayer + PlayerView sudah dipasang di jalur Preview, tetapi belum terbukti di perangkat bahwa Media3 HTTP datasource dapat mengambil endpoint bertoken dan memutar seluruh media; perlu uji token exposure, refresh, route cleanup. Track gaps, overlaps, transitions, overlays, text/graphics dan fitur di luar subset tetap fallback ke backend. Media3 bukan renderer produksi universal.
 Langkah berikutnya: pastikan CI lulus, lalu hubungkan mapper ke StudioScreen/CompositionPlayer/Transformer dengan fallback backend yang eksplisit.
+```
+
+
+### Catatan unit — T4.2 jalur preview Media3 pada Studio
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.2
+Perubahan/unit: StudioRepository mengambil komposisi dan aset persisten, membuat URI unduh Studio yang memakai token bridge, lalu memetakan ke Media3CompositionPlan. Studio Preview mencoba CompositionPlayer + PlayerView pada canvas untuk subset timeline yang didukung; timeline yang tidak didukung tetap memakai backend render.
+Status: IMPLEMENTED / CI PENDING.
+Commit terbaru: a7939374e8ecb04bd82ada596c954f63b392ceaa.
+File: StudioRepository.kt; Media3StudioCompositionMapper.kt; StudioScreen.kt; android/app/build.gradle.kts.
+Validasi: run #52877150224 menemukan nullable Uri.path dan gagal; sudah diperbaiki dengan parsed.path.orEmpty(). Run #52877677657 untuk commit perbaikan queued.
+Risiko: playback nyata, HTTP token source, lifecycle saat route/session berganti, dan performa device belum diuji; export final tetap backend/Concat sesuai batas dukungan.
+Langkah berikutnya: pastikan Android CI pass, uji playback pada perangkat, lalu lanjutkan adapter Concat ARM64 dan pruning native dependency.
 ```
