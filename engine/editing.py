@@ -1245,7 +1245,7 @@ def trim_edit_clip(
 @serialized_update(lambda args, kwargs: _project_dir(args[0], args[1]) / ".editing-update.lock")
 def move_edit_clip(
     workspace_id: str, project_id: str, edit_id: Any, track_id: Any, clip_id: Any, *,
-    target_track_id: Any = None, position: Any = None,
+    target_track_id: Any = None, position: Any = None, position_ms: Any = None,
 ) -> dict[str, Any]:
     path, record, data, source_track = _editable_track(workspace_id, project_id, edit_id, track_id)
     if source_track.get("locked"):
@@ -1259,6 +1259,21 @@ def move_edit_clip(
         raise WorkspaceError("Track terkunci tidak dapat diubah")
     if clip["clip_type"] not in CLIP_COMPATIBILITY[target_track["track_type"]]:
         raise WorkspaceError(f"Clip {clip['clip_type']} tidak cocok dengan track {target_track['track_type']}")
+
+    # Absolute timeline placement is the editor drag/drop contract. It preserves
+    # every other clip's position instead of compacting the track into a sequence.
+    if position_ms is not None:
+        target_start = _integer(position_ms, "Posisi waktu clip", 0, MAX_TIMELINE_MS)
+        if target_start + clip["duration_ms"] > MAX_TIMELINE_MS:
+            raise WorkspaceError("Clip melewati batas maksimum timeline")
+        if target_track is not source_track:
+            source_track["clips"] = [item for item in source_track["clips"] if item is not clip]
+            target_track["clips"].append(clip)
+        clip["start_ms"] = target_start
+        target_track["clips"].sort(key=lambda item: (item["start_ms"], item.get("id", "")))
+        return _commit_data(path, record, workspace_id, project_id, data)
+
+    # Keep the legacy index-based reorder contract for existing clients.
     remaining = [item for item in source_track["clips"] if item is not clip]
     target_existing = remaining if target_track is source_track else list(target_track["clips"])
     if position is None:
