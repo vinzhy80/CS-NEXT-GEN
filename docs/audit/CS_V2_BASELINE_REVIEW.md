@@ -42,6 +42,18 @@ The current CS-NEXT-GEN source already carries selected CS v2 files, but the use
 - A generic centered logo + empty prompt screen as the whole Home experience. Beranda must show active Workspace/Conversation context, useful continuation state, readable assistant interaction and meaningful content/asset previews without becoming a dashboard of decorative cards.
 - Any old screen copied wholesale just because it exists in CS v2.
 
+
+
+## Verified behavioral diffs in retained CS components
+
+The current target does not simply contain the CS v2 Chat and media files unchanged:
+
+- `ChatScreen.kt` changed from 2,818 source lines / blob `27a75354d76b5c550c9a645ab4cc1f92d37b9414` to 2,522 lines / blob `89223d2eb89bbe99668759cf3e88e5d07c203866`. The target adds Workspace/Conversation binding, labels, scoped session filtering, settings/back callbacks and attachment error state. It removes the legacy Project selector, Project memories and Board callback. This is directionally correct for the Workspace/Conversation product model; do not restore the removed legacy concepts. However, the target now sets the mention/context item list to empty in the CS-next path; verify whether this unintentionally removed useful `@script`/scene/DNA context actions before accepting Chat parity.
+- `StudioMediaComponents.kt` changed from 329 lines / blob `b9fb7ca5c81d8ab6c958e260c87effb5463998f5` to 377 lines / blob `4d2416c380c848f8452be13c0eec52f70e0e408a`. The target adds thumbnail URL preference, video playback controls/error feedback and more explicit audio preparation/playback/error states. Preserve these improvements and cover their lifecycle behavior with tests.
+- `StudioPalette.kt` and `StudioDesignSystem.kt` remain identical blobs to the reviewed CS v2 source. Keep this stable foundation while redesigning the layout and screen hierarchy.
+
+These are source-level diffs, not proof that all interactions work on device. A parity review must test Chat streaming/history, Conversation isolation, attachments, model selection, tool actions, cancellation, mention/context insertion, media preview and player lifecycle.
+
 ## Required new UI direction
 
 Build a new, coherent mobile-first creative workspace rather than incrementally decorating the current HomeScreen or restoring the old CS v2 shell.
