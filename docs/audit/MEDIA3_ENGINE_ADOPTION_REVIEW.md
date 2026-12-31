@@ -8,7 +8,7 @@
 
 Media3 is an Android-native media pipeline maintained in AndroidX. Transformer is compatible with API 23+, uses Android MediaCodec for hardware video decode/encode and OpenGL for graphical modifications. The app's minSdk is 26, so the platform floor is compatible.
 
-The current app uses compileSdk 34 and Android Gradle Plugin 8.5.1. The initial 1.11.2 dependency attempt failed AAR metadata validation because its artifacts require compileSdk 36. We will not upgrade the app build toolchain solely to adopt the experimental CompositionPlayer. The spike is being narrowed to Media3 1.4.1 Transformer/Composition export plus its @UnstableApi CompositionPlayer, while preserving backend-rendered fallback for unsupported compositions. The 1.5.1 release is documented in the official AndroidX release notes. The Media3 repository's LICENSE is Apache 2.0. This avoids Concat's AGPL/Free Licence attribution/revenue conditions and its roughly 100 MB uncompressed native payload from the full mobile crate.
+The current app uses compileSdk 34 and Android Gradle Plugin 8.5.1. The initial 1.11.2 dependency attempt failed AAR metadata validation because its artifacts require compileSdk 36. We will not upgrade the app build toolchain solely to adopt the experimental CompositionPlayer. The spike is being narrowed to Media3 1.4.1 Transformer/Composition export plus its @UnstableApi CompositionPlayer, while preserving backend-rendered fallback for unsupported compositions. The 1.4.1 release is documented in the official AndroidX release notes. The Media3 repository's LICENSE is Apache 2.0. This avoids Concat's AGPL/Free Licence attribution/revenue conditions and its roughly 100 MB uncompressed native payload from the full mobile crate.
 
 Official sources:
 - Transformer overview: https://developer.android.com/media/media3/transformer
@@ -61,7 +61,7 @@ For compositions with multiple simultaneous video layers, unsupported transition
 ## Required spike and acceptance
 
 - [x] Add pinned Media3 dependencies and a typed CS timeline mapper. The initial 1.11.2 attempt failed because its AARs require compileSdk 36 while CS is on compileSdk 34/AGP 8.5.1. The current source is pinned to 1.4.1 and is undergoing exact-code Android validation.
-- [ ] Re-pin to Media3 1.4.1 and validate the CompositionPlayer/Transformer wrapper; keep backend-rendered fallback for unsupported compositions.
+- [x] Re-pin the app to Media3 1.4.1 and retain the CompositionPlayer/Transformer wrapper; exact Android compile/JVM validation is pending.
 - [x] The mapper rejects unsupported crossfades, text/graphics overlays, invalid timing and overlapping clips rather than silently producing an inaccurate preview.
 - [ ] Connect the typed mapper to the existing CS JSON composition schema and asset download URLs.
 - [ ] Build a real CompositionPlayer preview for one video sequence plus optional audio.
@@ -78,4 +78,4 @@ Concat's pinned upstream source and CS ARM64 native spike both build successfull
 
 Media3 is smaller and Apache-licensed, but has weaker real-time multi-video preview and no built-in crossfades. The spike must measure the actual trade-off; do not declare Media3 a complete editor replacement merely because the dependency compiles.
 
-**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Initial 1.11.2 dependencies and mapper are in source, but Android validation [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) failed at AAR metadata because compileSdk 36 is required. The current compatibility correction is to pin 1.5.1 Transformer-only and keep backend-rendered preview. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. The adapter is not yet wired into Studio or device-tested. Do not build the final APK yet.
+**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Initial 1.11.2 dependencies failed AAR metadata validation [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) because compileSdk 36 is required. The source is now pinned to 1.4.1 with CompositionPlayer and Transformer; exact-code Android validation [#52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) is in progress. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. The adapter is not yet wired into Studio or device-tested. Do not build the final APK yet.
