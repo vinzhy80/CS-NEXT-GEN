@@ -40,7 +40,159 @@ jobs:
         run: |
           actual=$(git rev-parse HEAD)
           test "$actual" = "$UPSTREAM_COMMIT"
-          grep -q '^version = "0.2.15"$' src/Cargo.toml
+          grep -q '^version = "0.2.15"
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install pinned NDK and SDK platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.95.0
+          targets: aarch64-linux-android
+
+      - name: Install Cargo NDK and native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake libclang-dev pkg-config
+          cargo install cargo-ndk --locked
+      - name: Verify lightweight dependency graph
+        working-directory: upstream/Concat/src
+        run: |
+          cargo tree -p concat-mobile --target aarch64-linux-android -e features > "$GITHUB_WORKSPACE/concat-dependency-tree.txt"
+          if grep -E 'whisper-rs|concat-speech feature "transcribe"' "$GITHUB_WORKSPACE/concat-dependency-tree.txt"; then
+            echo "Local Whisper transcription unexpectedly entered the CS Android engine graph" >&2
+            exit 1
+          fi
+
+      - name: Cache Android FFmpeg source build
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: upstream/Concat/src/vendor/ffmpeg/aarch64-linux-android
+          key: concat-ffmpeg-arm64-8.1.4-${{ hashFiles('upstream/Concat/src/scripts/ffmpeg-mobile.sh') }}
+
+      - name: Build Android FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        working-directory: upstream/Concat
+        run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
+
+      - name: Prepare Android runtime libraries
+        working-directory: upstream/Concat
+        run: src/scripts/android-libs.sh aarch64-linux-android
+
+      - name: Provide build memory headroom
+        run: |
+          set -euo pipefail
+          avail_kb() { df --output=avail -k "$1" | tail -1; }
+          dir=/
+          if [ -d /mnt ] && [ "$(avail_kb /mnt)" -gt $((24 * 1024 * 1024)) ]; then dir=/mnt; fi
+          sudo fallocate -l 12G "$dir/build.swap"
+          sudo chmod 600 "$dir/build.swap"
+          sudo mkswap "$dir/build.swap" >/dev/null
+          sudo swapon "$dir/build.swap"
+          free -h
+          df -h / "$dir"
+
+      - name: Build native Rust engine and UniFFI bindings (no APK)
+        working-directory: upstream/Concat
+        run: |
+          android-native/build-rust.sh release aarch64-linux-android
+          test -s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
+          test -d android-native/app/src/main/java/uniffi
+
+      - name: Strip unneeded native symbols and measure payload
+        working-directory: upstream/Concat
+        run: |
+          set -euo pipefail
+          library=android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
+          strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          before=$(stat -c%s "$library")
+          "$strip" --strip-unneeded "$library"
+          after=$(stat -c%s "$library")
+          echo "Concat native library before strip: $before bytes"
+          echo "Concat native library after strip:  $after bytes"
+          test -s "$library"
+
+      - name: Verify native binaries and prepare evidence
+        working-directory: upstream/Concat
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/concat-engine-spike"
+          mkdir -p "$out/native-libs" "$out/bindings"
+          cp android-native/app/src/main/jniLibs/arm64-v8a/*.so "$out/native-libs/"
+          cp -R android-native/app/src/main/java/uniffi/. "$out/bindings/"
+          cp "$GITHUB_WORKSPACE/concat-dependency-tree.txt" "$out/dependency-tree.txt"
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for library in "$out"/native-libs/*.so; do
+            "$readelf" -h "$library" | grep -q 'AArch64'
+            python3 - "$readelf" "$library" <<'PY'
+          import subprocess, sys
+          readelf, library = sys.argv[1:]
+          output = subprocess.check_output([readelf, "-lW", library], text=True)
+          loads = [line for line in output.splitlines() if line.lstrip().startswith("LOAD ")]
+          if not loads:
+              raise SystemExit(f"no LOAD segments: {library}")
+          for line in loads:
+              alignment = int(line.split()[-1], 16)
+              if alignment < 0x4000:
+                  raise SystemExit(f"LOAD alignment below 16 KB: {library}: {line}")
+          PY
+            "$readelf" -d "$library" > "$out/$(basename "$library").dynamic.txt"
+            strings "$library" | grep -i termux > "$out/$(basename "$library").termux-strings.txt" || true
+          done
+          # A string embedded in a binary is not a dynamic runtime dependency.
+          # Reject only a Termux DT_NEEDED entry or an RPATH/RUNPATH into Termux.
+          if grep -Ei 'Shared library: \[libtermux[^]]*\]|(RPATH|RUNPATH).*termux|/data/data/com\.termux' "$out"/*.dynamic.txt; then
+            echo "Termux dynamic dependency or runtime path found in native engine artifact" >&2
+            exit 1
+          fi
+          cat > "$out/manifest.json" <<EOF
+          {
+            "candidate": "Concat Rust mobile engine only",
+            "upstream_repository": "$UPSTREAM_REPOSITORY",
+            "upstream_commit": "$UPSTREAM_COMMIT",
+            "workspace_version": "0.2.15",
+            "target": "$TARGET",
+            "android_abi": "$ABI",
+            "ndk": "28.2.13676358",
+            "rust": "1.95.0",
+            "ffmpeg": "8.1.4",
+            "apk_assembled": false,
+            "device_execution_verified": false,
+            "native_strip": "llvm-strip --strip-unneeded",
+            "native_engine_bytes": $(stat -c%s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so),
+            "cxx_runtime_bytes": $(stat -c%s android-native/app/src/main/jniLibs/arm64-v8a/libc++_shared.so),
+            "fake_engine_accepted": false,
+            "cs_mobile_profile": "lightweight-no-local-whisper-transcription",
+            "local_transcription_enabled": false,
+            "transcription_owner": "CS backend"
+          }
+          EOF
+          (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$out" && sha256sum --check SHA256SUMS)
+          du -ah "$out" | sort -h | tail -20
+
+      - name: Upload native engine spike evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-concat-engine-arm64-spike
+          path: concat-engine-spike/**
+          if-no-files-found: error
+          retention-days: 14
+ src/Cargo.toml
+      - name: Apply CS lightweight Android profile
+        run: python3 cs/scripts/prepare_concat_mobile_lite.py upstream/Concat
 
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
