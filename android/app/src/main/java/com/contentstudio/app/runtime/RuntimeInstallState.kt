@@ -27,6 +27,15 @@ internal object RuntimeInstallState {
             ytDlpAvailable
     }
 
+    fun hasUsableRuntime(
+        nativeLibraryDir: File,
+        rootfs: File,
+        bootstrapInstalled: Boolean,
+        prefixDir: File,
+    ): Boolean =
+        hasMikaDebianRuntime(nativeLibraryDir, rootfs) ||
+            hasLegacyTermuxRuntime(bootstrapInstalled, prefixDir)
+
     fun hasLegacyTermuxRuntime(bootstrapInstalled: Boolean, prefixDir: File): Boolean {
         if (!bootstrapInstalled) return false
         val hasNode = File(prefixDir, "bin/node").isFile
