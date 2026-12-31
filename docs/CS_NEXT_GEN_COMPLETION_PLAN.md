@@ -15,6 +15,7 @@
 6. A feature is complete only when integrated behavior and relevant tests/evidence pass. A screen, module, mock, compile or uploaded APK alone is insufficient.
 7. Never claim a test, provider, APK, device flow or feature passed unless it was actually run against the exact commit/runtime. Record PASS, FAIL, NOT VERIFIED or SKIPPED accurately.
 8. Do not ask the owner to repeat approved product decisions. Ask only for a genuinely missing product decision or required external authorization.
+9. After every small implementation, correction, test, or validation unit, immediately update this same map in the same work sequence with the exact commit/paths, evidence and result, status, remaining risk, and next action. Do not batch completed tasks before recording them or create a duplicate tracker. For work without a repository change, record it only when it materially changes execution status or a decision.
 
 ## Priority definitions
 - **P0 — Critical foundation/blockers:** product architecture conflicts, data integrity, security, runtime viability, broken core paths.
