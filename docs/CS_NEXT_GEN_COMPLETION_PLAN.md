@@ -29,6 +29,11 @@
 | T4.3 — Concat size reduction | IN PROGRESS / RESULT PENDING | Native ARM64 build exists; unstripped payload measured about 100 MiB. Strip experiment [#52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) was still running at last check. | Inspect current run result and artifact size; decide with measured evidence whether a reduced Concat composition meets the lightweight budget. |
 | T3.1 — Multimodal reference payload contract | PYTHON CI PASS | [#52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 tests passed, 1 skipped. | Keep this source/test milestone; next prove provider semantic quality and Android Conversation end-to-end behavior. |
 
+## Completed map-maintenance task
+
+| Task | Status | Evidence | Result |
+|---|---|---|---|
+| M0 — Reorganize execution map and preserve historical checkpoints | DONE | History archive commit `fcbd84b036ac6c63fe6af48914788bd070442537`; live-map restructure `af750125ba60a9b4bb704fc8d1d40e58c54f1692`; hierarchy correction `4f4620bf85264eb3d671d175d8d825c77b3bb6a4`. | One compact live board and ordered active queue; full chronological log preserved in `docs/audit/EXECUTION_HISTORY.md`. No task history deleted. |
 ## Immediate-update protocol
 
 1. Use this document as the only live task/status map. The historical log is archived in [docs/audit/EXECUTION_HISTORY.md](audit/EXECUTION_HISTORY.md); do not maintain a second task board.
