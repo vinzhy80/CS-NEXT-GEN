@@ -337,7 +337,7 @@ class AgentServiceTests(unittest.TestCase):
         )
         self.assertEqual(user_message["content"][2]["type"], "input_audio")
         self.assertEqual(user_message["content"][2]["input_audio"], {
-            "data": "YXVkaW8", "format": "wav",
+            "data": "YXVkaW8=", "format": "wav",
         })
 
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
