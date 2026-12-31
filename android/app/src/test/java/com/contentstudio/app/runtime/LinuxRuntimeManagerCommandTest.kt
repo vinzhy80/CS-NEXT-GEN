@@ -1,6 +1,5 @@
 package com.contentstudio.app.runtime
 
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
