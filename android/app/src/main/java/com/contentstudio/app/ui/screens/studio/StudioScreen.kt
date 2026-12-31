@@ -677,7 +677,7 @@ private fun StudioSessionDetail(
                                     var dragDeltaPx by remember(clip.optString("id")) { mutableStateOf(0f) }
                                     val clipIdForDrag = clip.optString("id")
                                     Box(
-                                        modifier = Modifier.weight((durationMs.toFloat() / timelineEnd).coerceAtLeast(0.02f))
+                                        modifier = Modifier.weight((durationMs.toFloat() / timelineEnd).coerceAtLeast(0.0001f))
                                             .fillMaxHeight().padding(horizontal = 1.dp)
                                             .clip(RoundedCornerShape(4.dp)).background(colors.action)
                                             .pointerInput(clipIdForDrag, originalStartMs, timelineEnd, timelineWidthPx) {
