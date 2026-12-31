@@ -294,7 +294,7 @@ class BridgeTests(unittest.TestCase):
         with patch("engine.bridge.studio_domain.open_studio_asset_stream",
                    return_value=(BytesIO(b"studio-media"), {
                        "file_name": "clip.mp4", "mime_type": "video/mp4",
-                       "size_bytes": 11,
+                       "size_bytes": 12,
                    })):
             request = Request(
                 self.base + "/v1/studio/media/download?" + query,
