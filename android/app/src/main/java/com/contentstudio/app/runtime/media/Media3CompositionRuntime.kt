@@ -5,7 +5,6 @@ import android.os.Looper
 import androidx.media3.common.util.Size
 import android.view.Surface
 import androidx.media3.common.Player
-import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.transformer.ProgressHolder
@@ -16,7 +15,7 @@ import java.io.File
  * Owns Media3 preview/export objects on the Android main thread.
  * CS remains responsible for durable composition and export-job state.
  */
-@OptIn(ExperimentalApi::class, UnstableApi::class)
+@OptIn(UnstableApi::class)
 class Media3CompositionRuntime(context: Context) : AutoCloseable {
     val player: CompositionPlayer
     private val transformer: Transformer
