@@ -82,27 +82,52 @@ object Media3StudioCompositionMapper {
                         continue
                     }
                 }
+                val durationMs = clip.optLong("duration_ms", 0L)
+                val sourceStartMs = clip.optLong("source_in_ms", clip.optLong("source_start_ms", 0L))
+                val sourceOutMs = clip.optLong("source_out_ms", -1L)
+                if (sourceOutMs >= 0L && sourceOutMs - sourceStartMs != durationMs) {
+                    reasons += "Clip \$clipId memiliki rentang sumber yang tidak dapat dipetakan tanpa perubahan kecepatan."
+                    continue
+                }
+                val properties = clip.optJSONObject("properties") ?: JSONObject()
+                val hasUnsupportedProperties =
+                    (properties.has("x") && properties.optDouble("x", 0.5) != 0.5) ||
+                    (properties.has("y") && properties.optDouble("y", 0.5) != 0.5) ||
+                    (properties.has("scale") && properties.optDouble("scale", 1.0) != 1.0) ||
+                    (properties.has("opacity") && properties.optDouble("opacity", 1.0) != 1.0) ||
+                    (properties.has("gain_db") && properties.optDouble("gain_db", 0.0) != 0.0) ||
+                    properties.optLong("fade_in_ms", 0L) > 0L ||
+                    properties.optLong("fade_out_ms", 0L) > 0L
+                if (hasUnsupportedProperties || (clip.optJSONArray("keyframes")?.length() ?: 0) > 0) {
+                    reasons += "Clip \$clipId memiliki properti, keyframe, gain, atau fade yang memerlukan renderer CS."
+                    continue
+                }
+                if (clip.optJSONObject("transition_in") != null || clip.optJSONObject("transition_out") != null) {
+                    reasons += "Clip \$clipId memiliki transisi yang memerlukan renderer CS."
+                    continue
+                }
                 clips += Media3ClipPlan(
                     id = clipId,
                     uri = uri,
                     kind = clipKind,
                     timelineStartMs = clip.optLong("start_ms", 0L),
-                    sourceStartMs = clip.optLong("source_start_ms", 0L),
-                    durationMs = clip.optLong("duration_ms", 0L),
+                    sourceStartMs = sourceStartMs,
+                    durationMs = durationMs,
                 )
             }
             tracks += Media3TrackPlan(
                 id = trackId,
                 kind = kind,
                 clips = clips,
-                muted = track.optBoolean("muted", false),
+                muted = track.optBoolean("muted", false) || !track.optBoolean("enabled", true),
             )
         }
 
         if (reasons.isNotEmpty()) return Result(null, reasons.distinct())
         val plan = Media3CompositionPlan(
             tracks = tracks,
-            hasCrossfades = data.optBoolean("has_crossfades", false),
+            hasCrossfades = data.optBoolean("has_crossfades", false) ||
+                data.optJSONObject("ducking")?.optBoolean("enabled", false) == true,
             hasTextOrGraphicsOverlays = false,
         )
         val support = Media3TimelineMapper.assess(plan)
