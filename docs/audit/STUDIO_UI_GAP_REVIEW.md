@@ -56,3 +56,13 @@ Do not copy Concat's app shell, project picker or branding. Its internal `projec
 - [ ] The final UI is reviewed on device; source compilation alone is insufficient.
 
 **Current conclusion:** retain the current Studio APIs and data contracts as a temporary backend bridge, but replace the current long-scroll editor UI after the Concat spike and adapter gates. Do not package the APK yet.
+
+## Follow-up implementation — absolute timeline placement (2026-12-31)
+
+A first real timeline interaction slice is now implemented in source:
+- The editing backend accepts optional `position_ms` for `move_edit_clip`, validates the absolute timeline position and preserves all neighbouring clip positions. Existing index-based `position` behavior remains backward compatible.
+- Both `editing.clip.move` and `studio.clip.move` bridge dispatches forward `position_ms`.
+- Studio's timeline clip blocks now have a horizontal drag gesture. Drag end maps pixel displacement to an absolute timeline position and submits the existing authenticated Studio action; locked tracks and busy editor state are respected.
+- Backend unit/bridge tests cover absolute positioning and reject boolean values masquerading as integer milliseconds.
+
+**Validation status:** source implementation only at this checkpoint. Python CI for the exact backend/test commit and Android Kotlin/JVM CI for the drag UI commit must pass before this slice is marked verified. Device-level touch accuracy, timeline scaling, overlap rendering, and gesture usability are still NOT VERIFIED. This does not close the professional-editor gate: playhead/seek, transport, zoom, clip thumbnails/waveforms, contextual inspector, transitions/effects and actual Concat/native preview/export integration remain open.
