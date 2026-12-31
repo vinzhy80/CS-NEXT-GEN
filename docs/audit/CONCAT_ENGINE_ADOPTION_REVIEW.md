@@ -87,6 +87,20 @@ If the gates pass, implement a CS-owned adapter around the engine API. The adapt
 7. Keep all engine/MCP/API endpoints private to the app. Do not expose a third-party hosted engine API.
 8. Avoid bundling optional local AI models unless their runtime, memory, licence and device cost have been independently accepted. The engine should remain usable for ordinary editing without a local LLM.
 
+
+
+## Lightweight-runtime risk found in the dependency graph
+
+The upstream mobile crate is not a minimal timeline-only library. At the reviewed commit it unconditionally depends on concat-speech (which pulls whisper-rs/whisper.cpp), concat-host with gpu and cutout features, concat-render, concat-export, wgpu, and ONNX Runtime (ort). Model weights may be downloaded separately/on demand, but native code and its transitive build/runtime dependencies are still part of the mobile engine.
+
+For CS, the essential first slice is timeline editing, preview, audio/video/image tracks, transitions/effects and export. On-device transcription and AI cutout are optional capabilities and must not be forced into the base editor runtime. Before adoption:
+- Measure each generated ARM64 .so and the total APK/native payload from the CS spike.
+- If speech/cutout modules materially inflate native size, startup, RAM or build time, create a pinned CS-specific trimmed adapter/fork that feature-gates concat-speech and cutout/ort while retaining the GPU renderer.
+- Keep narration, transcription, subtitle generation and visual segmentation optional and driven by the requested deliverable; do not download local models at first launch.
+- Preserve the LGPL-only FFmpeg build and re-run the source/licence audit after any feature pruning.
+
+This is a real trade-off against the user requirement for a lightweight Android runtime. A successful upstream build alone does not prove the full mobile crate is suitable for CS.
+
 ## API and data-model integration findings
 
 The engine API is deliberately project-folder based internally. The mobile `EditorApi` exposes a JSON request/reply method and a separate preview handle; the API contract includes `project.create/open/get/save`, `media.import/probe`, `edit.apply/undo/redo`, preview-frame requests, export jobs and job status/cancellation. The wire contract carries typed timeline commands, track/clip IDs and timing in seconds.
