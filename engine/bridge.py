@@ -1289,7 +1289,20 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            if not hmac.compare_digest(self.headers.get("Authorization", ""), f"Bearer {token}"):
+            parsed = urlsplit(self.path)
+            header_authenticated = hmac.compare_digest(
+                self.headers.get("Authorization", ""), f"Bearer {token}"
+            )
+            # Media3's HTTP source cannot attach the bridge Authorization header.
+            # Permit a query token only for the single read-only Studio asset stream.
+            query_authenticated = False
+            if not header_authenticated and parsed.path == "/v1/studio/media/download":
+                token_values = parse_qs(parsed.query, keep_blank_values=True).get("access_token", [])
+                query_authenticated = (
+                    len(token_values) == 1
+                    and hmac.compare_digest(token_values[0], token)
+                )
+            if not header_authenticated and not query_authenticated:
                 self._send(401, {"ok": False, "error": "Autentikasi diperlukan"})
                 return
             if self.path == "/v1/health":
@@ -1303,7 +1316,6 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
             if self.path == "/v1/capabilities":
                 self._send(200, {"ok": True, "data": CAPABILITIES})
                 return
-            parsed = urlsplit(self.path)
             if parsed.path == "/v1/export/download":
                 stream = None
                 try:
@@ -1433,10 +1445,15 @@ def make_handler(token: str) -> type[BaseHTTPRequestHandler]:
                 stream = None
                 try:
                     query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
-                    if set(query) != {"studio_id", "asset_id"} or any(
-                        len(values) != 1 or not values[0] for values in query.values()
-                    ):
+                    if set(query) - {"studio_id", "asset_id", "access_token"} or not {"studio_id", "asset_id"} <= set(query):
                         raise ValueError("Parameter download media Studio tidak lengkap atau tidak valid")
+                    if any(len(query[key]) != 1 or not query[key][0] for key in ("studio_id", "asset_id")):
+                        raise ValueError("Parameter download media Studio tidak lengkap atau tidak valid")
+                    if "access_token" in query and (
+                        len(query["access_token"]) != 1
+                        or not hmac.compare_digest(query["access_token"][0], token)
+                    ):
+                        raise ValueError("Token media Studio tidak valid")
                     stream, asset = studio_domain.open_studio_asset_stream(
                         query["studio_id"][0], query["asset_id"][0],
                     )
