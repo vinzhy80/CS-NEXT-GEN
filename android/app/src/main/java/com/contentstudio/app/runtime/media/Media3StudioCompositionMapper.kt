@@ -105,7 +105,11 @@ object Media3StudioCompositionMapper {
                 }
                 val durationMs = clip.optLong("duration_ms", 0L)
                 val sourceStartMs = clip.optLong("source_in_ms", clip.optLong("source_start_ms", 0L))
-                val sourceOutMs = clip.optLong("source_out_ms", -1L)
+                val sourceOutMs = if (clip.has("source_out_ms") && !clip.isNull("source_out_ms")) {
+                    clip.optLong("source_out_ms", -1L)
+                } else {
+                    -1L
+                }
                 if (sourceOutMs >= 0L && sourceOutMs - sourceStartMs != durationMs) {
                     reasons += "Clip $clipId memiliki rentang sumber yang tidak dapat dipetakan tanpa perubahan kecepatan."
                     continue
