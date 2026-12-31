@@ -1,39 +1,39 @@
 # Media3 Editing Engine Adoption Review
 
 **Reviewed:** 2026-12-31  
-**Candidate:** AndroidX Media3 Transformer 1.11.2  
+**Candidate:** AndroidX Media3 Transformer 1.5.1 (Transformer-only compatibility path)  
 **Decision:** BOUNDED ANDROID SPIKE APPROVED; NOT YET THE FINAL EDITOR ENGINE.
 
 ## Why this candidate
 
 Media3 is an Android-native media pipeline maintained in AndroidX. Transformer is compatible with API 23+, uses Android MediaCodec for hardware video decode/encode and OpenGL for graphical modifications. The app's minSdk is 26, so the platform floor is compatible.
 
-The current AndroidX release notes list Media3 1.11.2 (2026-12-15). The Media3 repository's LICENSE is Apache 2.0. This avoids Concat's AGPL/Free Licence attribution/revenue conditions and its roughly 100 MB uncompressed native payload from the full mobile crate.
+The current app uses compileSdk 34 and Android Gradle Plugin 8.5.1. The initial 1.11.2 dependency attempt failed AAR metadata validation because its artifacts require compileSdk 36. We will not upgrade the app build toolchain solely to adopt the experimental CompositionPlayer. The spike is being narrowed to Media3 1.5.1 Transformer/Composition export, with the existing CS backend-rendered preview retained. The 1.5.1 release is documented in the official AndroidX release notes. The Media3 repository's LICENSE is Apache 2.0. This avoids Concat's AGPL/Free Licence attribution/revenue conditions and its roughly 100 MB uncompressed native payload from the full mobile crate.
 
 Official sources:
 - Transformer overview: https://developer.android.com/media/media3/transformer
 - Composition API: https://developer.android.com/media/media3/transformer/composition
 - Transformations/effects: https://developer.android.com/media/media3/transformer/transformations
 - CompositionPlayer preview: https://developer.android.com/media/media3/transformer/compositionplayer
-- Media3 1.11.2 release notes: https://github.com/androidx/media/blob/release/RELEASENOTES.md
+- Media3 1.5.1 release notes: https://developer.android.com/jetpack/androidx/releases/media3
 - Apache 2.0 license: https://github.com/androidx/media/blob/release/LICENSE
 
 ## Capabilities relevant to CS
 
 - A Composition is built from multiple EditedMediaItemSequence objects. Each sequence acts like a track/layer; sequences can overlap.
 - Supports sequential video/image/audio items, picture-in-picture/overlays, background audio, composition-wide effects, per-clip effects, image durations, trimming, rotation, scaling, custom OpenGL video effects and audio processors.
-- The same Composition model can be passed to CompositionPlayer for preview and Transformer for export.
+- The same Composition model is used by Transformer for export. The compatibility path deliberately does not use CompositionPlayer; preview remains on the CS backend renderer.
 - Transformer exports asynchronously and exposes progress, cancellation and completion/error callbacks.
 - Media3 can transmux when input codecs/container already match the requested output, avoiding unnecessary re-encoding.
 - No bundled local AI model is required.
 
 ## Hard limitations — do not hide these
 
-1. CompositionPlayer is explicitly an early-preview/ExperimentalApi. Its public guide currently supports a single sequential video sequence and one video sequence plus one audio sequence. Multi-video-sequence overlays and complex multi-asset preview are still listed as active development. Scrubbing mode can consume more resources and should only be enabled briefly while the user drags the playhead.
+1. CompositionPlayer is not included in the compileSdk34-compatible 1.5.1 path. The adapter must not claim live composition preview; use the CS backend-rendered preview until a compatible, production-ready preview path is proven.
 2. Transformer Composition export does not support audio/video crossfades yet.
 3. Transformer output is limited to at most one video track and one audio track; other track types are ignored.
 4. Every media item in a Composition needs an explicit duration. Track gaps and start offsets must be represented deliberately in the generated sequences.
-5. Transformer is annotated UnstableApi and CompositionPlayer is ExperimentalApi; both instances are single-application-thread objects. Export is asynchronous, but callbacks and API calls must respect the configured Looper.
+5. Transformer is annotated UnstableApi and is a single-application-thread object. Export is asynchronous, but callbacks and API calls must respect the configured Looper.
 6. Transformer resume is limited to a single sequence with continuous audio/video tracks, MP4 output and no speed-changing effects. CS still needs its own durable job record and safe retry semantics for more complex compositions.
 
 These limitations mean Media3 is not a drop-in replacement for a complete multi-track NLE. It is a lightweight media pipeline, not a finished editor UI.
@@ -59,8 +59,9 @@ For compositions with multiple simultaneous video layers, unsupported transition
 
 ## Required spike and acceptance
 
-- [x] Add pinned Media3 1.11.2 dependencies only to the Android app; no APK packaging. Source commit `f18dd1a57120d9d81c2777aa63c45d3f24af2033`; timeline trim duration corrected in `25e815a39beca0fe320a55195d83803d94db1a44`.
-- [x] Add a typed CS timeline mapper, explicit export/preview support assessment and main-thread CompositionPlayer/Transformer wrapper. It rejects unsupported crossfades, text/graphics overlays, invalid timing and overlapping clips rather than silently producing an inaccurate preview.
+- [x] Add pinned Media3 dependencies and a typed CS timeline mapper. The initial 1.11.2 attempt failed because its AARs require compileSdk 36 while CS is on compileSdk 34/AGP 8.5.1.
+- [ ] Re-pin to Media3 1.5.1 Transformer-only and replace the experimental CompositionPlayer wrapper; keep backend-rendered preview.
+- [x] The mapper rejects unsupported crossfades, text/graphics overlays, invalid timing and overlapping clips rather than silently producing an inaccurate preview.
 - [ ] Connect the typed mapper to the existing CS JSON composition schema and asset download URLs.
 - [ ] Build a real CompositionPlayer preview for one video sequence plus optional audio.
 - [ ] Export a sample MP4 using Transformer and verify audio/video sync, orientation, duration and metadata.
@@ -76,4 +77,4 @@ Concat's pinned upstream source and CS ARM64 native spike both build successfull
 
 Media3 is smaller and Apache-licensed, but has weaker real-time multi-video preview and no built-in crossfades. The spike must measure the actual trade-off; do not declare Media3 a complete editor replacement merely because the dependency compiles.
 
-**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Pinned dependencies and a bounded mapper/runtime wrapper are in source; exact Android source/JVM validation [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) is in progress. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. The adapter is not yet wired into Studio or device-tested. Do not build the final APK yet.
+**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Initial 1.11.2 dependencies and mapper are in source, but Android validation [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) failed at AAR metadata because compileSdk 36 is required. The current compatibility correction is to pin 1.5.1 Transformer-only and keep backend-rendered preview. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. The adapter is not yet wired into Studio or device-tested. Do not build the final APK yet.
