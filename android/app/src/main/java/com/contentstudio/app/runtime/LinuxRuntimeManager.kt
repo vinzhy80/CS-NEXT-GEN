@@ -1245,7 +1245,7 @@ object LinuxRuntimeManager {
     }
 
     internal fun buildYtDlpInstallCommand(prefix: String): String {
-        require(prefix.startsWith("/") && !prefix.contains('\\n') && !prefix.contains('\\r')) {
+        require(prefix.startsWith("/") && !prefix.contains('\n') && !prefix.contains('\r')) {
             "Prefix Termux tidak valid"
         }
         fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
@@ -1257,11 +1257,11 @@ object LinuxRuntimeManager {
             set -e
             mkdir -p $prefixArg/bin $prefixArg/tmp
             tmp=$tempArg
-            trap 'rm -f "$tmp"' EXIT
-            curl --fail --location --retry 3 --silent --show-error $urlArg -o "$tmp"
-            echo "$YTDLP_SHA256  $tmp" | sha256sum --check --status
-            chmod 0755 "$tmp"
-            mv -f "$tmp" $targetArg
+            trap 'rm -f "${'$'}tmp"' EXIT
+            curl --fail --location --retry 3 --silent --show-error $urlArg -o "${'$'}tmp"
+            echo "$YTDLP_SHA256  ${'$'}tmp" | sha256sum --check --status
+            chmod 0755 "${'$'}tmp"
+            mv -f "${'$'}tmp" $targetArg
         """.trimIndent()
     }
 
