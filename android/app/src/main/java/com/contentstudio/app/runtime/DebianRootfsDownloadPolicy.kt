@@ -33,6 +33,14 @@ internal object DebianRootfsDownloadPolicy {
         }
     }
 
+    fun resolveRedirectUrl(currentUrl: URL, location: String): URL {
+        validateFinalUrl(currentUrl)
+        require(location.isNotBlank()) { "Header Location rootfs kosong" }
+        val nextUrl = URL(currentUrl, location)
+        validateFinalUrl(nextUrl)
+        return nextUrl
+    }
+
     fun validateResponse(responseCode: Int, contentLength: Long, expectedBytes: Long) {
         require(responseCode == 200) {
             "Unduhan rootfs gagal: HTTP $responseCode"
