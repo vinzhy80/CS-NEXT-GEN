@@ -40,8 +40,6 @@
 7. Continue independent work when a dependency is blocked, but do not bypass a failed prerequisite or silently downgrade product requirements.
 8. Do not build an APK until `docs/audit/PRODUCT_ACCEPTANCE_GATE.md` is explicitly ACCEPTED with exact evidence.
 
-## Seven workstreams and acceptance criteria
-
 ## Execution rules
 1. This is one continuous assignment, not seven separately approved projects. Audit and implement; do not stop after producing plans or reports.
 2. Work on `main` with one serialized writer. Do not create a branch per task/agent or run concurrent conflicting edits. Use small reversible commits; never force-push.
