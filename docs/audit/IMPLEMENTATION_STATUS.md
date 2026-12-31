@@ -9,8 +9,8 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 ## Current source checkpoint
 
-- Latest Android source commit: `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
-- Exact-code Android source/JVM validation: [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) **PASS**. It includes Debian download final-URL/size/SHA validation, runtime readiness selection and JVM tests; the unresolved Kotlin `$tmp` test-string interpolation from run #52869200003 was corrected.
+- Latest Android source commit: `7c7ce2f994b397c39a2f8dfcdc0202c4aaf41b9a`.
+- Exact-code Android source/JVM validation: [#52871191052](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871191052) is queued. The last completed PASS is [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) on `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
 - Last completed Android source/JVM PASS: [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. This pass predates the latest redirect/readiness changes.
 - No APK has been assembled from the current candidate source. Do not build one before the [product acceptance gate](PRODUCT_ACCEPTANCE_GATE.md) is accepted.
 
@@ -49,7 +49,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 - Source baseline: CS tag `debug-apk-20261218`, commit `4da59187b9b73ba9abe92865107f99c6fda8e35e`. The GitHub release has no attached APK asset and all five Actions runs on that exact tag commit failed. This is a source-level foundation, not proof of a retrievable/device-accepted APK.
 - The CS v2 `StudioPalette.kt` and `StudioDesignSystem.kt` blobs are byte-identical to the current target. ChatScreen and media components evolved and need behavioral parity review.
-- Current CS-NEXT-GEN HomeScreen and Studio layout are **NOT ACCEPTED** as final. Do not cosmetically patch the current screens or restore the old CS v2 screen hierarchy. Build the approved fresh Beranda/Studio surfaces using selected CS v2 native components/tokens. The user-facing `proyek` wording in Settings and the `.csproject` import error label have been replaced with Workspace/Conversation or neutral content-package wording; the unrouted legacy `WorkspaceDetailsScreen` with its Project tab has been deleted in commit `65a2273fee993f14e5e898d53a9a71f8ada947da`. Exact Android validation [#52870205817](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52870205817) is in progress.
+- Current CS-NEXT-GEN HomeScreen and Studio layout are **NOT ACCEPTED** as final. A partial HomeScreen refactor in commit `8c9f1ce5671d288bcdf7b5538fc6ee78cbe02e32` removed state/functions without replacing their call sites and failed Kotlin compilation; it was reverted in `7c7ce2f994b397c39a2f8dfcdc0202c4aaf41b9a` to restore a compiling baseline. This is temporary, not final UI acceptance. Do not cosmetically patch the current screens or restore the old CS v2 screen hierarchy. Build the approved fresh Beranda/Studio surfaces using selected CS v2 native components/tokens. The user-facing `proyek` wording in Settings and the `.csproject` import error label have been replaced with Workspace/Conversation or neutral content-package wording; the unrouted legacy `WorkspaceDetailsScreen` with its Project tab has been deleted in commit `65a2273fee993f14e5e898d53a9a71f8ada947da`. Exact Android validation [#52870205817](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52870205817) is in progress.
 - Detailed decisions: [CS_V2_BASELINE_REVIEW.md](CS_V2_BASELINE_REVIEW.md).
 - Studio's current long-scroll timeline is a static proportional strip with text-button clip controls; Preview creates an 8-second rendered asset, not a live composite canvas. Replacement gates: [STUDIO_UI_GAP_REVIEW.md](STUDIO_UI_GAP_REVIEW.md).
 
