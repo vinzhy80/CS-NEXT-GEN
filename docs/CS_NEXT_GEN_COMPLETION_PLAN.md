@@ -32,7 +32,7 @@ DONE tidak otomatis berarti PASS. Source/compile pass juga tidak otomatis berart
 
 | Task ID | Status | Bukti terakhir | Langkah berikutnya |
 |---|---|---|---|
-| **T4.1** Studio timeline zoom/scroll + compile | **FAIL** | [Android run #52874008963](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52874008963), commit `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd`: unresolved `width` di `StudioScreen.kt:666` dan `:694`, unresolved `it` di `:695`. | Periksa scope/import pada baris terkait; perbaiki error yang terbukti; jalankan Android validation pada commit baru. |
+| **T4.1** Studio timeline zoom/scroll + compile | **FIXED / VALIDATION PENDING** | [Android run #52874008963](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52874008963) gagal pada commit `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd`. Pemeriksaan source menemukan modifier `Modifier.width(...)` dipakai tanpa import `androidx.compose.foundation.layout.width`; import ditambahkan pada commit `a5e4fefa934243720074038abf5559daf983b1ab`. | Jalankan Android source validation pada commit perbaikan; pastikan error `width` dan error turunan `it` hilang. |
 | **T4.2** Media3 adapter terbatas | PARTIAL | Media3 1.4.1 dipilih untuk compileSdk 34; timeline gap dialihkan ke backend. [Run #52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) gagal; adapter belum terhubung ke aset Studio persisten. | Selesaikan T4.1, baca error run yang tepat, lalu integrasikan adapter ke aset persisten setelah compile lulus. |
 | **T4.3** Pengurangan ukuran Concat | IN PROGRESS / RESULT PENDING | Native ARM64 build awal dan ELF check lulus; payload belum di-strip sekitar 100 MiB. [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691). | Ambil hasil eksperimen strip dan ukuran artefak; putuskan berdasarkan pengukuran, bukan asumsi. |
 | **T3.1** Kontrak payload referensi multimodal | PASS — PYTHON CI | [Python run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 passed, 1 skipped. | Pertahankan sebagai milestone; lanjutkan uji kualitas semantik provider dan alur Android end-to-end. |
@@ -105,3 +105,18 @@ Langkah berikutnya:
 - Bukti: isi peta disusun dari status dan tautan workflow yang tercatat di dokumen sebelum pembaruan ini. Pembaruan dokumentasi ini bukan bukti bahwa task implementasi atau validasi telah lulus.
 - Status: peta dirapikan; pekerjaan produk tetap IN PROGRESS dan acceptance BLOCKED.
 - Langkah berikutnya: lanjutkan T4.1 dan catat setiap unit kecil langsung pada peta ini.
+
+
+## 7. Catatan unit terbaru
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.1
+Perubahan/unit: menambahkan import Modifier.width yang hilang pada StudioScreen.
+Status: FIXED / VALIDATION PENDING.
+Commit: a5e4fefa934243720074038abf5559daf983b1ab
+File: android/app/src/main/java/com/contentstudio/app/ui/screens/studio/StudioScreen.kt
+Validasi dan bukti: penyebab source-level teridentifikasi dari pemakaian Modifier.width pada baris 666 dan 694 tanpa import. CI baru belum dijalankan.
+Risiko/yang belum terverifikasi: error unresolved it sebelumnya mungkin ikut hilang sebagai error turunan; harus dikonfirmasi oleh compiler.
+Langkah berikutnya: jalankan Android source validation pada commit ini.
+```
