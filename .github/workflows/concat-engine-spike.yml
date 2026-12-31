@@ -1,0 +1,162 @@
+name: Concat Android ARM64 engine spike
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/concat-engine-spike.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-engine:
+    name: Build pinned Concat Rust engine (no APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      GGML_NATIVE: "OFF"
+      UPSTREAM_REPOSITORY: jub0t/Concat
+      UPSTREAM_COMMIT: 09ec953ff2f3f3659065399c3db1dceb04acd150
+      TARGET: aarch64-linux-android
+      ABI: arm64-v8a
+    steps:
+      - name: Checkout CS
+        uses: actions/checkout@v4
+        with:
+          path: cs
+
+      - name: Checkout pinned Concat source
+        uses: actions/checkout@v4
+        with:
+          repository: jub0t/Concat
+          ref: 09ec953ff2f3f3659065399c3db1dceb04acd150
+          path: upstream/Concat
+
+      - name: Verify upstream source pin
+        working-directory: upstream/Concat
+        run: |
+          actual=$(git rev-parse HEAD)
+          test "$actual" = "$UPSTREAM_COMMIT"
+          grep -q '^version = "0.2.15"$' src/Cargo.toml
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install pinned NDK and SDK platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;28.2.13676358" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.95.0
+          targets: aarch64-linux-android
+
+      - name: Install Cargo NDK and native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake libclang-dev pkg-config
+          cargo install cargo-ndk --locked
+
+      - name: Cache Android FFmpeg source build
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: upstream/Concat/src/vendor/ffmpeg/aarch64-linux-android
+          key: concat-ffmpeg-arm64-8.1.4-\${{ hashFiles('upstream/Concat/src/scripts/ffmpeg-mobile.sh') }}
+
+      - name: Build Android FFmpeg
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        working-directory: upstream/Concat
+        run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
+
+      - name: Prepare Android runtime libraries
+        working-directory: upstream/Concat
+        run: src/scripts/android-libs.sh aarch64-linux-android
+
+      - name: Provide build memory headroom
+        run: |
+          set -euo pipefail
+          avail_kb() { df --output=avail -k "$1" | tail -1; }
+          dir=/
+          if [ -d /mnt ] && [ "$(avail_kb /mnt)" -gt $((24 * 1024 * 1024)) ]; then dir=/mnt; fi
+          sudo fallocate -l 12G "$dir/build.swap"
+          sudo chmod 600 "$dir/build.swap"
+          sudo mkswap "$dir/build.swap" >/dev/null
+          sudo swapon "$dir/build.swap"
+          free -h
+          df -h / "$dir"
+
+      - name: Build native Rust engine and UniFFI bindings (no APK)
+        working-directory: upstream/Concat
+        run: |
+          android-native/build-rust.sh release aarch64-linux-android
+          test -s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
+          test -d android-native/app/src/main/java/uniffi
+
+      - name: Verify native binaries and prepare evidence
+        working-directory: upstream/Concat
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/concat-engine-spike"
+          mkdir -p "$out/native-libs" "$out/bindings"
+          cp android-native/app/src/main/jniLibs/arm64-v8a/*.so "$out/native-libs/"
+          cp -R android-native/app/src/main/java/uniffi/. "$out/bindings/"
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for library in "$out"/native-libs/*.so; do
+            "$readelf" -h "$library" | grep -q 'AArch64'
+            python3 - "$readelf" "$library" <<'PY'
+          import subprocess, sys
+          readelf, library = sys.argv[1:]
+          output = subprocess.check_output([readelf, "-lW", library], text=True)
+          loads = [line for line in output.splitlines() if line.lstrip().startswith("LOAD ")]
+          if not loads:
+              raise SystemExit(f"no LOAD segments: {library}")
+          for line in loads:
+              alignment = int(line.split()[-1], 16)
+              if alignment < 0x4000:
+                  raise SystemExit(f"LOAD alignment below 16 KB: {library}: {line}")
+          PY
+            "$readelf" -d "$library" > "$out/$(basename "$library").dynamic.txt"
+          done
+          if grep -R -E 'com\.termux|/data/data/com\.termux' "$out"; then
+            echo "Termux runtime dependency found in native engine artifact" >&2
+            exit 1
+          fi
+          cat > "$out/manifest.json" <<EOF
+          {
+            "candidate": "Concat Rust mobile engine only",
+            "upstream_repository": "$UPSTREAM_REPOSITORY",
+            "upstream_commit": "$UPSTREAM_COMMIT",
+            "workspace_version": "0.2.15",
+            "target": "$TARGET",
+            "android_abi": "$ABI",
+            "ndk": "28.2.13676358",
+            "rust": "1.95.0",
+            "ffmpeg": "8.1.4",
+            "apk_assembled": false,
+            "device_execution_verified": false,
+            "fake_engine_accepted": false
+          }
+          EOF
+          (cd "$out" && find native-libs bindings -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$out" && sha256sum --check SHA256SUMS)
+          du -ah "$out" | sort -h | tail -20
+
+      - name: Upload native engine spike evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: cs-concat-engine-arm64-spike
+          path: concat-engine-spike/**
+          if-no-files-found: error
+          retention-days: 14
