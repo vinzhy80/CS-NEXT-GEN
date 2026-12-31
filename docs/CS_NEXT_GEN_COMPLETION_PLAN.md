@@ -34,7 +34,7 @@ DONE tidak otomatis berarti PASS. Source/compile pass juga tidak otomatis berart
 |---|---|---|---|
 | **T4.1** Studio timeline zoom/scroll + compile | **FIXED / VALIDATION PENDING** | [Android run #52874008963](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52874008963) gagal pada commit `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd`. Pemeriksaan source menemukan modifier `Modifier.width(...)` dipakai tanpa import `androidx.compose.foundation.layout.width`; import ditambahkan pada commit `a5e4fefa934243720074038abf5559daf983b1ab`. | Jalankan Android source validation pada commit perbaikan; pastikan error `width` dan error turunan `it` hilang. |
 | **T4.2** Media3 adapter terbatas | PARTIAL | Media3 1.4.1 dipilih untuk compileSdk 34; timeline gap dialihkan ke backend. [Run #52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) gagal; adapter belum terhubung ke aset Studio persisten. | Selesaikan T4.1, baca error run yang tepat, lalu integrasikan adapter ke aset persisten setelah compile lulus. |
-| **T4.3** Pengurangan ukuran Concat | IN PROGRESS / RESULT PENDING | Native ARM64 build awal dan ELF check lulus; payload belum di-strip sekitar 100 MiB. [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691). | Ambil hasil eksperimen strip dan ukuran artefak; putuskan berdasarkan pengukuran, bukan asumsi. |
+| **T4.3** Pengurangan ukuran Concat | **SPIKE PASS / SIZE RISK OPEN** | [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) berhasil. `libconcat_mobile.so`: 95,617,408 → 79,593,600 bytes setelah strip (hemat ±16.7%); artefak ZIP 41,680,986 bytes. SHA-256 ZIP `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`; checksum file native lulus. | Spike ARM64 terbukti build dan strip; ukuran 79.6 MB masih terlalu besar untuk langsung diterima sebagai payload aplikasi ringan. Evaluasi pemangkasan fitur/dependency atau pemuatan engine terpisah sebelum integrasi produk. |
 | **T3.1** Kontrak payload referensi multimodal | PASS — PYTHON CI | [Python run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 passed, 1 skipped. | Pertahankan sebagai milestone; lanjutkan uji kualitas semantik provider dan alur Android end-to-end. |
 
 Antrean ini hanya memuat unit yang masih aktif atau menunggu bukti. Tugas yang selesai dipindahkan ke riwayat tugas selesai, bukan dihapus.
@@ -119,4 +119,19 @@ File: android/app/src/main/java/com/contentstudio/app/ui/screens/studio/StudioSc
 Validasi dan bukti: penyebab source-level teridentifikasi dari pemakaian Modifier.width pada baris 666 dan 694 tanpa import. CI baru belum dijalankan.
 Risiko/yang belum terverifikasi: error unresolved it sebelumnya mungkin ikut hilang sebagai error turunan; harus dikonfirmasi oleh compiler.
 Langkah berikutnya: jalankan Android source validation pada commit ini.
+```
+
+
+### Catatan unit — T4.3
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.3
+Perubahan/unit: menyelesaikan pemeriksaan hasil build ARM64 Concat dan eksperimen strip.
+Status: SPIKE PASS; SIZE RISK OPEN.
+Commit sumber workflow: 96bc947e8a9c2a251972ef33f966edb637ed1f4d
+File berubah: tidak ada perubahan source pada unit pemeriksaan ini.
+Validasi dan bukti: workflow #52872367691 sukses; native lib 95,617,408 menjadi 79,593,600 bytes; checksum SHA-256 seluruh file native lulus; artefak 41,680,986 bytes.
+Risiko/yang belum terverifikasi: ukuran library tetap besar; belum ada integrasi app, smoke test di perangkat Android, atau validasi lisensi/dependency end-to-end.
+Langkah berikutnya: jangan bundel library ini ke APK sebelum ada strategi ukuran dan verifikasi runtime.
 ```
