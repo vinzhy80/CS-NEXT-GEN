@@ -154,7 +154,7 @@ class Media3StudioCompositionMapperTest {
                     .put("clips", org.json.JSONArray().put(org.json.JSONObject()
                         .put("id", "clip-v").put("clip_type", "video")
                         .put("asset_id", "video-asset").put("start_ms", 0)
-                        .put("source_start_ms", 250).put("duration_ms", 4_000))))
+                        .put("source_in_ms", 250).put("duration_ms", 4_000))))
                 .put(org.json.JSONObject()
                     .put("id", "sound").put("track_type", "audio")
                     .put("clips", org.json.JSONArray().put(org.json.JSONObject()
@@ -174,8 +174,9 @@ class Media3StudioCompositionMapperTest {
 
         assertTrue(result.supported)
         assertTrue(result.reasons.isEmpty())
-        assertTrue(result.plan!!.tracks.size == 2)
-        assertTrue(result.plan.tracks.first().clips.first().sourceStartMs == 250L)
+        val plan = result.plan!!
+        assertEquals(2, plan.tracks.size)
+        assertEquals(250L, plan.tracks.first().clips.first().sourceStartMs)
     }
 
     @Test
@@ -229,6 +230,41 @@ class Media3StudioCompositionMapperTest {
     )
     assertTrue(result.supported)
 }
+
+    @Test
+    fun fallsBackForTransitionsAndNonDefaultClipProperties() {
+        val uri = "file:///data/user/0/app/files/video.mp4"
+        val assets = listOf(org.json.JSONObject().put("id", "asset-1"))
+        val transitionComposition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "visual").put("track_type", "video")
+                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                    .put("id", "clip").put("clip_type", "video")
+                    .put("asset_id", "asset-1").put("start_ms", 0)
+                    .put("duration_ms", 1_000)
+                    .put("transition_in", org.json.JSONObject().put("type", "fade").put("duration_ms", 200)))),
+        ))
+        val transitionResult = Media3StudioCompositionMapper.map(
+            transitionComposition, assets, mapOf("asset-1" to uri),
+        )
+        assertFalse(transitionResult.supported)
+        assertTrue(transitionResult.reasons.any { it.contains("transisi") })
+
+        val transformComposition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "visual").put("track_type", "video")
+                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                    .put("id", "clip").put("clip_type", "video")
+                    .put("asset_id", "asset-1").put("start_ms", 0)
+                    .put("duration_ms", 1_000)
+                    .put("properties", org.json.JSONObject().put("scale", 0.8)))),
+        ))
+        val transformResult = Media3StudioCompositionMapper.map(
+            transformComposition, assets, mapOf("asset-1" to uri),
+        )
+        assertFalse(transformResult.supported)
+        assertTrue(transformResult.reasons.any { it.contains("properti") })
+    }
 
     @Test
     fun rejectsStudioDownloadUriWithoutQueryToken() {
