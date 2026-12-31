@@ -313,14 +313,21 @@ class AgentServiceTests(unittest.TestCase):
         adapter.model = "test-multimodal-model"
         adapter.key = "test-key"
 
-        messages = [{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "Inspect this reference."},
-                {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
-                {"type": "audio", "mimeType": "audio/wav", "data": "YXVkaW8="},
-            ],
-        }]
+        messages = [
+            {"role": "user", "content": "Inspect this reference."},
+            {
+                "role": "tool",
+                "name": "mcp__cs__inspect_reference_media",
+                "content": json.dumps({
+                    "__cs_mcp_content__": [
+                        {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
+                        {"type": "audio", "mimeType": "audio/wav", "data": "YXVkaW8="},
+                    ],
+                    "text": "coverage manifest",
+                    "isError": False,
+                }),
+            },
+        ]
         with patch("engine.agent_service._provider_media_capabilities", return_value=(True, True)), \
              patch("engine.llm_hub._endpoint", return_value=("https://provider.example.test/chat", {})), \
              patch("engine.llm_hub._post_json", return_value={}) as post, \
@@ -329,7 +336,10 @@ class AgentServiceTests(unittest.TestCase):
 
         self.assertEqual(result, {"type": "final", "content": "inspected"})
         payload = post.call_args.args[3]
-        user_message = next(item for item in payload["messages"] if item["role"] == "user")
+        user_message = next(
+            item for item in payload["messages"]
+            if item["role"] == "user" and isinstance(item["content"], list)
+        )
         self.assertEqual(user_message["content"][1]["type"], "image_url")
         self.assertEqual(
             user_message["content"][1]["image_url"]["url"],
@@ -357,13 +367,20 @@ class AgentServiceTests(unittest.TestCase):
         adapter.provider = "openrouter"
         adapter.model = "text-only-model"
         adapter.key = "test-key"
-        messages = [{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": "Inspect this reference."},
-                {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
-            ],
-        }]
+        messages = [
+            {"role": "user", "content": "Inspect this reference."},
+            {
+                "role": "tool",
+                "name": "mcp__cs__inspect_reference_media",
+                "content": json.dumps({
+                    "__cs_mcp_content__": [
+                        {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
+                    ],
+                    "text": "coverage manifest",
+                    "isError": False,
+                }),
+            },
+        ]
         with patch("engine.agent_service._provider_media_capabilities", return_value=(False, False)), \
              patch("engine.llm_hub._post_json") as post:
             with self.assertRaisesRegex(ValueError, "dukungan gambar multimodal terverifikasi"):
