@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/concat-engine-spike.yml"
+      - "scripts/prepare_concat_mobile_lite.py"
+      - "native/concat-lite/**"
+      - "android/app/build.gradle.kts"
+      - "android/app/src/main/java/**"
   workflow_dispatch:
 
 permissions:
