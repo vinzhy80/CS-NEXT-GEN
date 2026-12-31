@@ -1,6 +1,8 @@
 package com.contentstudio.app.runtime.media
 
-import android.net.Uri
+import java.net.URI
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import org.json.JSONObject
 
 /**
@@ -60,14 +62,33 @@ object Media3StudioCompositionMapper {
                     continue
                 }
                 val uri = stagedAssetUris[assetId].orEmpty()
-                val parsedUri = runCatching { Uri.parse(uri) }.getOrNull()
-                val localUri = parsedUri?.scheme in setOf("file", "content")
+                // java.net.URI is deliberately used here: android.net.Uri is a framework
+                // stub in local JVM tests and throws "Method not mocked" outside a device.
+                val parsedUri = runCatching { URI(uri) }.getOrNull()
+                val localUri = parsedUri?.scheme?.lowercase() in setOf("file", "content")
+                val queryParameters = parsedUri?.rawQuery.orEmpty()
+                    .split('&')
+                    .filter { it.isNotBlank() }
+                    .mapNotNull { part ->
+                        val separator = part.indexOf('=')
+                        if (separator < 0) null else runCatching {
+                            URLDecoder.decode(part.substring(0, separator), StandardCharsets.UTF_8.name()) to
+                                URLDecoder.decode(part.substring(separator + 1), StandardCharsets.UTF_8.name())
+                        }.getOrNull()
+                    }
+                    .groupBy({ it.first }, { it.second })
+                fun hasSingleNonBlankQueryValue(name: String): Boolean =
+                    queryParameters[name]?.singleOrNull()?.isNotBlank() == true
                 val authenticatedStudioUri = parsedUri?.let { parsed ->
-                    parsed.scheme == "http" &&
+                    parsed.scheme.equals("http", ignoreCase = true) &&
                         parsed.host == "127.0.0.1" &&
                         parsed.port == 18950 &&
-                        parsed.path.orEmpty() == "/v1/studio/media/download" && !parsed.getQueryParameter("studio_id").isNullOrBlank() && !parsed.getQueryParameter("asset_id").isNullOrBlank() &&
-                        parsed.getQueryParameter("access_token").isNullOrBlank().not()
+                        parsed.rawUserInfo == null &&
+                        parsed.path == "/v1/studio/media/download" &&
+                        parsed.rawFragment == null &&
+                        hasSingleNonBlankQueryValue("studio_id") &&
+                        hasSingleNonBlankQueryValue("asset_id") &&
+                        hasSingleNonBlankQueryValue("access_token")
                 } == true
                 if (!localUri && !authenticatedStudioUri) {
                     reasons += "Aset $assetId belum tersedia melalui URI lokal atau endpoint Studio terautentikasi."
