@@ -1,5 +1,10 @@
 name: Concat Android ARM64 engine spike
 
+# A newer source snapshot supersedes an older native spike run.
+concurrency:
+  group: concat-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
