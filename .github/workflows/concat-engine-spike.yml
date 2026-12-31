@@ -128,9 +128,12 @@ jobs:
                   raise SystemExit(f"LOAD alignment below 16 KB: {library}: {line}")
           PY
             "$readelf" -d "$library" > "$out/$(basename "$library").dynamic.txt"
+            strings "$library" | grep -i termux > "$out/$(basename "$library").termux-strings.txt" || true
           done
-          if grep -R -E 'com\.termux|/data/data/com\.termux' "$out"; then
-            echo "Termux runtime dependency found in native engine artifact" >&2
+          # A string embedded in a binary is not a dynamic runtime dependency.
+          # Reject only a Termux DT_NEEDED entry or an RPATH/RUNPATH into Termux.
+          if grep -Ei 'Shared library: \[libtermux[^]]*\]|(RPATH|RUNPATH).*termux|/data/data/com\.termux' "$out"/*.dynamic.txt; then
+            echo "Termux dynamic dependency or runtime path found in native engine artifact" >&2
             exit 1
           fi
           cat > "$out/manifest.json" <<EOF
@@ -149,7 +152,7 @@ jobs:
             "fake_engine_accepted": false
           }
           EOF
-          (cd "$out" && find native-libs bindings -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd "$out" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           (cd "$out" && sha256sum --check SHA256SUMS)
           du -ah "$out" | sort -h | tail -20
 
