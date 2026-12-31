@@ -50,6 +50,8 @@ Current state: **BLOCKED**.
 
 - **CS Concat native spike:** [run #52868580801](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868580801) **PASS** for Android ARM64, 16 KB alignment, Android platform-only dynamic dependencies, UniFFI bindings and checksums. The uncompressed native payload is ~100 MB (95.6 MB Concat + 9.2 MB libc++); lightweight acceptance is therefore NOT PASSED. No CS app integration or device execution.
 
+- **HomeScreen regression:** [#52870563741](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52870563741) failed because commit `8c9f1ce5671d288bcdf7b5538fc6ee78cbe02e32` removed required state/functions but left their call sites. Restored the prior compiling HomeScreen source in `7c7ce2f994b397c39a2f8dfcdc0202c4aaf41b9a`; exact-code validation [#52871191052](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871191052) is queued. The restored screen is still not final UI.
+
 ### Implemented but NOT VERIFIED end-to-end
 - MikaSandboxLauncher, DebianBridgeRuntime and Debian-first setup selection are present in Android source. The new-app path skips Termux bootstrap when the bundled Mika runtime and a valid Debian rootfs are present. Kotlin/JVM validation passed, but no physical Android 13 device has executed the launcher, PRoot guest, Bridge, mounts, DNS/TLS or process recovery.
 - The Debian installer source now pins the **v3 candidate** URL/hash/size and is wired into the Debian-first setup path. The corresponding GitHub Release tag is not published; package/source/notice and codec/patent review remain open. Fresh-install setup therefore remains blocked.
