@@ -76,7 +76,6 @@ import com.contentstudio.app.ui.theme.ProgressBarTrack
 import com.contentstudio.app.ui.theme.SurfaceCard
 import com.contentstudio.app.ui.theme.TextPrimary
 import com.contentstudio.app.ui.theme.TextSecondary
-import java.io.File
 
 @Composable
 fun SetupScreen(
