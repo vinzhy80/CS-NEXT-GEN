@@ -1265,24 +1265,29 @@ object LinuxRuntimeManager {
         """.trimIndent()
     }
 
-    private fun hasMikaNativeRuntime(context: Context): Boolean {
+    internal fun isBaseRuntimeInstalled(context: Context): Boolean {
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-        return listOf("libmikarun.so", "libproot.so", "libproot_loader.so").all { name ->
-            File(nativeDir, name).let { it.isFile && it.canExecute() }
+        if (RuntimeInstallState.hasMikaNativeRuntime(nativeDir)) {
+            return RuntimeInstallState.hasMikaDebianRuntime(
+                nativeDir,
+                File(context.noBackupFilesDir, "debian-runtime/rootfs"),
+            )
         }
+        val paths = BootstrapInstaller.getPaths(context)
+        return RuntimeInstallState.hasLegacyTermuxRuntime(
+            bootstrapInstalled = BootstrapInstaller.isBootstrapInstalled(context),
+            prefixDir = File(paths.prefixDir),
+        )
     }
 
-    private fun hasMikaDebianRuntime(context: Context): Boolean {
-        val rootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
-        val requiredTools = listOf("usr/bin/node", "usr/bin/python3", "usr/bin/ffmpeg", "usr/bin/ffprobe")
-        val ytDlpAvailable = listOf("usr/local/bin/yt-dlp", "usr/bin/yt-dlp")
-            .any { File(rootfs, it).canExecute() }
-        return hasMikaNativeRuntime(context) &&
-            rootfs.isDirectory &&
-            File(rootfs, "etc/os-release").isFile &&
-            requiredTools.all { File(rootfs, it).canExecute() } &&
-            ytDlpAvailable
-    }
+    private fun hasMikaNativeRuntime(context: Context): Boolean =
+        RuntimeInstallState.hasMikaNativeRuntime(File(context.applicationInfo.nativeLibraryDir))
+
+    private fun hasMikaDebianRuntime(context: Context): Boolean =
+        RuntimeInstallState.hasMikaDebianRuntime(
+            File(context.applicationInfo.nativeLibraryDir),
+            File(context.noBackupFilesDir, "debian-runtime/rootfs"),
+        )
 
     private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
         val useMikaDebian = hasMikaDebianRuntime(context)
