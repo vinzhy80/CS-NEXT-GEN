@@ -77,3 +77,5 @@ The earlier historical note that fresh-install setup does not invoke `DebianRoot
 - **Media3 adapter:** bounded preview/export source and duration fix are present, but Studio integration and device export are NOT VERIFIED. Android validation is pending in [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814).
 
 These are source/test milestones only. The overall product acceptance gate remains **BLOCKED**; no APK build is authorized by these results.
+
+Python evidence was subsequently hardened and rerun: [run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037) on commit `7ac2893eb875da9a2cd21268395dc51e62c171a2` passed 704 tests (1 skipped), with multimodal image/audio payload assertions locating blocks by type rather than assuming array order. This supersedes the earlier #52872427565 test snapshot. The live-provider and physical-device acceptance requirements above remain open.
