@@ -61,7 +61,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.contentstudio.app.runtime.BootstrapInstaller
 import com.contentstudio.app.runtime.LinuxRuntimeManager
 import com.contentstudio.app.ui.theme.ActionSolidBg
 import com.contentstudio.app.ui.theme.ActionSolidText
@@ -97,13 +96,8 @@ fun SetupScreen(
     // Antigravity is an optional provider adapter, never a prerequisite for
     // entering the app. Detect the base runtime using the components required by
     // the local engine instead of an optional CLI binary.
-    val isBaseRuntimeInstalled = remember {
-        val paths = BootstrapInstaller.getPaths(context)
-        BootstrapInstaller.isBootstrapInstalled(context) &&
-            File(paths.prefixDir, "bin/node").isFile &&
-            (File(paths.prefixDir, "bin/python3").isFile ||
-                File(paths.prefixDir, "bin/python").isFile) &&
-            File(paths.prefixDir, "lib/node_modules/npm/bin/npm-cli.js").isFile
+    val isBaseRuntimeInstalled = remember(context) {
+        LinuxRuntimeManager.isBaseRuntimeInstalled(context)
     }
 
     val progressAnim = remember { Animatable(0.05f) }
