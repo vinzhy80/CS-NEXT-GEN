@@ -660,6 +660,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
             data.get("studio_id"), data.get("composition_id"),
             data.get("track_id"), data.get("clip_id"),
             target_track_id=data.get("target_track_id"), position=data.get("position"),
+            position_ms=data.get("position_ms"),
         )
     if action == "studio.clip.remove":
         return studio_domain.remove_studio_clip(
@@ -1203,6 +1204,7 @@ def dispatch(action: str, data: dict[str, Any]) -> Any:
         return move_edit_clip(
             w, p, item, data.get("track_id"), data.get("clip_id"),
             target_track_id=data.get("target_track_id"), position=data.get("position"),
+            position_ms=data.get("position_ms"),
         )
     if action == "editing.clip.remove":
         return remove_edit_clip(
