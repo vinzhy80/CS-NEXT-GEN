@@ -226,7 +226,7 @@ fun acceptsOnlyAuthenticatedLoopbackStudioAssetDownloadUri() {
     val result = Media3StudioCompositionMapper.map(
         composition,
         listOf(org.json.JSONObject().put("id", "asset-1")),
-        mapOf("asset-1" to "http://127.0.0.1:18950/csnext/studio/sessions/s1/assets/asset-1/download?access_token=secret"),
+        mapOf("asset-1" to "http://127.0.0.1:18950/v1/studio/media/download?studio_id=s1&asset_id=asset-1&access_token=secret"),
     )
     assertTrue(result.supported)
 }
