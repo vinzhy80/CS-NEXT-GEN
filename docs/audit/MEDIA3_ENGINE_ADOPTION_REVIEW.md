@@ -59,8 +59,9 @@ For compositions with multiple simultaneous video layers, unsupported transition
 
 ## Required spike and acceptance
 
-- [ ] Add pinned Media3 1.11.2 dependencies only to the Android app; no APK packaging.
-- [ ] Implement a CS-owned adapter from the existing JSON composition schema to Media3 Composition.
+- [x] Add pinned Media3 1.11.2 dependencies only to the Android app; no APK packaging. Source commit `f18dd1a57120d9d81c2777aa63c45d3f24af2033`; timeline trim duration corrected in `25e815a39beca0fe320a55195d83803d94db1a44`.
+- [x] Add a typed CS timeline mapper, explicit export/preview support assessment and main-thread CompositionPlayer/Transformer wrapper. It rejects unsupported crossfades, text/graphics overlays, invalid timing and overlapping clips rather than silently producing an inaccurate preview.
+- [ ] Connect the typed mapper to the existing CS JSON composition schema and asset download URLs.
 - [ ] Build a real CompositionPlayer preview for one video sequence plus optional audio.
 - [ ] Export a sample MP4 using Transformer and verify audio/video sync, orientation, duration and metadata.
 - [ ] Test image sequence, clipping, rotation, scale, audio gain/fade, background audio and failure/cancellation.
@@ -75,4 +76,4 @@ Concat's pinned upstream source and CS ARM64 native spike both build successfull
 
 Media3 is smaller and Apache-licensed, but has weaker real-time multi-video preview and no built-in crossfades. The spike must measure the actual trade-off; do not declare Media3 a complete editor replacement merely because the dependency compiles.
 
-**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. Do not build the final APK yet.
+**Current conclusion:** evaluate Media3 as the preferred lightweight Android-native pipeline for the common editing path. Pinned dependencies and a bounded mapper/runtime wrapper are in source; exact Android source/JVM validation [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) is in progress. Keep the CS backend render fallback for complex multi-layer compositions until a complete preview engine is proven. The adapter is not yet wired into Studio or device-tested. Do not build the final APK yet.
