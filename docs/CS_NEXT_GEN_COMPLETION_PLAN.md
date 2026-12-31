@@ -27,7 +27,7 @@ CS-NEXT-GEN adalah **studio produksi konten umum** berbasis Android, bukan wizar
 
 | Urutan | Pekerjaan | Status faktual | Hasil yang wajib ada |
 |---|---|---|---|
-| **1 — SEGERA** | **Integrasi Concat ke Studio** | **BELUM TERINTEGRASI** — build ARM64/profil ringan baru eksperimen; `concat-lite` masih stub | Pin upstream; build Rust ARM64; UniFFI/bridge; adapter CS untuk project/timeline/media; preview Surface; operasi edit; render/export native; pastikan `isFake == false`; ukur ukuran, memori, performa dan kompatibilitas Android 13. Media3 hanya fallback sementara. |
+| **1 — SEGERA** | **Integrasi Concat ke Studio** | **PROSES — PRASYARAT SAJA**: validasi spike kini terpicu saat file integrasi berubah; JNA UniFFI ditambahkan. Native bridge/engine belum dimuat aplikasi; `concat-lite` masih stub | Pin upstream; build Rust ARM64; UniFFI/bridge; adapter CS untuk project/timeline/media; preview Surface; operasi edit; render/export native; pastikan `isFake == false`; ukur ukuran, memori, performa dan kompatibilitas Android 13. Media3 hanya fallback sementara. |
 | 2 | Workspace + Conversation + UI CS v2 | **PARTIAL / BELUM DITERIMA** | Fondasi native CS v2 terpakai; satu Conversation persisten per Workspace; chat terbaca dan terhubung ke Studio; navigasi dan desain final konsisten. |
 | 3 | Agent runtime pengganti Cybara | **PARTIAL / MIGRASI RUST BELUM DIMULAI** | Satu orchestrator CS; provider routing; MCP/tool allowlist; approval; job persisten; streaming; cancel/retry/recovery; tanpa silent paid fallback. |
 | 4 | Research + Content Learning + media | **PARTIAL** — sebagian kontrak/backend dan 704 tes Python pernah PASS | Discovery dan analisis multimodal nyata; hasil, sumber, hak, dan provenance tersimpan serta dapat dipakai ulang dari Conversation. |
@@ -51,4 +51,5 @@ CS-NEXT-GEN adalah **studio produksi konten umum** berbasis Android, bukan wizar
 - HEAD saat pemeriksaan: `f81caecfa65d50ce47d8853b3ffc448c623289cc`.
 - Android source validation: run [#52880342668](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52880342668) **SUCCESS** pada SHA `a14e72e070a46f50718546fa546631adb4061984`; hasil ini hanya compile + JVM unit test, bukan device acceptance.
 - Concat: workflow eksperimen ARM64/profil ringan tersedia; belum ada adapter/editor Concat yang terintegrasi ke Studio.
-- Berikutnya: integrasi Concat native ke Studio sebagai pekerjaan aktif pertama.
+- Perubahan awal integrasi: `cdf30d8` (trigger validasi mencakup script/profil/Android source) dan `55ef567` (runtime JNA UniFFI). Ini belum merupakan integrasi engine.
+- Berikutnya: siapkan build pinned Concat + generate UniFFI bindings + native libraries ke source set CS, lalu buat CS-owned adapter yang menolak fake engine.
