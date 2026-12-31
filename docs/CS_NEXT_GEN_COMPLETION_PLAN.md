@@ -173,10 +173,10 @@ Waktu: 2026-12-31 (Asia/Jakarta)
 Task ID: T4.2
 Perubahan/unit: StudioRepository mengambil komposisi dan aset persisten, membuat URI unduh Studio yang memakai token bridge, lalu memetakan ke Media3CompositionPlan. Studio Preview mencoba CompositionPlayer + PlayerView pada canvas untuk subset timeline yang didukung; timeline yang tidak didukung tetap memakai backend render.
 Status: IMPLEMENTED / CI PENDING.
-Commit Android terbaru: 1953d09c98856a357886c504501d6208595d1225; commit bridge/auth: a71e761e7983e8551f5142b49e1e23b1c999ddda; 671d3fdced1d4721cf42d0b5620cdbbc723c3cb3; 40c8bc374b89db0b52721e7660ced5fdfa832fe8; c44cec1d664e921fabc517054fa441cba80c1785; 9c03f7a04bf4c838d34417adc8b993d83acbebe6; ccaecbe8fcd1e382a70b49953ae16e0061a991d9; 3a8e2268521b6b6d2ee4baabc37a7d50c5702da6.
+Commit Android terbaru: 59c04ae1b88908883c1f8480ce7872c0408113c5; 730524add8de4d716390411115a09f07505b2393; 1498714d83075f40e6caa60d2024047823114f30; f7d3e6367959c766fc8add96e5f5a5214d794ec0; 1953d09c98856a357886c504501d6208595d1225; commit bridge/auth: a71e761e7983e8551f5142b49e1e23b1c999ddda; 671d3fdced1d4721cf42d0b5620cdbbc723c3cb3; 40c8bc374b89db0b52721e7660ced5fdfa832fe8; c44cec1d664e921fabc517054fa441cba80c1785; 9c03f7a04bf4c838d34417adc8b993d83acbebe6; ccaecbe8fcd1e382a70b49953ae16e0061a991d9; 3a8e2268521b6b6d2ee4baabc37a7d50c5702da6.
 File: engine/bridge.py; tests/test_bridge.py; LinuxRuntimeManager.kt; StudioRepository.kt; Media3StudioCompositionMapper.kt; StudioScreen.kt; android/app/build.gradle.kts; Media3TimelineMapperTest.kt.
 Validasi: #52877150224 dan #52877677657 menangkap dua error compile (nullable Uri.path dan parameter runtime belum dikirim); keduanya diperbaiki. Run Android #52878289741 berjalan setelah perbaikan parameter canvas dan URL helper. Python #52878320794 **SUCCESS** setelah koreksi fixture; seluruh Python unit tests lulus.
-Risiko: playback nyata, lifecycle saat route/session berganti, dan performa device belum diuji. Token query hanya diterima pada satu endpoint read-only; server tidak mencatat URL request. Export final tetap backend/Concat sesuai batas dukungan.
+Risiko: playback nyata, lifecycle saat route/session berganti, dan performa device belum diuji. Mapper juga sudah disesuaikan dengan schema aktual `source_in_ms`/`source_out_ms`, menolak transisi, keyframe, transform, gain/fade, dan ducking yang belum didukung, serta menghormati track disabled; ini menjaga fallback backend agar tidak menghasilkan preview yang salah. Token query hanya diterima pada satu endpoint read-only; server tidak mencatat URL request. Export final tetap backend/Concat sesuai batas dukungan.
 Langkah berikutnya: pastikan Android CI pass, uji playback pada perangkat, lalu lanjutkan adapter Concat ARM64 dan pruning native dependency.
 ```
 
@@ -216,4 +216,16 @@ Run: Python validation #52878320794.
 Status: PASS.
 Evidence: source compile sukses; bridge JavaScript/media auth policy sukses; seluruh Python unit tests sukses, termasuk query token hanya untuk GET /v1/studio/media/download, penolakan token salah, dan penolakan pemakaian token query pada /v1/health.
 Residual: Android Media3 compile dan playback perangkat belum dinyatakan lulus.
+```
+
+
+### Koreksi mapper Media3 — kesesuaian dengan schema editing aktual
+
+```text
+Task ID: T4.2
+Perubahan: sumber trim memakai source_in_ms/source_out_ms dari engine.editing.py (bukan hanya nama field lama); track disabled dihormati; transisi, keyframe, transform non-default, gain/fade, rentang sumber yang tidak identik, dan ducking diarahkan ke backend fallback.
+Tes: trim source_in_ms; fallback transisi; fallback transform; URI authenticated.
+Status: IMPLEMENTED / VALIDATION PENDING.
+Commit: f7d3e6367959c766fc8add96e5f5a5214d794ec0; ccae160f4b0fe129e1177834eda045e067364c23; 730524add8de4d716390411115a09f07505b2393; 59c04ae1b88908883c1f8480ce7872c0408113c5.
+Risiko: CI run #52878802967; perangkat Android belum diuji.
 ```
