@@ -175,7 +175,7 @@ Perubahan/unit: StudioRepository mengambil komposisi dan aset persisten, membuat
 Status: IMPLEMENTED / CI PENDING.
 Commit Android terbaru: 1953d09c98856a357886c504501d6208595d1225; commit bridge/auth: a71e761e7983e8551f5142b49e1e23b1c999ddda; 671d3fdced1d4721cf42d0b5620cdbbc723c3cb3; 40c8bc374b89db0b52721e7660ced5fdfa832fe8; c44cec1d664e921fabc517054fa441cba80c1785; 9c03f7a04bf4c838d34417adc8b993d83acbebe6; ccaecbe8fcd1e382a70b49953ae16e0061a991d9; 3a8e2268521b6b6d2ee4baabc37a7d50c5702da6.
 File: engine/bridge.py; tests/test_bridge.py; LinuxRuntimeManager.kt; StudioRepository.kt; Media3StudioCompositionMapper.kt; StudioScreen.kt; android/app/build.gradle.kts; Media3TimelineMapperTest.kt.
-Validasi: #52877150224 dan #52877677657 menangkap dua error compile (nullable Uri.path dan parameter runtime belum dikirim); keduanya diperbaiki. Run Android #52878289741 berjalan setelah perbaikan parameter canvas dan URL helper. Python #52878320794 mengulang seluruh tes setelah koreksi fixture.
+Validasi: #52877150224 dan #52877677657 menangkap dua error compile (nullable Uri.path dan parameter runtime belum dikirim); keduanya diperbaiki. Run Android #52878289741 berjalan setelah perbaikan parameter canvas dan URL helper. Python #52878320794 **SUCCESS** setelah koreksi fixture; seluruh Python unit tests lulus.
 Risiko: playback nyata, lifecycle saat route/session berganti, dan performa device belum diuji. Token query hanya diterima pada satu endpoint read-only; server tidak mencatat URL request. Export final tetap backend/Concat sesuai batas dukungan.
 Langkah berikutnya: pastikan Android CI pass, uji playback pada perangkat, lalu lanjutkan adapter Concat ARM64 dan pruning native dependency.
 ```
@@ -205,4 +205,15 @@ Run gagal: Python #52878081772, hanya test_studio_media_download_accepts_query_t
 Perbaikan: commit 3f326585e7a53f8339b1ee58e3d5e19ba2e7905e mengubah fixture menjadi 12 byte.
 Validasi ulang: Python #52878320794.
 Tidak ada perubahan pada perilaku produksi dari koreksi fixture.
+```
+
+
+### Hasil validasi — bridge media query token
+
+```text
+Task ID: T4.2
+Run: Python validation #52878320794.
+Status: PASS.
+Evidence: source compile sukses; bridge JavaScript/media auth policy sukses; seluruh Python unit tests sukses, termasuk query token hanya untuk GET /v1/studio/media/download, penolakan token salah, dan penolakan pemakaian token query pada /v1/health.
+Residual: Android Media3 compile dan playback perangkat belum dinyatakan lulus.
 ```
