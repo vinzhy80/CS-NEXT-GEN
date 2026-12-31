@@ -86,7 +86,7 @@ object Media3StudioCompositionMapper {
                 val sourceStartMs = clip.optLong("source_in_ms", clip.optLong("source_start_ms", 0L))
                 val sourceOutMs = clip.optLong("source_out_ms", -1L)
                 if (sourceOutMs >= 0L && sourceOutMs - sourceStartMs != durationMs) {
-                    reasons += "Clip \$clipId memiliki rentang sumber yang tidak dapat dipetakan tanpa perubahan kecepatan."
+                    reasons += "Clip $clipId memiliki rentang sumber yang tidak dapat dipetakan tanpa perubahan kecepatan."
                     continue
                 }
                 val properties = clip.optJSONObject("properties") ?: JSONObject()
@@ -99,11 +99,11 @@ object Media3StudioCompositionMapper {
                     properties.optLong("fade_in_ms", 0L) > 0L ||
                     properties.optLong("fade_out_ms", 0L) > 0L
                 if (hasUnsupportedProperties || (clip.optJSONArray("keyframes")?.length() ?: 0) > 0) {
-                    reasons += "Clip \$clipId memiliki properti, keyframe, gain, atau fade yang memerlukan renderer CS."
+                    reasons += "Clip $clipId memiliki properti, keyframe, gain, atau fade yang memerlukan renderer CS."
                     continue
                 }
                 if (clip.optJSONObject("transition_in") != null || clip.optJSONObject("transition_out") != null) {
-                    reasons += "Clip \$clipId memiliki transisi yang memerlukan renderer CS."
+                    reasons += "Clip $clipId memiliki transisi yang memerlukan renderer CS."
                     continue
                 }
                 clips += Media3ClipPlan(
