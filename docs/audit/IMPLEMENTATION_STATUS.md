@@ -10,7 +10,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 ## Current source checkpoint
 
 - Latest Android source commit: `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
-- Exact-code Android source/JVM validation: [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) is queued. It includes Debian download redirect/size/SHA validation, runtime readiness selection, and the fix for an unresolved Kotlin `$tmp` test-string interpolation found in run #52869200003.
+- Exact-code Android source/JVM validation: [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) **PASS**. It includes Debian download final-URL/size/SHA validation, runtime readiness selection and JVM tests; the unresolved Kotlin `$tmp` test-string interpolation from run #52869200003 was corrected.
 - Last completed Android source/JVM PASS: [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. This pass predates the latest redirect/readiness changes.
 - No APK has been assembled from the current candidate source. Do not build one before the [product acceptance gate](PRODUCT_ACCEPTANCE_GATE.md) is accepted.
 
