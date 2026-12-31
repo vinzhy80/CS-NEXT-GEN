@@ -104,6 +104,19 @@ jobs:
           test -s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
           test -d android-native/app/src/main/java/uniffi
 
+      - name: Strip unneeded native symbols and measure payload
+        working-directory: upstream/Concat
+        run: |
+          set -euo pipefail
+          library=android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
+          strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          before=$(stat -c%s "$library")
+          "$strip" --strip-unneeded "$library"
+          after=$(stat -c%s "$library")
+          echo "Concat native library before strip: $before bytes"
+          echo "Concat native library after strip:  $after bytes"
+          test -s "$library"
+
       - name: Verify native binaries and prepare evidence
         working-directory: upstream/Concat
         run: |
@@ -149,6 +162,9 @@ jobs:
             "ffmpeg": "8.1.4",
             "apk_assembled": false,
             "device_execution_verified": false,
+            "native_strip": "llvm-strip --strip-unneeded",
+            "native_engine_bytes": $(stat -c%s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so),
+            "cxx_runtime_bytes": $(stat -c%s android-native/app/src/main/jniLibs/arm64-v8a/libc++_shared.so),
             "fake_engine_accepted": false
           }
           EOF
