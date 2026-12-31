@@ -402,6 +402,7 @@ private fun StudioSessionDetail(
                 assetCount = assets.size,
                 previewMedia = previewMedia,
                 previewUrl = previewUrl,
+                media3PreviewRuntime = media3PreviewRuntime,
                 onOpenPreview = { if (previewMedia != null) showPreviewDialog = true },
             )
             Row(
