@@ -9,8 +9,8 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 ## Current source checkpoint
 
-- Latest Android source commit: `7c7ce2f994b397c39a2f8dfcdc0202c4aaf41b9a`.
-- Exact-code Android source/JVM validation: [#52871191052](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871191052) is queued. The last completed PASS is [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) on `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
+- Latest Android source commit: `c715f5dc01f071b1122f563501629ab3a66b3a66` (Studio drag timeline sizing adjustment).
+- Exact-code Android source/JVM validation: [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) is in progress. The last completed PASS is [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) on `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
 - Last completed Android source/JVM PASS: [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. This pass predates the latest redirect/readiness changes.
 - No APK has been assembled from the current candidate source. Do not build one before the [product acceptance gate](PRODUCT_ACCEPTANCE_GATE.md) is accepted.
 
