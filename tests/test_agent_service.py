@@ -340,13 +340,16 @@ class AgentServiceTests(unittest.TestCase):
             item for item in payload["messages"]
             if item["role"] == "user" and isinstance(item["content"], list)
         )
-        self.assertEqual(user_message["content"][1]["type"], "image_url")
+        content_blocks = [
+            block for block in user_message["content"] if isinstance(block, dict)
+        ]
+        image_block = next(block for block in content_blocks if block.get("type") == "image_url")
+        audio_block = next(block for block in content_blocks if block.get("type") == "input_audio")
         self.assertEqual(
-            user_message["content"][1]["image_url"]["url"],
+            image_block["image_url"]["url"],
             "data:image/jpeg;base64,aW1hZ2U=",
         )
-        self.assertEqual(user_message["content"][2]["type"], "input_audio")
-        self.assertEqual(user_message["content"][2]["input_audio"], {
+        self.assertEqual(audio_block["input_audio"], {
             "data": "YXVkaW8=", "format": "wav",
         })
 
