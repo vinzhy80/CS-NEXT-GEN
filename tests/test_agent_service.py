@@ -340,6 +340,36 @@ class AgentServiceTests(unittest.TestCase):
             "data": "YXVkaW8=", "format": "wav",
         })
 
+    def test_agent_adapter_rejects_unverified_image_capability_without_text_fallback(self):
+        from engine.agent_service import HubModelAdapter
+
+        adapter = HubModelAdapter.__new__(HubModelAdapter)
+        adapter.cfg = {}
+        adapter.opener = None
+        adapter.mcp_tool_schemas = {
+            "mcp__cs__inspect_reference_media": {
+                "name": "mcp__cs__inspect_reference_media",
+                "description": "Inspect supplied reference media",
+                "parameters": {"type": "object", "properties": {}},
+            }
+        }
+        adapter.routes = [("openrouter", "text-only-model")]
+        adapter.provider = "openrouter"
+        adapter.model = "text-only-model"
+        adapter.key = "test-key"
+        messages = [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Inspect this reference."},
+                {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
+            ],
+        }]
+        with patch("engine.agent_service._provider_media_capabilities", return_value=(False, False)), \
+             patch("engine.llm_hub._post_json") as post:
+            with self.assertRaisesRegex(ValueError, "dukungan gambar multimodal terverifikasi"):
+                adapter(messages, [{"name": "mcp__cs__inspect_reference_media"}])
+        post.assert_not_called()
+
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
         opener = self._opener([
             _openai_reply(tool_name="csnext_workspace", arguments={
