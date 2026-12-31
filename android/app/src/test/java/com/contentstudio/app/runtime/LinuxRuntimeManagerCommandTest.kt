@@ -17,7 +17,7 @@ class LinuxRuntimeManagerCommandTest {
         assertTrue(command.contains("curl --fail --location --retry 3"))
         assertTrue(command.contains("chmod 0755"))
         assertTrue(command.contains("mv -f"))
-        assertTrue(command.contains("trap 'rm -f \"$tmp\"' EXIT"))
+        assertTrue(command.contains("trap 'rm -f \"\$tmp\"' EXIT"))
     }
 
     @Test
