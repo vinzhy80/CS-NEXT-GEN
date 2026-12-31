@@ -46,7 +46,7 @@ Do not copy Concat's app shell, project picker or branding. Its internal `projec
 
 ## Acceptance gates
 
-- [ ] Exact CS Concat engine spike builds for Android ARM64 and passes ELF/16 KB checks.
+- [x] Exact CS Concat engine spike builds for Android ARM64 and passes ELF/16 KB checks ([run #52868580801](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868580801)); **lightweight payload acceptance remains open** because the full native payload is ~100 MiB.
 - [ ] Native bridge loads on Android and reports `isFake == false`.
 - [ ] Workspace/Conversation to engine-project mapping is stable and private.
 - [ ] Real preview, playback, seek, trim, split, move, transitions/effects and export work with imported media.
@@ -66,3 +66,9 @@ A first real timeline interaction slice is now implemented in source:
 - Backend unit/bridge tests cover absolute positioning and reject boolean values masquerading as integer milliseconds.
 
 **Validation status:** source implementation only at this checkpoint. Python CI for the exact backend/test commit and Android Kotlin/JVM CI for the drag UI commit must pass before this slice is marked verified. Device-level touch accuracy, timeline scaling, overlap rendering, and gesture usability are still NOT VERIFIED. This does not close the professional-editor gate: playhead/seek, transport, zoom, clip thumbnails/waveforms, contextual inspector, transitions/effects and actual Concat/native preview/export integration remain open.
+
+## Latest direct timeline interaction evidence (2026-12-31)
+
+- Python backend/bridge behavior: [run #52871718935](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871718935) passed on exact commit `d47a795494fe79960aec34f402e3160cd003d2cb`; 699 tests passed, 1 skipped. This includes absolute clip positioning, preservation of neighbour timing and bridge dispatch coverage.
+- Android Compose timeline drag UI: [run #52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) passed on exact UI commit `c715f5dc01f071b1122f563501629ab3a66b3a66`; Kotlin compilation and JVM unit tests passed. No APK was assembled.
+- Timeline now has absolute-position drag dispatch, a proportional time scale with trailing runway, and original-position handling when clips overlap. This is a first functional slice, not a finished editor: touch precision and usability on the target phone are NOT VERIFIED; horizontal zoom/scroll, playhead/seek, transport, rich thumbnails/waveforms, live composition preview and final render parity remain open.
