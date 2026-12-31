@@ -260,6 +260,18 @@ class EditingProjectTests(unittest.TestCase):
         self.assertEqual([clip["id"] for clip in target_clips], [first_id])
         self.assertEqual(target_clips[0]["start_ms"], 2000)
 
+        # Absolute placement supports timeline drag/drop without shifting neighbours.
+        positioned = move_edit_clip(
+            ws, pr, edit_id, visual_two["id"], first_id, position_ms=7250,
+        )
+        positioned_clips = next(
+            track for track in positioned["data"]["tracks"] if track["id"] == visual_two["id"]
+        )["clips"]
+        self.assertEqual(positioned_clips[0]["start_ms"], 7250)
+        self.assertEqual(positioned_clips[0]["duration_ms"], 1000)
+        with self.assertRaisesRegex(WorkspaceError, "bilangan bulat"):
+            move_edit_clip(ws, pr, edit_id, visual_two["id"], first_id, position_ms=True)
+
     def test_track_flags_empty_track_and_locked_track(self):
         ws, pr = self.workspace["id"], self.project["id"]
         record = create_edit_project(ws, pr, "Tracks", self.timeline())
