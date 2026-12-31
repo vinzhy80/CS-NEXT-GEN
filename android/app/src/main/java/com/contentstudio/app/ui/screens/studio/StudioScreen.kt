@@ -47,6 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.DisposableEffect
+import androidx.media3.ui.PlayerView
+import com.contentstudio.app.runtime.media.Media3CompositionRuntime
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -188,6 +192,7 @@ private fun StudioSessionDetail(
     var previewUrl by remember { mutableStateOf("") }
     var showPreviewDialog by remember { mutableStateOf(false) }
     var previewingId by remember { mutableStateOf<String?>(null) }
+    var media3PreviewRuntime by remember(session.id) { mutableStateOf<Media3CompositionRuntime?>(null) }
     var clipEditorTarget by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
     var clipTitleInput by remember { mutableStateOf("") }
     var clipXInput by remember { mutableStateOf("0.5") }
@@ -252,6 +257,10 @@ private fun StudioSessionDetail(
                 error = e.message ?: "Detail Studio tidak dapat dimuat."
             }
         }
+    }
+
+    DisposableEffect(session.id) {
+        onDispose { media3PreviewRuntime?.close() }
     }
 
     LaunchedEffect(session.id) { refresh() }
@@ -500,18 +509,33 @@ private fun StudioSessionDetail(
                                     status = null
                                     error = null
                                     try {
-                                        val rendered = StudioRepository.renderStudioComposition(
-                                            session.id, compositionId, preview = true, previewDurationMs = 8_000L,
-                                        )
-                                        val assetId = rendered?.optJSONObject("output")?.optString("asset_id").orEmpty()
-                                        val latestAssets = StudioRepository.listStudioAssets(session.id)
-                                        assets = latestAssets
-                                        val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
-                                        if (previewAsset != null) {
-                                            openAssetPreview(previewAsset, showDialog = false)
-                                            status = "Preview siap ditampilkan di canvas."
+                                        val media3Plan = StudioRepository.media3StudioPreviewPlan(session.id, compositionId)
+                                        if (media3Plan.supported && media3Plan.plan != null) {
+                                            media3PreviewRuntime?.close()
+                                            val runtime = Media3CompositionRuntime(context)
+                                            runtime.preparePreview(media3Plan.plan)
+                                            runtime.player.playWhenReady = true
+                                            media3PreviewRuntime = runtime
+                                            previewMedia = null
+                                            previewUrl = ""
+                                            showPreviewDialog = false
+                                            status = "Preview lokal Media3 aktif."
                                         } else {
-                                            status = "Preview selesai dibuat, tetapi aset hasil tidak ditemukan."
+                                            val rendered = StudioRepository.renderStudioComposition(
+                                                session.id, compositionId, preview = true, previewDurationMs = 8_000L,
+                                            )
+                                            val assetId = rendered?.optJSONObject("output")?.optString("asset_id").orEmpty()
+                                            val latestAssets = StudioRepository.listStudioAssets(session.id)
+                                            assets = latestAssets
+                                            val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
+                                            if (previewAsset != null) {
+                                                media3PreviewRuntime?.close()
+                                                media3PreviewRuntime = null
+                                                openAssetPreview(previewAsset, showDialog = false)
+                                                status = "Preview backend aktif; Media3 fallback: " + media3Plan.reasons.take(2).joinToString("; ")
+                                            } else {
+                                                status = "Preview selesai dibuat, tetapi aset hasil tidak ditemukan."
+                                            }
                                         }
                                     } catch (e: Exception) {
                                         error = e.message ?: "Preview Studio gagal."
@@ -1234,6 +1258,7 @@ private fun StudioMediaPreviewStage(
     assetCount: Int,
     previewMedia: StudioMediaFile?,
     previewUrl: String,
+    media3PreviewRuntime: Media3CompositionRuntime?,
     onOpenPreview: () -> Unit,
 ) {
     val colors = StudioPalette.current
@@ -1269,7 +1294,18 @@ private fun StudioMediaPreviewStage(
                 .border(1.dp, Color(0xFF343942), RoundedCornerShape(13.dp))
                 .then(if (previewMedia != null && previewUrl.isNotBlank()) Modifier.clickable(onClick = onOpenPreview) else Modifier),
         ) {
-            if (previewMedia != null && previewUrl.isNotBlank()) {
+            if (media3PreviewRuntime != null) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            player = media3PreviewRuntime.player
+                            useController = true
+                        }
+                    },
+                    update = { it.player = media3PreviewRuntime.player },
+                )
+            } else if (previewMedia != null && previewUrl.isNotBlank()) {
                 StudioMediaThumbnail(
                     media = previewMedia,
                     fullUrl = previewUrl,
