@@ -272,3 +272,18 @@ Validasi dan bukti: perubahan telah dikomit ke main; Android source validation o
 Risiko/yang belum terverifikasi: belum ada uji fisik Media3 playback, pergantian route/session, dan keberhasilan fallback backend pada perangkat. Exception yang terjadi setelah playback mulai masih perlu dipantau melalui Player.Listener.
 Langkah berikutnya: verifikasi Android CI commit ini; lanjutkan penanganan lifecycle Player.Listener dan smoke test pada API 33/Snapdragon 870.
 ```
+
+
+### Catatan unit — T4.3 perbaikan kegagalan unit test URI Media3
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.3
+Temuan: 3 dari 193 JVM tests gagal pada Media3StudioCompositionMapper. Akar masalah: mapper memakai android.net.Uri, yang merupakan framework stub pada local JVM tests sehingga parsing gagal dan menyebabkan URI valid ditolak serta alasan fallback transisi tidak tercapai.
+Perbaikan: ganti parsing ke java.net.URI dan validasi query dengan URLDecoder; tetap membatasi file/content URI serta endpoint HTTP loopback 127.0.0.1:18950, path persis, tanpa user-info/fragment, dan satu nilai non-kosong untuk studio_id, asset_id, access_token.
+Status: FIX COMMITTED / CI PENDING.
+Commit: 17a51f0bb0cf2c0de0455696efe0f3861ec81be7.
+File: android/app/src/main/java/com/contentstudio/app/runtime/media/Media3StudioCompositionMapper.kt.
+Validasi sebelumnya: Android compile berhasil mencapai task test; 193 tests berjalan, 3 gagal. Ketiganya terkait parser URI yang sama. Hasil setelah perbaikan belum tersedia.
+Langkah berikutnya: verifikasi ulang 193 JVM tests, lalu lanjutkan coverage lifecycle/runtime dan integrasi editor.
+```
