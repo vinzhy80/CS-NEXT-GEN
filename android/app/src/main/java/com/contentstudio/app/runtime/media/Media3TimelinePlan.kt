@@ -1,6 +1,5 @@
 package com.contentstudio.app.runtime.media
 
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -70,6 +69,9 @@ object Media3TimelineMapper {
                 if (clip.timelineStartMs < cursorMs) {
                     exportReasons += "Track ${track.id} contains overlapping clips; split them into separate sequences."
                 }
+                if (track.kind == Media3TrackKind.VIDEO && clip.timelineStartMs > cursorMs) {
+                    exportReasons += "Video track gaps require the CS backend renderer."
+                }
                 val kindMatches = when (track.kind) {
                     Media3TrackKind.VIDEO -> clip.kind == Media3ClipKind.VIDEO || clip.kind == Media3ClipKind.IMAGE
                     Media3TrackKind.AUDIO -> clip.kind == Media3ClipKind.AUDIO
@@ -106,11 +108,7 @@ object Media3TimelineMapper {
     }
 
     private fun buildSequence(track: Media3TrackPlan): EditedMediaItemSequence {
-        val trackType = when (track.kind) {
-            Media3TrackKind.VIDEO -> C.TRACK_TYPE_VIDEO
-            Media3TrackKind.AUDIO -> C.TRACK_TYPE_AUDIO
-        }
-        val builder = EditedMediaItemSequence.Builder(setOf(trackType))
+        val builder = EditedMediaItemSequence.Builder()
         var cursorMs = 0L
 
         track.clips.sortedBy { it.timelineStartMs }.forEach { clip ->
