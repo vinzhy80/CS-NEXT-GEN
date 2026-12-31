@@ -138,3 +138,76 @@ class Media3TimelineMapperTest {
         assertTrue(report.exportReasons.any { it.contains("invalid timing") })
     }
 }
+
+
+class Media3StudioCompositionMapperTest {
+    @Test
+    fun mapsPersistedStudioVideoAndAudioTracksUsingStagedAssetUris() {
+        val assets = listOf(
+            org.json.JSONObject().put("id", "video-asset"),
+            org.json.JSONObject().put("id", "audio-asset"),
+        )
+        val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray()
+                .put(org.json.JSONObject()
+                    .put("id", "visual").put("track_type", "video")
+                    .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                        .put("id", "clip-v").put("clip_type", "video")
+                        .put("asset_id", "video-asset").put("start_ms", 0)
+                        .put("source_start_ms", 250).put("duration_ms", 4_000))))
+                .put(org.json.JSONObject()
+                    .put("id", "sound").put("track_type", "audio")
+                    .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                        .put("id", "clip-a").put("clip_type", "audio")
+                        .put("asset_id", "audio-asset").put("start_ms", 0)
+                        .put("duration_ms", 4_000)))),
+        ))
+
+        val result = Media3StudioCompositionMapper.map(
+            composition,
+            assets,
+            mapOf(
+                "video-asset" to "file:///data/user/0/app/files/video.mp4",
+                "audio-asset" to "content://app.studio/audio",
+            ),
+        )
+
+        assertTrue(result.supported)
+        assertTrue(result.reasons.isEmpty())
+        assertTrue(result.plan!!.tracks.size == 2)
+        assertTrue(result.plan.tracks.first().clips.first().sourceStartMs == 250L)
+    }
+
+    @Test
+    fun refusesProtectedRemoteAssetUrlUntilAuthenticatedLocalStagingExists() {
+        val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "visual").put("track_type", "video")
+                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                    .put("id", "clip").put("clip_type", "video")
+                    .put("asset_id", "asset-1").put("start_ms", 0)
+                    .put("duration_ms", 1_000)))),
+        ))
+        val result = Media3StudioCompositionMapper.map(
+            composition,
+            listOf(org.json.JSONObject().put("id", "asset-1")),
+            mapOf("asset-1" to "http://127.0.0.1:8765/protected/download"),
+        )
+
+        assertFalse(result.supported)
+        assertTrue(result.reasons.any { it.contains("URI lokal terautentikasi") })
+    }
+
+    @Test
+    fun rejectsMissingPersistedAssetsAndUnsupportedTextTracks() {
+        val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "captions").put("track_type", "text")
+                .put("clips", org.json.JSONArray())),
+        ))
+        val result = Media3StudioCompositionMapper.map(composition, emptyList(), emptyMap())
+
+        assertFalse(result.supported)
+        assertTrue(result.reasons.any { it.contains("renderer CS") })
+    }
+}
