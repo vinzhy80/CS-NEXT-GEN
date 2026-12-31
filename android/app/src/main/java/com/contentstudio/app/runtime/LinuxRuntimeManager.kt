@@ -1267,14 +1267,10 @@ object LinuxRuntimeManager {
 
     internal fun isBaseRuntimeInstalled(context: Context): Boolean {
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
-        if (RuntimeInstallState.hasMikaNativeRuntime(nativeDir)) {
-            return RuntimeInstallState.hasMikaDebianRuntime(
-                nativeDir,
-                File(context.noBackupFilesDir, "debian-runtime/rootfs"),
-            )
-        }
         val paths = BootstrapInstaller.getPaths(context)
-        return RuntimeInstallState.hasLegacyTermuxRuntime(
+        return RuntimeInstallState.hasUsableRuntime(
+            nativeLibraryDir = nativeDir,
+            rootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs"),
             bootstrapInstalled = BootstrapInstaller.isBootstrapInstalled(context),
             prefixDir = File(paths.prefixDir),
         )
