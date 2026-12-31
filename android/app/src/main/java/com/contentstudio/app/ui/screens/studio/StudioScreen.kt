@@ -259,7 +259,7 @@ private fun StudioSessionDetail(
         }
     }
 
-    DisposableEffect(session.id) {
+    DisposableEffect(media3PreviewRuntime) {
         onDispose { media3PreviewRuntime?.close() }
     }
 
