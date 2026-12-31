@@ -87,6 +87,23 @@ If the gates pass, implement a CS-owned adapter around the engine API. The adapt
 7. Keep all engine/MCP/API endpoints private to the app. Do not expose a third-party hosted engine API.
 8. Avoid bundling optional local AI models unless their runtime, memory, licence and device cost have been independently accepted. The engine should remain usable for ordinary editing without a local LLM.
 
+## API and data-model integration findings
+
+The engine API is deliberately project-folder based internally. The mobile `EditorApi` exposes a JSON request/reply method and a separate preview handle; the API contract includes `project.create/open/get/save`, `media.import/probe`, `edit.apply/undo/redo`, preview-frame requests, export jobs and job status/cancellation. The wire contract carries typed timeline commands, track/clip IDs and timing in seconds.
+
+This is compatible with CS only behind an adapter:
+- Derive a stable private engine folder from the owning Workspace + Conversation IDs. Store the mapping in CS-owned metadata. The engine's internal `project.*` API names must never become a user-facing Project entity or navigation item.
+- Keep CS media records and provenance authoritative. Import/copy only files whose source/rights state and storage policy allow it; map engine media paths back to CS asset IDs through a verified manifest.
+- Convert CS compositions/edits to the Concat document model in one versioned adapter. Do not maintain two competing editable timelines. Decide which representation is canonical before migrating user compositions.
+- The Rust `Api` is intentionally not thread-safe; transports serialize dispatch. The mobile wrapper serializes calls with a mutex, and requests block, so Kotlin must call it off the main thread with bounded execution/cancellation. Export runs asynchronously and reports events.
+- A preview handle owns a GPU device and audio stream; upstream documents one preview at a time. CS must close/detach it before opening another, and must release it on route change, backgrounding and process teardown.
+- The engine's API is also used by upstream CLI/MCP transports. CS should call the internal mobile API directly through its adapter, not expose Concat's general MCP/API as an externally reachable service.
+
+Relevant source:
+- [Concat API dispatcher](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-api/src/lib.rs)
+- [Wire command contract](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-api/src/wire.rs)
+- [Mobile API wrapper](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-mobile/src/api.rs)
+
 ## Required proof before adoption
 
 - [ ] Pin an upstream commit and produce a complete dependency/licence/SBOM inventory for the exact Android ARM64 build.
