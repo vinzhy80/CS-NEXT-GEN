@@ -211,3 +211,22 @@ class Media3StudioCompositionMapperTest {
         assertTrue(result.reasons.any { it.contains("renderer CS") })
     }
 }
+
+
+@Test
+fun acceptsOnlyAuthenticatedLoopbackStudioAssetDownloadUri() {
+    val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+        "tracks", org.json.JSONArray().put(org.json.JSONObject()
+            .put("id", "visual").put("track_type", "video")
+            .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "clip").put("clip_type", "video")
+                .put("asset_id", "asset-1").put("start_ms", 0)
+                .put("duration_ms", 1_000)))),
+    ))
+    val result = Media3StudioCompositionMapper.map(
+        composition,
+        listOf(org.json.JSONObject().put("id", "asset-1")),
+        mapOf("asset-1" to "http://127.0.0.1:18950/csnext/studio/sessions/s1/assets/asset-1/download?access_token=secret"),
+    )
+    assertTrue(result.supported)
+}
