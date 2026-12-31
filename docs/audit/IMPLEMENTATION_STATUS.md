@@ -47,9 +47,9 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 ### Lightweight Android media pipeline candidate
 
-- Media3 1.11.2 is the preferred lightweight candidate for a bounded Android-native editing spike: Apache 2.0, API 23+, MediaCodec hardware encode/decode and OpenGL effects. It supports multi-sequence compositions, image/audio/video inputs and asynchronous export.
+- Media3 1.4.1 is the preferred lightweight candidate for a bounded Android-native editing spike: Apache 2.0, API 23+, MediaCodec hardware encode/decode and OpenGL effects. Media3 1.11.2 was rejected for this app because its AARs require compileSdk 36 while CS is on compileSdk 34 / AGP 8.5.1. It supports multi-sequence compositions, image/audio/video inputs and asynchronous export.
 - It is **not** a complete NLE replacement: CompositionPlayer remains Experimental and currently has limited multi-video preview; Composition export does not support crossfades and outputs at most one video plus one audio track.
-- The detailed API/limitation matrix and acceptance gates are in [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md). Pinned 1.11.2 dependencies, a typed CS timeline mapper and a main-thread preview/export runtime wrapper are now in source; Android validation #52872483814 is in progress. The adapter is not yet wired into Studio or device-tested.
+- The detailed API/limitation matrix and acceptance gates are in [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md). Pinned 1.4.1 dependencies, a typed CS timeline mapper and a main-thread CompositionPlayer/Transformer wrapper are in source; exact Android validation [#52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) is in progress. The adapter is not yet wired into Studio or device-tested.
 - Concat is technically built for ARM64, but its ~100 MB uncompressed native payload and AGPL/Free Licence conditions mean the untrimmed mobile crate is not accepted as the base runtime. See [CONCAT_ENGINE_ADOPTION_REVIEW.md](CONCAT_ENGINE_ADOPTION_REVIEW.md).
 
 ### CS v2 source foundation and UI
