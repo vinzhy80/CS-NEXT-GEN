@@ -663,7 +663,8 @@ private fun StudioSessionDetail(
                             ) {
                                 var cursorMs = 0L
                                 clipItems.forEach { clip ->
-                                    val startMs = clip.optLong("start_ms").coerceAtLeast(cursorMs)
+                                    val originalStartMs = clip.optLong("start_ms").coerceAtLeast(0L)
+                                    val startMs = originalStartMs.coerceAtLeast(cursorMs)
                                     val gapMs = (startMs - cursorMs).coerceAtLeast(0L)
                                     if (gapMs > 0L) {
                                         Spacer(Modifier.weight((gapMs.toFloat() / timelineEnd).coerceAtLeast(0.001f)))
@@ -675,7 +676,7 @@ private fun StudioSessionDetail(
                                         modifier = Modifier.weight((durationMs.toFloat() / timelineEnd).coerceAtLeast(0.02f))
                                             .fillMaxHeight().padding(horizontal = 1.dp)
                                             .clip(RoundedCornerShape(4.dp)).background(colors.action)
-                                            .pointerInput(clipIdForDrag, startMs, timelineEnd, timelineWidthPx) {
+                                            .pointerInput(clipIdForDrag, originalStartMs, timelineEnd, timelineWidthPx) {
                                                 detectDragGestures(
                                                     onDragStart = { dragDeltaPx = 0f },
                                                     onDragCancel = { dragDeltaPx = 0f },
@@ -683,8 +684,8 @@ private fun StudioSessionDetail(
                                                         val width = timelineWidthPx
                                                         if (width > 0 && dragDeltaPx != 0f && !track.optBoolean("locked", false)) {
                                                             val deltaMs = (dragDeltaPx / width.toFloat() * timelineEnd).toLong()
-                                                            val targetStartMs = (startMs + deltaMs).coerceAtLeast(0L)
-                                                            if (targetStartMs != startMs && !studioBusy) {
+                                                            val targetStartMs = (originalStartMs + deltaMs).coerceAtLeast(0L)
+                                                            if (targetStartMs != originalStartMs && !studioBusy) {
                                                                 scope.launch {
                                                                     compositionActionBusy = true
                                                                     error = null
