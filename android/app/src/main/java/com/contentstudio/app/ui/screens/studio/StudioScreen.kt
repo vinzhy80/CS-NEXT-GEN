@@ -511,16 +511,28 @@ private fun StudioSessionDetail(
                                     error = null
                                     try {
                                         val media3Plan = StudioRepository.media3StudioPreviewPlan(session.id, compositionId)
+                                        media3PreviewRuntime = null
+                                        var media3FallbackReason = media3Plan.reasons.take(2).joinToString("; ")
+                                        var localPreviewStarted = false
                                         if (media3Plan.supported && media3Plan.plan != null) {
-                                            val runtime = Media3CompositionRuntime(context)
-                                            runtime.preparePreview(media3Plan.plan)
-                                            runtime.player.playWhenReady = true
-                                            media3PreviewRuntime = runtime
-                                            previewMedia = null
-                                            previewUrl = ""
-                                            showPreviewDialog = false
-                                            status = "Preview lokal Media3 aktif."
-                                        } else {
+                                            var runtime: Media3CompositionRuntime? = null
+                                            try {
+                                                runtime = Media3CompositionRuntime(context)
+                                                runtime.preparePreview(media3Plan.plan)
+                                                runtime.player.playWhenReady = true
+                                                media3PreviewRuntime = runtime
+                                                previewMedia = null
+                                                previewUrl = ""
+                                                showPreviewDialog = false
+                                                status = "Preview lokal Media3 aktif."
+                                                localPreviewStarted = true
+                                            } catch (mediaError: Exception) {
+                                                runtime?.close()
+                                                media3FallbackReason = mediaError.message
+                                                    ?: "Media3 tidak dapat memulai preview pada perangkat ini."
+                                            }
+                                        }
+                                        if (!localPreviewStarted) {
                                             val rendered = StudioRepository.renderStudioComposition(
                                                 session.id, compositionId, preview = true, previewDurationMs = 8_000L,
                                             )
@@ -529,9 +541,8 @@ private fun StudioSessionDetail(
                                             assets = latestAssets
                                             val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
                                             if (previewAsset != null) {
-                                                media3PreviewRuntime = null
                                                 openAssetPreview(previewAsset, showDialog = false)
-                                                status = "Preview backend aktif; Media3 fallback: " + media3Plan.reasons.take(2).joinToString("; ")
+                                                status = "Preview backend aktif; Media3 fallback: " + media3FallbackReason
                                             } else {
                                                 status = "Preview selesai dibuat, tetapi aset hasil tidak ditemukan."
                                             }
