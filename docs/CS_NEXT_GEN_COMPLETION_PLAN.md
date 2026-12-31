@@ -34,7 +34,7 @@ DONE tidak otomatis berarti PASS. Source/compile pass juga tidak otomatis berart
 |---|---|---|---|
 | **T4.1** Studio timeline zoom/scroll + compile | **PASS — SOURCE CI** | [Android run #52875895778](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52875895778) pada commit perbaikan `a5e4fefa934243720074038abf5559daf983b1ab`: job `compile` sukses; langkah Kotlin compile + JVM unit tests selesai sukses. | Pertahankan bukti; device acceptance tetap terbuka. |
 | **T4.2** Media3 adapter terbatas | **PARTIAL — MEDIA3 PREVIEW PATH + SCOPED BRIDGE AUTH IMPLEMENTED / CI PENDING** | Commit terbaru `d9c1b1c0bd6e7e748d2f2f9cc33532dd4353ab06` (dengan rangkaian implementasi `23e72f4`, `fb332c7`, `8ebe9f6`, `4b82e99`, `acbe33e`, `4e90287`) menambah mapper composition JSON + daftar aset persisten, resolver URI Media3, serta helper `studioAssetMediaUrl()` yang memakai `LinuxRuntimeManager.authenticatedMediaUrl()` untuk endpoint loopback Studio yang tepat. Tes menutup video+audio, asset ID hilang, track teks, URL remote asing, dan URL unduh Studio bertoken. | Sambungkan `Media3StudioCompositionMapper` ke pemuatan komposisi/asset Studio dan lifecycle `Media3CompositionRuntime`; jalankan CI (run #52877150224) lalu smoke test preview/export dan uji keamanan token. |
-| **T4.3** Pengurangan ukuran Concat | **SPIKE PASS / SIZE RISK OPEN** | [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) berhasil. `libconcat_mobile.so`: 95,617,408 → 79,593,600 bytes setelah strip (hemat ±16.7%); artefak ZIP 41,680,986 bytes. SHA-256 ZIP `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`; checksum file native lulus. | Spike ARM64 terbukti build dan strip; ukuran 79.6 MB masih terlalu besar untuk langsung diterima sebagai payload aplikasi ringan. Evaluasi pemangkasan fitur/dependency atau pemuatan engine terpisah sebelum integrasi produk. |
+| **T4.3** Pengurangan ukuran Concat | **SPIKE PASS / STRIPPED SIZE RISK OPEN** | [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) berhasil. `libconcat_mobile.so`: 95,617,408 → 79,593,600 bytes setelah strip; ditambah `libc++_shared.so` 9,236,352 bytes, total native 88,829,952 bytes. Artefak ZIP 41,680,986 bytes. SHA-256 ZIP `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`; checksum file native lulus. | Spike ARM64 terbukti build dan strip; native pair 88.8 MB masih terlalu besar untuk base APK ringan. Review Concat diperbarui pada `docs/audit/CONCAT_ENGINE_ADOPTION_REVIEW.md`; target eksperimen selanjutnya adalah pemangkasan `concat-speech`/whisper dan `concat-vision`/ONNX dengan CI real export, atau pemuatan engine terpisah setelah jalur lisensi/hosting aman. |
 | **T3.1** Kontrak payload referensi multimodal | PASS — PYTHON CI | [Python run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 passed, 1 skipped. | Pertahankan sebagai milestone; lanjutkan uji kualitas semantik provider dan alur Android end-to-end. |
 
 Antrean ini hanya memuat unit yang masih aktif atau menunggu bukti. Tugas yang selesai dipindahkan ke riwayat tugas selesai, bukan dihapus.
@@ -228,4 +228,19 @@ Tes: trim source_in_ms; fallback transisi; fallback transform; URI authenticated
 Status: IMPLEMENTED / VALIDATION PENDING.
 Commit: f7d3e6367959c766fc8add96e5f5a5214d794ec0; ccae160f4b0fe129e1177834eda045e067364c23; 730524add8de4d716390411115a09f07505b2393; 59c04ae1b88908883c1f8480ce7872c0408113c5.
 Risiko: CI run #52878802967; perangkat Android belum diuji.
+```
+
+
+### Catatan unit — T4.3 ukuran native Concat setelah strip
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.3
+Perubahan/unit: merekonsiliasi bukti ukuran strip terbaru pada review Concat dan peta aktif.
+Status: SPIKE PASS / LIGHTWEIGHT GATE OPEN.
+Run: #52872367691.
+Bukti: libconcat_mobile.so 79,593,600 bytes; libc++_shared.so 9,236,352 bytes; total 88,829,952 bytes; ZIP 41,680,986 bytes; SHA256 3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13.
+Commit review: 2f65e4402a1d69091dba511a88127fd11b918c70.
+Risiko: native pair masih besar untuk base APK; whisper.cpp dan ONNX Runtime merupakan target pruning yang teridentifikasi dari dependency graph. Belum ada trimmed build atau device benchmark.
+Langkah berikutnya: buat eksperimen pinned CS-only feature trim dan bandingkan ukuran serta fungsi editor sebelum memutuskan packaging.
 ```
