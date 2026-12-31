@@ -295,6 +295,51 @@ class AgentServiceTests(unittest.TestCase):
         self.assertEqual(decoded["text"], "coverage")
         self.assertIsNone(_decode_mcp_media_envelope(json.dumps({"__cs_mcp_content__": [{"type": "image", "mimeType": "text/plain", "data": "aGVsbG8="}]})))
 
+    def test_agent_adapter_forwards_reference_image_and_audio_to_provider_payload(self):
+        from engine.agent_service import HubModelAdapter
+
+        adapter = HubModelAdapter.__new__(HubModelAdapter)
+        adapter.cfg = {}
+        adapter.opener = None
+        adapter.mcp_tool_schemas = {
+            "mcp__cs__inspect_reference_media": {
+                "name": "mcp__cs__inspect_reference_media",
+                "description": "Inspect supplied reference media",
+                "parameters": {"type": "object", "properties": {}},
+            }
+        }
+        adapter.routes = [("openrouter", "test-multimodal-model")]
+        adapter.provider = "openrouter"
+        adapter.model = "test-multimodal-model"
+        adapter.key = "test-key"
+
+        messages = [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Inspect this reference."},
+                {"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="},
+                {"type": "audio", "mimeType": "audio/wav", "data": "YXVkaW8="},
+            ],
+        }]
+        with patch("engine.agent_service._provider_media_capabilities", return_value=(True, True)), \
+             patch("engine.llm_hub._endpoint", return_value=("https://provider.example.test/chat", {})), \
+             patch("engine.llm_hub._post_json", return_value={}) as post, \
+             patch("engine.llm_hub._parse_openai_response", return_value={"content": "inspected"}):
+            result = adapter(messages, [{"name": "mcp__cs__inspect_reference_media"}])
+
+        self.assertEqual(result, {"type": "final", "content": "inspected"})
+        payload = post.call_args.args[3]
+        user_message = next(item for item in payload["messages"] if item["role"] == "user")
+        self.assertEqual(user_message["content"][1]["type"], "image_url")
+        self.assertEqual(
+            user_message["content"][1]["image_url"]["url"],
+            "data:image/jpeg;base64,aW1hZ2U=",
+        )
+        self.assertEqual(user_message["content"][2]["type"], "input_audio")
+        self.assertEqual(user_message["content"][2]["input_audio"], {
+            "data": "YXVkaW8", "format": "wav",
+        })
+
     def test_agent_run_executes_allowlisted_tool_and_persists_result(self):
         opener = self._opener([
             _openai_reply(tool_name="csnext_workspace", arguments={
