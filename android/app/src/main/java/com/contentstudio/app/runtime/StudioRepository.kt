@@ -638,6 +638,14 @@ object StudioRepository {
             "/csnext/studio/sessions/${Uri.encode(studioId)}/assets/${Uri.encode(assetId)}/download"
         )
 
+    /**
+     * Media3 cannot attach the bridge Authorization header to every media request.
+     * Convert only the known Studio download endpoint to its short-lived-in-process
+     * loopback token URL; never expose arbitrary remote URLs to the editing engine.
+     */
+    suspend fun studioAssetMediaUrl(studioId: String, assetId: String): String =
+        LinuxRuntimeManager.authenticatedMediaUrl(studioAssetDownloadUrl(studioId, assetId))
+
     suspend fun studioAssetThumbnailUrl(studioId: String, assetId: String): String =
         StudioApiClient.absoluteUrl(
             "/csnext/studio/sessions/${Uri.encode(studioId)}/assets/${Uri.encode(assetId)}/thumb"
