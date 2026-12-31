@@ -29,7 +29,7 @@ object Media3StudioCompositionMapper {
         if (tracksJson == null) return Result(null, listOf("Composition tidak memiliki daftar tracks."))
 
         val knownAssets = assets.mapNotNull { asset ->
-            asset.optString("id").takeIf(String::isNotBlank)
+            asset.optString("id").takeIf { it.isNotBlank() }
         }.toSet()
         val tracks = mutableListOf<Media3TrackPlan>()
 
