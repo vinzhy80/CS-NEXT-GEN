@@ -237,12 +237,12 @@ Risiko: CI run #52878802967; perangkat Android belum diuji.
 Waktu: 2026-12-31 (Asia/Jakarta)
 Task ID: T4.3
 Perubahan/unit: merekonsiliasi bukti ukuran strip terbaru pada review Concat dan peta aktif.
-Status: SPIKE PASS / LIGHTWEIGHT GATE OPEN.
+Status: BASELINE SPIKE PASS / LIGHTWEIGHT TRIM EXPERIMENT RUNNING.
 Run: #52872367691.
 Bukti: libconcat_mobile.so 79,593,600 bytes; libc++_shared.so 9,236,352 bytes; total 88,829,952 bytes; ZIP 41,680,986 bytes; SHA256 3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13.
 Commit review: 2f65e4402a1d69091dba511a88127fd11b918c70.
 Risiko: native pair masih besar untuk base APK; whisper.cpp dan ONNX Runtime merupakan target pruning yang teridentifikasi dari dependency graph. Belum ada trimmed build atau device benchmark.
-Langkah berikutnya: buat eksperimen pinned CS-only feature trim dan bandingkan ukuran serta fungsi editor sebelum memutuskan packaging.
+Eksperimen pinned CS-only profile dimulai pada commit `7947c855b899b34c046e5ba5a5f50f45162d6c6f`; workflow awal gagal sebelum job karena YAML anchor terpotong, diperbaiki pada `5fa0db1c98ac4f78a80ac7a8b5193a1d2b3bc83f`. Run #52881020525 sedang membangun profile yang mengeluarkan whisper.cpp lokal, mempertahankan API Transcriber kompatibel dan mendelegasikan transkripsi ke backend CS. Python validation #52880883355 PASS.
 ```
 
 
@@ -253,7 +253,7 @@ Task ID: T4.2
 Run gagal: Android #52878965639.
 Temuan: dua fixture JSON untuk tes fallback transisi/transform tidak seimbang tanda kurung sehingga Kotlin test source gagal dikompilasi.
 Perbaikan: fixture dibangun bertahap (clip → track → composition) pada commit 47ce8a1592b5631d65c2881fa400ea34e06f78a8.
-Status: FIXED / REVALIDATION PENDING.
+Status: FIXED / REVALIDATION PASS (#52880342668).
 Validasi ulang: Android #52879433798.
 Risiko: CI masih berjalan; playback fisik belum diverifikasi.
 ```
@@ -298,4 +298,28 @@ Temuan: schema komposisi mengizinkan source_out_ms null. Android JSONObject.optL
 Perbaikan: source_out_ms kini dianggap tidak ditentukan bila key hilang atau JSON null; hanya angka non-null yang divalidasi terhadap source_in_ms + duration_ms. Test fixtures kini secara eksplisit mengirim JSON null dan assertion menampilkan alasan mapper bila gagal.
 Commit: 403f5f95f75962483b6b67afcda226c0410ffcf9; a14e72e070a46f50718546fa546631adb4061984.
 Status: FIXED / REVALIDATION PENDING.
+```
+
+
+### Hasil validasi — Media3 mapper + preview source
+
+```text
+Task ID: T4.2
+Android run: #52880342668 — SUCCESS.
+Evidence: Kotlin compile PASS; JVM unit tests 193/193 PASS, termasuk mapper persisted assets, source_out_ms null, token endpoint, transisi fallback dan transform fallback.
+Python bridge run: #52878320794 — SUCCESS; scoped query-token route tests pass.
+Status: SOURCE VALIDATION PASS.
+Belum: physical-device playback, token exposure/refresh, lifecycle and performance.
+```
+
+### Unit T4.3 — eksperimen Concat mobile profile
+
+```text
+Task ID: T4.3
+Perubahan: menambah scripts/prepare_concat_mobile_lite.py dan native/concat-lite/transcribe_stub.rs. Workflow Concat memodifikasi checkout upstream yang dipin, menjadikan whisper-rs optional, mengaktifkan stub kompatibel API untuk Android, dan memverifikasi dependency tree tidak menarik whisper-rs. Transkripsi lokal sengaja tidak dikompilasi; CS backend tetap pemilik transkripsi/Content Learning.
+Status: EXPERIMENT RUNNING.
+Workflow: #52881020525; commit workflow 5fa0db1c98ac4f78a80ac7a8b5193a1d2b3bc83f.
+Python validation: #52880883355 PASS.
+Risiko: belum ada bukti build Rust ARM64 atau pengurangan ukuran; fitur Transcriber lokal di Concat tidak tersedia pada profil CS mobile.
+Langkah berikutnya: perbaiki patch compile errors bila ada, ukur .so hasil strip, dan jalankan export smoke test sebelum mengadopsi profil.
 ```
