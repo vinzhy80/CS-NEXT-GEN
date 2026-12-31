@@ -33,6 +33,7 @@ Official sources:
 2. Transformer Composition export does not support audio/video crossfades yet.
 3. Transformer output is limited to at most one video track and one audio track; other track types are ignored.
 4. Every media item in a Composition needs an explicit duration. Track gaps and start offsets must be represented deliberately in the generated sequences.
+5. In the 1.5.1 API, sequence gaps are supported only for audio sequences. Video-track gaps must be rejected or represented by an explicit generated black/overlay image; the adapter will reject them and route to backend render. An initial audio gap may require Composition.Builder.experimentalSetForceAudioTrack(true).
 5. Transformer is annotated UnstableApi and is a single-application-thread object. Export is asynchronous, but callbacks and API calls must respect the configured Looper.
 6. Transformer resume is limited to a single sequence with continuous audio/video tracks, MP4 output and no speed-changing effects. CS still needs its own durable job record and safe retry semantics for more complex compositions.
 
