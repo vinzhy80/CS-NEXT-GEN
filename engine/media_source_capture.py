@@ -36,6 +36,7 @@ MAX_VIDEO_DURATION_SECONDS = 600
 MAX_SCENE_FRAMES = 8
 MAX_TOTAL_FRAMES = 12
 MAX_FRAME_EDGE = 768
+MAX_FRAME_BYTES = 350 * 1024
 MAX_AUDIO_BYTES = 4 * 1024 * 1024
 FFMPEG_ENV = "CSNEXT_FFMPEG"
 FFPROBE_ENV = "CSNEXT_FFPROBE"
@@ -285,6 +286,23 @@ def _import(
     )
 
 
+def _extract_bounded_frame(source_path: Path, frame_path: Path, timestamp: float) -> bool:
+    """Create a provider-sized JPEG frame, reducing dimensions/quality if needed."""
+    attempts = ((MAX_FRAME_EDGE, 8), (640, 10), (512, 12))
+    for edge, quality in attempts:
+        frame_path.unlink(missing_ok=True)
+        _run([
+            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
+            "-ss", f"{timestamp:.3f}", "-i", str(source_path),
+            "-frames:v", "1", "-vf", f"scale='min({edge},iw)':-2",
+            "-q:v", str(quality), str(frame_path),
+        ], timeout=45)
+        if frame_path.is_file() and 0 < frame_path.stat().st_size <= MAX_FRAME_BYTES:
+            return True
+    frame_path.unlink(missing_ok=True)
+    return False
+
+
 def _extract_video(
     workspace_id: str, project_id: str, source_path: Path, source_asset: dict[str, Any],
     probe: dict[str, Any], work_dir: Path, reference_id: str,
@@ -308,13 +326,7 @@ def _extract_video(
     frame_specs: list[tuple[float, Path, str]] = []
     for index, timestamp in enumerate(fixed_times):
         frame_path = fixed_dir / f"fixed-{index:02d}.jpg"
-        _run([
-            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
-            "-ss", f"{timestamp:.3f}", "-i", str(source_path),
-            "-frames:v", "1", "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2",
-            "-q:v", "8", str(frame_path),
-        ], timeout=45)
-        if frame_path.is_file() and frame_path.stat().st_size > 0:
+        if _extract_bounded_frame(source_path, frame_path, timestamp):
             frame_specs.append((timestamp, frame_path, "fixed_coverage"))
 
     # Detect every scene-change timestamp without creating an unbounded number of files.
@@ -341,13 +353,7 @@ def _extract_video(
     picks = picks[:min(MAX_SCENE_FRAMES, remaining)]
     for index, timestamp in enumerate(picks):
         frame_path = frame_dir / f"scene-{index:02d}.jpg"
-        _run([
-            _binary(FFMPEG_ENV, "ffmpeg"), "-hide_banner", "-loglevel", "error",
-            "-ss", f"{timestamp:.3f}", "-i", str(source_path),
-            "-frames:v", "1", "-vf", f"scale='min({MAX_FRAME_EDGE},iw)':-2",
-            "-q:v", "6", str(frame_path),
-        ], timeout=45)
-        if frame_path.is_file() and frame_path.stat().st_size > 0:
+        if _extract_bounded_frame(source_path, frame_path, timestamp):
             frame_specs.append((timestamp, frame_path, "scene_change"))
     frame_specs.sort(key=lambda item: item[0])
     covered_scene_count = sum(
