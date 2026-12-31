@@ -89,6 +89,18 @@ If the gates pass, implement a CS-owned adapter around the engine API. The adapt
 
 
 
+## CS native ARM64 spike result
+
+CS's isolated native build [#52868580801](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868580801) **PASSED** on upstream source commit `09ec953ff2f3f3659065399c3db1dceb04acd150` (CS workflow commit `fe2314276015ee4be89c9ae4a8afce9ceca05ac2`).
+
+- Artifact `cs-concat-engine-arm64-spike`, ID `18291120669`, ZIP size 44,456,501 bytes, ZIP SHA-256 `dcc1bd2b3a1e7ec404fddbbad9dabb353555e3daae2542aae81a10ef9333ca31`.
+- `libconcat_mobile.so`: 95,617,504 bytes (~91.2 MiB).
+- `libc++_shared.so`: 9,236,352 bytes (~8.8 MiB).
+- ELF AArch64 and 16 KB LOAD alignment checks passed for both libraries. SHA256SUMS verified. The only dynamic dependencies are Android platform libraries plus bundled `libc++_shared.so`; no Termux DT_NEEDED or RPATH/RUNPATH dependency.
+- UniFFI bindings generated successfully. No APK was assembled and no device execution was performed.
+
+This proves the upstream native engine can be built for CS's Android ARM64 target. It also exposes the lightweight-runtime concern: the two native libraries alone total about 100 MB uncompressed. Do not integrate this untrimmed build into the base APK before measuring stripped size and pruning optional speech/cutout modules or justifying their cost.
+
 ## Lightweight-runtime risk found in the dependency graph
 
 The upstream mobile crate is not a minimal timeline-only library. At the reviewed commit it unconditionally depends on concat-speech (which pulls whisper-rs/whisper.cpp), concat-host with gpu and cutout features, concat-render, concat-export, wgpu, and ONNX Runtime (ort). Model weights may be downloaded separately/on demand, but native code and its transitive build/runtime dependencies are still part of the mobile engine.
