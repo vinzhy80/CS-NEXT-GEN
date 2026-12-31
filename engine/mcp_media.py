@@ -23,7 +23,12 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
     coverage = inspection.get("coverage") if isinstance(inspection.get("coverage"), dict) else {}
     visual = coverage.get("visual") if isinstance(coverage.get("visual"), dict) else {}
     audio = coverage.get("audio") if isinstance(coverage.get("audio"), dict) else {}
-    source_type = str(reference.get("source_type", "")).casefold()
+    # The captured file's probed media type is authoritative for modality.
+    # A user-facing reference may still be labelled "website" or "article".
+    source_reference_type = str(reference.get("source_type", "")).casefold()
+    source_type = str(
+        inspection.get("source_asset_type") or source_reference_type
+    ).casefold()
     image_items: list[dict[str, Any]] = []
     preview_id = visual.get("preview_asset_id")
     if isinstance(preview_id, str):
@@ -51,7 +56,8 @@ def reference_media_content(workspace_id: str, project_id: str, reference_id: st
             "inspection_fingerprint": hashlib.sha256(
                 json.dumps(inspection, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
             ).hexdigest(),
-            "source_type": reference.get("source_type", ""),
+            "source_type": source_type,
+            "source_reference_type": source_reference_type,
             "inspection_state": inspection.get("state"),
             "semantic_analysis_state": inspection.get("semantic_analysis_state"),
             "duration_seconds": coverage.get("duration_seconds"),
