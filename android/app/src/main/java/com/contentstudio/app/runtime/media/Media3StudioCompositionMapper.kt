@@ -66,7 +66,7 @@ object Media3StudioCompositionMapper {
                     parsed.scheme == "http" &&
                         parsed.host == "127.0.0.1" &&
                         parsed.port == 18950 &&
-                        parsed.path.matches(Regex("^/csnext/studio/sessions/[^/]+/assets/[^/]+/download$")) &&
+                        parsed.path.orEmpty().matches(Regex("^/csnext/studio/sessions/[^/]+/assets/[^/]+/download$")) &&
                         parsed.getQueryParameter("access_token").isNullOrBlank().not()
                 } == true
                 if (!localUri && !authenticatedStudioUri) {
