@@ -130,6 +130,14 @@ Relevant source:
 - [Wire command contract](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-api/src/wire.rs)
 - [Mobile API wrapper](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/src/crates/concat-mobile/src/api.rs)
 
+
+
+## Decision after CS ARM64 build
+
+The native build is now proven, but the **full Concat mobile crate is not accepted as CS's base editing runtime**. The CS artifact is about 100 MB uncompressed for the native libraries alone, and the mobile dependency graph includes whisper-rs plus ONNX/vision components that are not required for every content deliverable. The default AGPL-3.0-or-later terms and the separate Free Licence conditions (including attribution and revenue eligibility) also need explicit clearance before distribution. Do not silently accept those conditions or embed the full library into the base APK.
+
+Keep Concat as a technical benchmark and possible trimmed-engine option. The lightweight Android-native alternative under evaluation is [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md): Media3 is Apache-2.0 and hardware accelerated, but its CompositionPlayer preview and crossfade limitations mean it is not a complete NLE replacement. The next step is a bounded Media3 spike and an honest feature-parity comparison, not a premature engine switch.
+
 ## Required proof before adoption
 
 - [ ] Pin an upstream commit and produce a complete dependency/licence/SBOM inventory for the exact Android ARM64 build.
