@@ -132,7 +132,7 @@ object Media3TimelineMapper {
                             .setEndPositionMs(sourceEndMs)
                             .build(),
                     )
-                    sourceEndMs * 1_000L
+                    clip.durationMs * 1_000L
                 }
             }
 
