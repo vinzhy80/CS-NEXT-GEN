@@ -13,7 +13,7 @@
 | T1 | Workspace + Conversation | P0 | SOURCE/CI VERIFIED · DEVICE OPEN | Uji persistensi, migrasi, pemulihan setelah restart, dan alur Android nyata. |
 | T2 | Runtime + agent orchestration | P0 | PARTIAL | Verifikasi provider/tool nyata, cancel/retry/recovery, serta Debian/PRoot di perangkat. |
 | T3 | Research + Content Learning multimodal | P1 | PYTHON CI PASS · END-TO-END OPEN | Uji kualitas provider nyata dan inspeksi media yang dipicu dari Conversation. |
-| T4 | Studio + editing profesional | P1 | **FAIL — ANDROID CI** | Perbaiki error Kotlin T4.1, lalu validasi ulang commit hasil perbaikan. |
+| T4 | Studio + editing profesional | P1 | **SOURCE CI PASS · MEDIA3 ADAPTER PARTIAL** | Lanjutkan staging aset Studio terautentikasi dan uji preview/export nyata; Concat tetap wajib dengan risiko ukuran terbuka. |
 | T5 | Perencanaan konten, produksi, media, aset | P1/P2 | PARTIAL | Buktikan alur brief sampai hasil ekspor dengan aset dan provenance yang terlacak. |
 | T6 | Render, QC, export, UX, performa, rilis | P1/P2/P3 | BLOCKED | Integrasi render/QC/export nyata dan tutup seluruh acceptance gate sebelum APK. |
 
@@ -32,8 +32,8 @@ DONE tidak otomatis berarti PASS. Source/compile pass juga tidak otomatis berart
 
 | Task ID | Status | Bukti terakhir | Langkah berikutnya |
 |---|---|---|---|
-| **T4.1** Studio timeline zoom/scroll + compile | **FIXED / VALIDATION PENDING** | [Android run #52874008963](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52874008963) gagal pada commit `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd`. Pemeriksaan source menemukan modifier `Modifier.width(...)` dipakai tanpa import `androidx.compose.foundation.layout.width`; import ditambahkan pada commit `a5e4fefa934243720074038abf5559daf983b1ab`. | Jalankan Android source validation pada commit perbaikan; pastikan error `width` dan error turunan `it` hilang. |
-| **T4.2** Media3 adapter terbatas | PARTIAL | Media3 1.4.1 dipilih untuk compileSdk 34; timeline gap dialihkan ke backend. [Run #52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) gagal; adapter belum terhubung ke aset Studio persisten. | Selesaikan T4.1, baca error run yang tepat, lalu integrasikan adapter ke aset persisten setelah compile lulus. |
+| **T4.1** Studio timeline zoom/scroll + compile | **PASS — SOURCE CI** | [Android run #52875895778](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52875895778) pada commit perbaikan `a5e4fefa934243720074038abf5559daf983b1ab`: job `compile` sukses; langkah Kotlin compile + JVM unit tests selesai sukses. | Pertahankan bukti; device acceptance tetap terbuka. |
+| **T4.2** Media3 adapter terbatas | **PARTIAL — SCHEMA MAPPER ADDED / VALIDATION PENDING** | Commit `23e72f4493a12ec6a5ab8370130d4a60c446d7ee` menambah mapper komposisi CS persisten → model Media3; `fb332c73234c46021e4a79a13e9e33a1b25137a3` mengeraskan parsing ID aset; `8ebe9f6da4d038e80c8c266182210ca59f75606e` menambah tes mapping. Mapper menolak URL bridge remote dan mewajibkan URI `file://`/`content://` hasil staging terautentikasi. | Implementasikan staging/cache aset dengan autentikasi bridge, sambungkan mapper ke runtime preview/export, lalu jalankan CI dan smoke test media. |
 | **T4.3** Pengurangan ukuran Concat | **SPIKE PASS / SIZE RISK OPEN** | [Run #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691) berhasil. `libconcat_mobile.so`: 95,617,408 → 79,593,600 bytes setelah strip (hemat ±16.7%); artefak ZIP 41,680,986 bytes. SHA-256 ZIP `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`; checksum file native lulus. | Spike ARM64 terbukti build dan strip; ukuran 79.6 MB masih terlalu besar untuk langsung diterima sebagai payload aplikasi ringan. Evaluasi pemangkasan fitur/dependency atau pemuatan engine terpisah sebelum integrasi produk. |
 | **T3.1** Kontrak payload referensi multimodal | PASS — PYTHON CI | [Python run #52872578037](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872578037), commit `7ac2893eb875da9a2cd21268395dc51e62c171a2`: 704 passed, 1 skipped. | Pertahankan sebagai milestone; lanjutkan uji kualitas semantik provider dan alur Android end-to-end. |
 
@@ -134,4 +134,33 @@ File berubah: tidak ada perubahan source pada unit pemeriksaan ini.
 Validasi dan bukti: workflow #52872367691 sukses; native lib 95,617,408 menjadi 79,593,600 bytes; checksum SHA-256 seluruh file native lulus; artefak 41,680,986 bytes.
 Risiko/yang belum terverifikasi: ukuran library tetap besar; belum ada integrasi app, smoke test di perangkat Android, atau validasi lisensi/dependency end-to-end.
 Langkah berikutnya: jangan bundel library ini ke APK sebelum ada strategi ukuran dan verifikasi runtime.
+```
+
+
+### Catatan unit — T4.1 validasi compile
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.1
+Perubahan/unit: validasi ulang source Android setelah import Modifier.width ditambahkan.
+Status: PASS — SOURCE CI.
+Commit yang divalidasi: a5e4fefa934243720074038abf5559daf983b1ab.
+File perubahan pada unit perbaikan: android/app/src/main/java/com/contentstudio/app/ui/screens/studio/StudioScreen.kt.
+Validasi dan bukti: Android workflow #52875895778; job compile SUCCESS; langkah "Compile Kotlin and run JVM unit tests (no APK assembly)" SUCCESS.
+Risiko/yang belum terverifikasi: belum ada uji perangkat fisik/emulator atau acceptance UI.
+Langkah berikutnya: lanjutkan integrasi aset Media3.
+```
+
+### Catatan unit — T4.2 pemetaan komposisi persisten
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.2
+Perubahan/unit: menambah adapter dari schema JSON composition + daftar aset Studio persisten ke Media3CompositionPlan, termasuk validasi jenis track/clip, asset ID, timing, dan URI lokal.
+Status: IMPLEMENTED / VALIDATION PENDING; bukan integrasi preview/export end-to-end.
+Commit: 23e72f4493a12ec6a5ab8370130d4a60c446d7ee; fb332c73234c46021e4a79a13e9e33a1b25137a3; 8ebe9f6da4d038e80c8c266182210ca59f75606e.
+File: android/app/src/main/java/com/contentstudio/app/runtime/media/Media3StudioCompositionMapper.kt; android/app/src/test/java/com/contentstudio/app/runtime/media/Media3TimelineMapperTest.kt.
+Validasi dan bukti: tiga tes ditambahkan untuk pemetaan video+audio, penolakan URL remote yang belum distaging, dan penolakan track teks; workflow source validation commit terbaru belum terkonfirmasi.
+Risiko/yang belum terverifikasi: Media3 tidak diberi URL bridge protected karena tidak memiliki autentikasi otomatis; authenticated asset staging/cache dan lifecycle file belum diimplementasikan. Overlay/track selain video/audio harus tetap dirender backend.
+Langkah berikutnya: bangun authenticated staging adapter dan hubungkan ke CompositionPlayer/Transformer; jalankan CI sebelum mengklaim PASS.
 ```
