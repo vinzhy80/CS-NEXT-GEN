@@ -62,6 +62,30 @@ class McpMediaTests(unittest.TestCase):
         self.assertEqual(delivery["audio"]["delivered_assets"], 1)
 
 
+    def test_actual_captured_media_type_overrides_generic_reference_label(self):
+        reference = {
+            "id": "reference-actual-video",
+            "source_type": "website",
+            "analysis": {
+                "media_inspection": {
+                    "state": "prepared_for_multimodal_agent",
+                    "source_asset_type": "video",
+                    "coverage": {
+                        "visual": {"frames": []},
+                        "audio": {"state": "no_audio_stream"},
+                    },
+                }
+            },
+        }
+        with patch("engine.mcp_media.get_reference", return_value=reference):
+            blocks = reference_media_content("workspace", "project", reference["id"])
+
+        manifest = json.loads(blocks[0]["text"])
+        self.assertEqual(manifest["source_type"], "video")
+        self.assertEqual(manifest["source_reference_type"], "website")
+        self.assertEqual(manifest["payload_delivery"]["visual"]["state"], "partial")
+        self.assertEqual(manifest["payload_delivery"]["overall_state"], "partial")
+
     def test_omitted_image_payload_is_explicitly_marked_partial(self):
         reference = {
             "id": "reference-2",
