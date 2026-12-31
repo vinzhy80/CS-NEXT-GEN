@@ -9,8 +9,8 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 ## Current source checkpoint
 
-- Latest Android source commit: `25e815a39beca0fe320a55195d83803d94db1a44` (Media3 timeline adapter duration correction).
-- Exact-code Android source/JVM validation: [#52872483814](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872483814) is in progress. The last completed PASS remains [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) on `c715f5dc01f071b1122f563501629ab3a66b3a66`.
+- Latest Android source commit: `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd` (restored Compose compiler 1.5.14 after an invalid 1.4.14 dependency caused CI resolution failure).
+- Exact-code Android source/JVM validation after the correction is queued. The last completed PASS remains [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) on `c715f5dc01f071b1122f563501629ab3a66b3a66`.
 - Last completed Android source/JVM PASS: [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. This pass predates the latest redirect/readiness changes.
 - No APK has been assembled from the current candidate source. Do not build one before the [product acceptance gate](PRODUCT_ACCEPTANCE_GATE.md) is accepted.
 
@@ -49,7 +49,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 - Media3 1.4.1 is the preferred lightweight candidate for a bounded Android-native editing spike: Apache 2.0, API 23+, MediaCodec hardware encode/decode and OpenGL effects. Media3 1.11.2 was rejected for this app because its AARs require compileSdk 36 while CS is on compileSdk 34 / AGP 8.5.1. It supports multi-sequence compositions, image/audio/video inputs and asynchronous export.
 - It is **not** a complete NLE replacement: CompositionPlayer remains Experimental and currently has limited multi-video preview; Composition export does not support crossfades and outputs at most one video plus one audio track.
-- The detailed API/limitation matrix and acceptance gates are in [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md). Pinned 1.4.1 dependencies, a typed CS timeline mapper and a main-thread CompositionPlayer/Transformer wrapper are in source; exact Android validation [#52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) is in progress. The adapter is not yet wired into Studio or device-tested.
+- The detailed API/limitation matrix and acceptance gates are in [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md). Pinned 1.4.1 dependencies, a typed CS timeline mapper and a main-thread CompositionPlayer/Transformer wrapper are in source; Media3 1.4.1 passed AAR metadata resolution on compileSdk 34; [#52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520) then failed because the Compose compiler extension had been changed to nonexistent `1.4.14`. Restored the known-good `1.5.14` in `7251a2461cfa54994b8c9b8da7d3cdd19cd05ebd`; exact-code rerun is queued. The adapter is not yet wired into Studio or device-tested.
 - Concat is technically built for ARM64, but its ~100 MB uncompressed native payload and AGPL/Free Licence conditions mean the untrimmed mobile crate is not accepted as the base runtime. See [CONCAT_ENGINE_ADOPTION_REVIEW.md](CONCAT_ENGINE_ADOPTION_REVIEW.md).
 
 ### CS v2 source foundation and UI
