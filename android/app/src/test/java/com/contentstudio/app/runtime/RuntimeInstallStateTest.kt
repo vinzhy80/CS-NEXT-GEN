@@ -74,6 +74,34 @@ class RuntimeInstallStateTest {
     }
 
     @Test
+    fun bundledMikaLibrariesDoNotHideReadyTermuxFallback() = withTempDir { root ->
+        val nativeDir = File(root, "lib")
+        val rootfs = File(root, "rootfs")
+        val prefix = File(root, "prefix")
+        installMikaLibraries(nativeDir)
+        executable(prefix, "bin/node")
+        executable(prefix, "bin/python3")
+        executable(prefix, "lib/node_modules/npm/bin/npm-cli.js")
+
+        assertTrue(
+            RuntimeInstallState.hasUsableRuntime(
+                nativeLibraryDir = nativeDir,
+                rootfs = rootfs,
+                bootstrapInstalled = true,
+                prefixDir = prefix,
+            ),
+        )
+        assertFalse(
+            RuntimeInstallState.hasUsableRuntime(
+                nativeLibraryDir = nativeDir,
+                rootfs = rootfs,
+                bootstrapInstalled = false,
+                prefixDir = prefix,
+            ),
+        )
+    }
+
+    @Test
     fun legacyTermuxRuntimeRequiresBootstrapAndNodePythonAndNpm() = withTempDir { root ->
         val prefix = File(root, "prefix")
         executable(prefix, "bin/node")
