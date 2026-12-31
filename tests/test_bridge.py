@@ -287,6 +287,64 @@ class BridgeTests(unittest.TestCase):
         verified = get_workspace_asset(workspace["id"], asset["id"], verify_file=True)
         self.assertEqual(verified["sha256"], hashlib.sha256(payload).hexdigest())
 
+    def test_studio_media_download_accepts_query_token_only_on_scoped_read_route(self):
+        from io import BytesIO
+
+        query = urlencode({"studio_id": "studio-1", "asset_id": "asset-1"})
+        with patch("engine.bridge.studio_domain.open_studio_asset_stream",
+                   return_value=(BytesIO(b"studio-media"), {
+                       "file_name": "clip.mp4", "mime_type": "video/mp4",
+                       "size_bytes": 11,
+                   })):
+            request = Request(
+                self.base + "/v1/studio/media/download?" + query,
+                method="GET",
+            )
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(request, timeout=3)
+            self.assertEqual(denied.exception.code, 401)
+
+            scoped = urlencode({
+                "studio_id": "studio-1", "asset_id": "asset-1",
+                "access_token": self.token,
+            })
+            request = Request(
+                self.base + "/v1/studio/media/download?" + scoped,
+                method="GET",
+            )
+            with urlopen(request, timeout=3) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), "video/mp4")
+                self.assertEqual(response.read(), b"studio-media")
+
+            request = Request(
+                self.base + "/v1/health?" + urlencode({"access_token": self.token}),
+                method="GET",
+            )
+            with self.assertRaises(HTTPError) as out_of_scope:
+                urlopen(request, timeout=3)
+            self.assertEqual(out_of_scope.exception.code, 401)
+
+    def test_studio_media_download_rejects_wrong_query_token(self):
+        from io import BytesIO
+
+        query = urlencode({
+            "studio_id": "studio-1", "asset_id": "asset-1",
+            "access_token": "not-the-bridge-token",
+        })
+        with patch("engine.bridge.studio_domain.open_studio_asset_stream",
+                   return_value=(BytesIO(b"unused"), {
+                       "file_name": "clip.mp4", "mime_type": "video/mp4",
+                       "size_bytes": 6,
+                   })):
+            request = Request(
+                self.base + "/v1/studio/media/download?" + query,
+                method="GET",
+            )
+            with self.assertRaises(HTTPError) as denied:
+                urlopen(request, timeout=3)
+            self.assertEqual(denied.exception.code, 401)
+
     def test_requires_bearer_token(self):
         status, payload = self.request({"action": "workspace.list", "input": {}})
         self.assertEqual(status, 401)
