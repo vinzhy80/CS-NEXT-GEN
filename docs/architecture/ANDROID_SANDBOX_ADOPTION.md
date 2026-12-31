@@ -63,3 +63,12 @@ Reference source commit: `b524369f11a7f215c864af778e7ebbad8d71a4cd` (Mika main, 
 ## Concat source review (2026-12-31)
 
 The candidate was inspected directly at upstream commit `09ec953ff2f3f3659065399c3db1dceb04acd150` (workspace version 0.2.15). The Android Kotlin/Compose shell calls a Rust `concat-mobile` cdylib through UniFFI; the crate itself explicitly describes this mobile path as a spike. Its debug build can fall back to `FakeEngineBridge`, whose preview/export are not real editing. CS must require the native bridge and prove `isFake == false` before accepting any result. The Free Licence 1.0 has a defined under-US$100,000 revenue condition, mandatory Powered By Concat attribution, no standalone engine/toolkit/API offering, and third-party obligations; the AGPL/commercial paths and FFmpeg/MPL/GPL/model/codec obligations remain distinct. A detailed source, licence, integration and device-test review is recorded in [CONCAT_ENGINE_ADOPTION_REVIEW.md](../audit/CONCAT_ENGINE_ADOPTION_REVIEW.md). Recommendation: bounded ARM64 technical spike only; no wholesale app/UI adoption and no distribution approval.
+
+
+## Debian rootfs v3 build checkpoint (2026-12-31)
+
+- Candidate rootfs v3 build [#52866756104](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866756104) **PASSED** on exact commit `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. Artifact ID `18289870000`, ZIP SHA-256 `08dc0ab4c4a721da6891c373c021e6e95a47c28c60618ab75c9063d5b581027f`; rootfs archive 286,378,474 bytes, expanded 807,836,514 bytes, SHA-256 `b56d9329e26e55d03c0f771a0d82d78f634d5e45fb895d37a79d5a2bfa27a6c6`.
+- The candidate includes yt-dlp `2026.12.12` plus its pinned source archive and checksum file. CI smoke checks passed for native ARM64 Python, pip, Git, Node, FFmpeg/ffprobe, yt-dlp, authenticated Node Bridge and Python Agent Hub. Package inventory: 346 binary packages / 241 Debian source-package versions.
+- Android source/JVM validation [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) **PASSED** on the same exact commit. It did not assemble an APK or execute on a physical device.
+- The Android installer still points at the older unpublished v2 release URL and pins. Do not switch it to v3 or publish a release until the exact v3 package/source/notice inventory and codec/patent review are complete. Redistribution remains NOT CLEARED; device runtime acceptance remains NOT VERIFIED.
+- Detailed exact-artifact review is tracked in [DEBIAN_ROOTFS_LICENSE_REVIEW.md](../audit/DEBIAN_ROOTFS_LICENSE_REVIEW.md).
