@@ -210,11 +210,10 @@ class Media3StudioCompositionMapperTest {
         assertFalse(result.supported)
         assertTrue(result.reasons.any { it.contains("renderer CS") })
     }
-}
 
 
-@Test
-fun acceptsOnlyAuthenticatedLoopbackStudioAssetDownloadUri() {
+    @Test
+    fun acceptsOnlyAuthenticatedLoopbackStudioAssetDownloadUri() {
     val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
         "tracks", org.json.JSONArray().put(org.json.JSONObject()
             .put("id", "visual").put("track_type", "video")
@@ -229,4 +228,23 @@ fun acceptsOnlyAuthenticatedLoopbackStudioAssetDownloadUri() {
         mapOf("asset-1" to "http://127.0.0.1:18950/v1/studio/media/download?studio_id=s1&asset_id=asset-1&access_token=secret"),
     )
     assertTrue(result.supported)
+}
+
+    @Test
+    fun rejectsStudioDownloadUriWithoutQueryToken() {
+        val composition = org.json.JSONObject().put("data", org.json.JSONObject().put(
+            "tracks", org.json.JSONArray().put(org.json.JSONObject()
+                .put("id", "visual").put("track_type", "video")
+                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
+                    .put("id", "clip").put("clip_type", "video")
+                    .put("asset_id", "asset-1").put("start_ms", 0)
+                    .put("duration_ms", 1_000)))),
+        ))
+        val result = Media3StudioCompositionMapper.map(
+            composition,
+            listOf(org.json.JSONObject().put("id", "asset-1")),
+            mapOf("asset-1" to "http://127.0.0.1:18950/v1/studio/media/download?studio_id=s1&asset_id=asset-1"),
+        )
+        assertFalse(result.supported)
+    }
 }
