@@ -14,7 +14,7 @@ The gate may change to `status: ACCEPTED` only after every required criterion be
 - [ ] Multimodal reference analysis forwards and evaluates image/video/audio evidence in the active Android agent path; no transcript-only or text-placeholder acceptance.
 - [ ] Research and Content Learning remain backend capabilities and produce traceable evidence/transferable creative techniques in the relevant Conversation.
 - [ ] Media acquisition/import, provenance/rights, asset lifecycle and content-production orchestration pass end-to-end tests.
-- [ ] Studio provides the approved professional editing capabilities required by the product, with real backend parity; composition preview is not misrepresented as a live editor canvas.
+- [ ] Studio provides the approved professional editing capabilities required by the product, with real backend parity; composition preview is not misrepresented as a live editor canvas. See [STUDIO_UI_GAP_REVIEW.md](STUDIO_UI_GAP_REVIEW.md) for current editor deficiencies and replacement gates.
 - [ ] Actual render, QC and export validate produced files, survive failure/restart and preserve provenance.
 - [ ] PRoot Android ARM64 executable and all non-platform dependencies build reproducibly, pass ELF checks, have a matching source/licence bundle, and do not depend on the Termux app or Termux prefix.
 - [ ] Debian rootfs download, checksum verification, traversal-safe extraction, app-private staging, PRoot launch, required bind mounts, DNS/TLS and process cleanup pass.
