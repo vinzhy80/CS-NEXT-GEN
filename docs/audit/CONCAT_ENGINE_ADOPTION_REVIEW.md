@@ -170,3 +170,14 @@ Measured ARM64 native payload from the successful job log:
 - Uploaded evidence artifact: 44,456,501 bytes compressed; artifact ID `18291120669`; SHA-256 `dcc1bd2b3a1e7ec404fddbbad9dabb353555e3daae2542aae81a10ef9333ca31`.
 
 **Decision update:** the full upstream mobile crate is not yet acceptable as CS's lightweight base editor. Do not copy its native payload into the APK. First investigate a CS-specific minimal engine build that excludes on-device speech/transcription and cutout/model inference while retaining timeline, preview, media and export. Compare the resulting binary, startup/RAM and functionality against the full build. If the source/API cannot be safely trimmed without maintaining a fragile fork, keep Concat as a non-shipping research candidate and implement a smaller CS-owned adapter around the necessary editing crates instead. This size measurement strengthens, rather than closes, the dependency-weight gate above.
+
+## Dependency-level trimming analysis (2026-12-31)
+
+The pinned upstream manifests show that simply disabling a top-level feature is insufficient:
+- `concat-mobile` unconditionally depends on `concat-api`, `concat-host` with `gpu`, `concat-doc`, `concat-export`, `concat-media`, `concat-render`, and `concat-speech`.
+- `concat-api` also depends unconditionally on `concat-speech` for transcription endpoints.
+- `concat-host` unconditionally enables `concat-vision/infer` for cutout/model execution.
+- `concat-export` also depends unconditionally on `concat-vision` for mask/cutout processing.
+- `concat-speech` pulls in `whisper-rs` unconditionally; ONNX-backed speech features are additional optional dependencies.
+
+A lightweight CS build therefore needs more than omitting the speech API at the UniFFI layer. The viable options are (A) maintain a narrow upstream patch that feature-gates speech and vision across API/host/export, or (B) create a CS-owned UniFFI facade over the lower-level timeline/document/media/render/effects crates and omit host/API/speech/vision. Option B reduces fork surface but requires implementing and testing CS's preview, render, job, media and lifecycle adapter. No size reduction is claimed until a second ARM64 build and dependency/feature inventory prove it. Do not integrate the current ~100 MiB full mobile artifact.
