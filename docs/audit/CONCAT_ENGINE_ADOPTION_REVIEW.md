@@ -103,11 +103,15 @@ This proves the upstream native engine can be built for CS's Android ARM64 targe
 
 ## Lightweight-runtime risk found in the dependency graph
 
-The upstream mobile crate is not a minimal timeline-only library. At the reviewed commit it unconditionally depends on concat-speech (which pulls whisper-rs/whisper.cpp), concat-host with gpu and cutout features, concat-render, concat-export, wgpu, and ONNX Runtime (ort). Model weights may be downloaded separately/on demand, but native code and its transitive build/runtime dependencies are still part of the mobile engine.
+The upstream mobile crate is not a minimal timeline-only library. At the reviewed commit it unconditionally depends on concat-speech (which pulls whisper-rs/whisper.cpp), concat-host with gpu rendering, concat-vision inference (which pulls ONNX Runtime/ort), concat-render, concat-export, wgpu, and ONNX Runtime. Model weights may be downloaded separately/on demand, but native code and its transitive build/runtime dependencies are still part of the mobile engine.
+
+
+
+Dependency detail: in the reviewed commit, concat-mobile and concat-api both depend on concat-speech (whisper-rs); concat-host enables gpu and depends on concat-vision with inference enabled, which pulls ort. There is no simple existing 'cutout' feature switch in this dependency graph. Pruning speech/vision requires coordinated feature-gating in both API/mobile crates and the host's vision modules, followed by new compile and behavior tests.
 
 For CS, the essential first slice is timeline editing, preview, audio/video/image tracks, transitions/effects and export. On-device transcription and AI cutout are optional capabilities and must not be forced into the base editor runtime. Before adoption:
 - Measure each generated ARM64 .so and the total APK/native payload from the CS spike.
-- If speech/cutout modules materially inflate native size, startup, RAM or build time, create a pinned CS-specific trimmed adapter/fork that feature-gates concat-speech and cutout/ort while retaining the GPU renderer.
+- If speech/cutout modules materially inflate native size, startup, RAM or build time, create a pinned CS-specific trimmed adapter/fork that makes concat-speech and concat-vision/ort optional and gates their API call sites while retaining the GPU renderer.
 - Keep narration, transcription, subtitle generation and visual segmentation optional and driven by the requested deliverable; do not download local models at first launch.
 - Preserve the LGPL-only FFmpeg build and re-run the source/licence audit after any feature pruning.
 
