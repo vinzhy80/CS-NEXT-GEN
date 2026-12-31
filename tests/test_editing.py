@@ -261,14 +261,20 @@ class EditingProjectTests(unittest.TestCase):
         self.assertEqual(target_clips[0]["start_ms"], 2000)
 
         # Absolute placement supports timeline drag/drop without shifting neighbours.
+        with_second = move_edit_clip(
+            ws, pr, edit_id, visual["id"], second_id,
+            target_track_id=visual_two["id"], position_ms=4000,
+        )
+        self.assertEqual(len(with_second["data"]["tracks"][0]["clips"]), 0)
         positioned = move_edit_clip(
             ws, pr, edit_id, visual_two["id"], first_id, position_ms=7250,
         )
         positioned_clips = next(
             track for track in positioned["data"]["tracks"] if track["id"] == visual_two["id"]
         )["clips"]
-        self.assertEqual(positioned_clips[0]["start_ms"], 7250)
-        self.assertEqual(positioned_clips[0]["duration_ms"], 1000)
+        starts = {clip["id"]: clip["start_ms"] for clip in positioned_clips}
+        self.assertEqual(starts, {second_id: 4000, first_id: 7250})
+        self.assertEqual(next(clip for clip in positioned_clips if clip["id"] == first_id)["duration_ms"], 1000)
         with self.assertRaisesRegex(WorkspaceError, "bilangan bulat"):
             move_edit_clip(ws, pr, edit_id, visual_two["id"], first_id, position_ms=True)
 
