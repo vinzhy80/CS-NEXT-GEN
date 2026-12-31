@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-12-31):** Concat is rejected as the CS-NEXT-GEN editing-engine target. Do not add, update or package the Concat submodule/native engine. The replacement candidate and acceptance gates are documented in [ENGINE_REPLACEMENT_DECISION.md](../architecture/ENGINE_REPLACEMENT_DECISION.md).
+
 # Concat editing-engine adoption review
 
 **Status: PROMISING ENGINE CANDIDATE; NOT YET APPROVED FOR INTEGRATION OR REDISTRIBUTION.**  

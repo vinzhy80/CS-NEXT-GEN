@@ -1,3 +1,5 @@
+> **SUPERSEDED AS FINAL-EDITOR DECISION (2026-12-31):** Media3 1.4.1 is not accepted as the final NLE/editor engine. Its Transformer APIs may still be evaluated as Android-native codec/export primitives, but do not treat this spike as the target editor. See [ENGINE_REPLACEMENT_DECISION.md](../architecture/ENGINE_REPLACEMENT_DECISION.md).
+
 # Media3 Editing Engine Adoption Review
 
 **Reviewed:** 2026-12-31  

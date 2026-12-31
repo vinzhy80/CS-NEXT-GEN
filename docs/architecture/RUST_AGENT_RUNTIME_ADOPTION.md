@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-12-31):** This Rust/Rig adoption proposal is no longer the target architecture. Do not implement Rig, Tokio or rmcp from this document. Follow [ENGINE_REPLACEMENT_DECISION.md](ENGINE_REPLACEMENT_DECISION.md) and [AGENT_RUNTIME.md](AGENT_RUNTIME.md).
+
 # Rust Agent Runtime Adoption
 
 Date: 2026-12-31 (Asia/Jakarta)

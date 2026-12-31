@@ -72,7 +72,7 @@
 
 ## Current interaction model — overrides historical UI notes
 
-- Treat docs/architecture/PRODUCT_CONSTITUTION.md as the authoritative current product target. The 2026-12-31 navigation and Concat decision in section 8.2 supersedes the older bottom-navigation note in section 8.1.
+- Treat docs/architecture/PRODUCT_CONSTITUTION.md as the authoritative current product target. The 2026-12-31 navigation and engine-replacement decision supersede older UI and engine notes. Follow docs/architecture/ENGINE_REPLACEMENT_DECISION.md.
 - Primary navigation is a collapsible left-side drawer: Beranda, Workspace, contextual Studio, Galeri and Pengaturan. Do not retain bottom navigation as a competing primary navigation.
 - Beranda is the product home with a readable integrated assistant conversation surface, active Workspace context, useful recent work/continuation and relevant content previews. Chat is not a separate top-level destination.
 - Workspace owns its durable Conversation, DNA, references, context and production artifacts. Conversation is embedded in its Workspace; never create a duplicate Project destination or split Conversation into an unrelated chat.
@@ -81,5 +81,5 @@
 - Research and Content Learning are backend capabilities, not standalone frontend pages.
 - Build a fresh CS-NEXT-GEN mobile creative workspace. Do not restore old CS UI or treat previous CS-NEXT-GEN UI as the target. Historical implementations are regression evidence and possible reusable capabilities only.
 - Keep production intent-led and flexible; optional stages must not become mandatory steps.
-- Concat is only a candidate editing engine. Integrate selectively behind a CS-owned adapter only after source/dependency/license/patent review, real Android ARM64 build, resource/performance validation and security/API review. Never replace CS product identity, Workspace, Conversation, DNA, research/learning or orchestration with Concat. A fake bridge or demo is not engine acceptance.
+- FilmCraft for Android is the leading full-editor research candidate, not an approved dependency. Run its Rust engine as an isolated Android ARM64 proof-of-concept behind a CS-owned adapter; do not reuse its app shell or UI. Media3 may be evaluated as a native codec/export primitive, not treated as a complete NLE. Follow the engine replacement decision and require real device tests, resource measurements and licence review before adoption.
 - No APK build until every item in docs/audit/PRODUCT_ACCEPTANCE_GATE.md has exact-commit evidence and the gate is explicitly accepted.

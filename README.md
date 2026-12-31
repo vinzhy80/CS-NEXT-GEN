@@ -17,7 +17,7 @@ The product supports many content types, genres, platforms and formats. No examp
 
 The primary deliverable is a native Kotlin/Jetpack Compose APK with an app-private ARM64 Linux userspace. The current implementation is built from the pinned Termux bootstrap and Termux packages; it is not a Debian root filesystem. The embedded Node bridge, Python engine and persistent render worker run in app-controlled storage and bind to loopback only. The app does not require Vercel, a laptop, ADB, root, or a separately installed Termux app. A true Debian rootfs remains a separate requirement if Debian itself is mandatory.
 
-The Android shell, local runtime manager, authenticated bridge, pinned Termux bootstrap installer, FFmpeg/FFprobe provisioning, chat UI, Workspace/Conversation screens, provider settings, Gallery and production screens are under `android/`. Studio is opened only from a selected Workspace Conversation. The Studio tab is a contextual entry point, not a separate workspace. Its Conversation tab reuses the standard ChatScreen and the same message history; editing controls, media and compositions use the Conversation's existing storage. There is no separate Studio chat store or session picker. CS-next domain modules are under `engine/` and persist separately in `csnext-data/workspaces` inside the private runtime.
+The Android shell, authenticated bridge, app-managed ARM64 Linux runtime, Workspace/Conversation screens and domain services are under `android/` and `engine/`. The current Termux-derived bootstrap and existing execution/media engines are transitional implementation only; the approved runtime and engine replacements are tracked in docs/architecture/ENGINE_REPLACEMENT_DECISION.md. Studio remains bound to the active Workspace Conversation and its existing assets and history.
 
 ## AI and provider policy
 
@@ -32,6 +32,10 @@ The policy is **free-first, paid-capable**:
 - No mandatory local LLM is downloaded or run on the phone.
 
 See [provider routing and billing policy](docs/architecture/FREE_MODELS.md).
+
+## Engine replacement direction
+
+The current custom orchestration, MCP transport, media-fetcher monolith, Concat integration and Media3 spike are not accepted as the final engine stack. The target direction is ADK Kotlin 2.x for Android agent workflows, its MCP toolset backed by the official Kotlin MCP SDK, CS-owned provider adapters, modular media-source adapters, and a FilmCraft Android editor proof-of-concept. yt-dlp remains a candidate extractor adapter for supported video/audio platforms; it is not the media acquisition architecture. See [Engine Replacement Decision](docs/architecture/ENGINE_REPLACEMENT_DECISION.md).
 
 ## APK packaging gate
 
@@ -53,7 +57,7 @@ The repository combines:
 - CS-next Workspace/Conversation persistence, Conversation-bound editing-session metadata, DNA, reference library, source evidence, research ledger, planning, content, reusable assets, edit timelines, durable agent runs, render queue, QC, knowledge, account metadata and export packages.
 - A CS-owned bounded agent orchestrator core with approval gates and durable run records. Android Chat remains hosted by `llm_hub.py`/`studio_cli.py`; CS-next tool tasks are dispatched into the durable `AgentOrchestrator` through `agent_service.py`, while ordinary chat and unsupported provider/attachment routes retain the direct hub path.
 
-Cybara is not a runtime dependency. Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.
+Domain capabilities are registered as explicit allowlisted tools; there is no model-controlled arbitrary shell or unrestricted filesystem access.
 
 ## Verification status
 
