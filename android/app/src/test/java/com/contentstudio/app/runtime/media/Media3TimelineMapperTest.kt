@@ -236,30 +236,43 @@ class Media3StudioCompositionMapperTest {
     fun fallsBackForTransitionsAndNonDefaultClipProperties() {
         val uri = "file:///data/user/0/app/files/video.mp4"
         val assets = listOf(org.json.JSONObject().put("id", "asset-1"))
-        val transitionComposition = org.json.JSONObject().put("data", org.json.JSONObject().put(
-            "tracks", org.json.JSONArray().put(org.json.JSONObject()
-                .put("id", "visual").put("track_type", "video")
-                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
-                    .put("id", "clip").put("clip_type", "video")
-                    .put("asset_id", "asset-1").put("start_ms", 0)
-                    .put("duration_ms", 1_000)
-                    .put("transition_in", org.json.JSONObject().put("type", "fade").put("duration_ms", 200)))),
-        ))
+
+        val transitionClip = org.json.JSONObject()
+            .put("id", "clip")
+            .put("clip_type", "video")
+            .put("asset_id", "asset-1")
+            .put("start_ms", 0)
+            .put("duration_ms", 1_000)
+            .put("transition_in", org.json.JSONObject().put("type", "fade").put("duration_ms", 200))
+        val transitionTrack = org.json.JSONObject()
+            .put("id", "visual")
+            .put("track_type", "video")
+            .put("clips", org.json.JSONArray().put(transitionClip))
+        val transitionComposition = org.json.JSONObject().put(
+            "data",
+            org.json.JSONObject().put("tracks", org.json.JSONArray().put(transitionTrack)),
+        )
         val transitionResult = Media3StudioCompositionMapper.map(
             transitionComposition, assets, mapOf("asset-1" to uri),
         )
         assertFalse(transitionResult.supported)
         assertTrue(transitionResult.reasons.any { it.contains("transisi") })
 
-        val transformComposition = org.json.JSONObject().put("data", org.json.JSONObject().put(
-            "tracks", org.json.JSONArray().put(org.json.JSONObject()
-                .put("id", "visual").put("track_type", "video")
-                .put("clips", org.json.JSONArray().put(org.json.JSONObject()
-                    .put("id", "clip").put("clip_type", "video")
-                    .put("asset_id", "asset-1").put("start_ms", 0)
-                    .put("duration_ms", 1_000)
-                    .put("properties", org.json.JSONObject().put("scale", 0.8)))),
-        ))
+        val transformClip = org.json.JSONObject()
+            .put("id", "clip")
+            .put("clip_type", "video")
+            .put("asset_id", "asset-1")
+            .put("start_ms", 0)
+            .put("duration_ms", 1_000)
+            .put("properties", org.json.JSONObject().put("scale", 0.8))
+        val transformTrack = org.json.JSONObject()
+            .put("id", "visual")
+            .put("track_type", "video")
+            .put("clips", org.json.JSONArray().put(transformClip))
+        val transformComposition = org.json.JSONObject().put(
+            "data",
+            org.json.JSONObject().put("tracks", org.json.JSONArray().put(transformTrack)),
+        )
         val transformResult = Media3StudioCompositionMapper.map(
             transformComposition, assets, mapOf("asset-1" to uri),
         )
