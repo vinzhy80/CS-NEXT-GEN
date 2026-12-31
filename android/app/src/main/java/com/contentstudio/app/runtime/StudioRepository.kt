@@ -1,5 +1,7 @@
 package com.contentstudio.app.runtime
 
+import com.contentstudio.app.runtime.media.Media3StudioCompositionMapper
+
 import android.content.Context
 import android.net.Uri
 
@@ -645,6 +647,42 @@ object StudioRepository {
      */
     suspend fun studioAssetMediaUrl(studioId: String, assetId: String): String =
         LinuxRuntimeManager.authenticatedMediaUrl(studioAssetDownloadUrl(studioId, assetId))
+
+    /**
+     * Resolve the authoritative persisted composition and its referenced assets
+     * into the bounded on-device Media3 preview plan.
+     */
+    suspend fun media3StudioPreviewPlan(
+        studioId: String,
+        compositionId: String,
+    ): Media3StudioCompositionMapper.Result = withContext(Dispatchers.IO) {
+        val composition = getStudioComposition(studioId, compositionId)
+            ?: return@withContext Media3StudioCompositionMapper.Result(null, listOf("Komposisi Studio tidak ditemukan."))
+        val assets = listStudioAssets(studioId)
+        val data = composition.optJSONObject("data") ?: composition
+        val tracks = data.optJSONArray("tracks") ?: JSONArray()
+        val referencedIds = buildSet {
+            for (trackIndex in 0 until tracks.length()) {
+                val clips = tracks.optJSONObject(trackIndex)?.optJSONArray("clips") ?: continue
+                for (clipIndex in 0 until clips.length()) {
+                    clips.optJSONObject(clipIndex)?.optString("asset_id")
+                        ?.takeIf { it.isNotBlank() }?.let(::add)
+                }
+            }
+        }
+        val knownIds = assets.mapNotNull { it.optString("id").takeIf(String::isNotBlank) }.toSet()
+        val missing = referencedIds - knownIds
+        if (missing.isNotEmpty()) {
+            return@withContext Media3StudioCompositionMapper.Result(
+                null,
+                missing.map { "Aset Studio $it tidak ditemukan." },
+            )
+        }
+        val mediaUris = referencedIds.associateWith { assetId ->
+            studioAssetMediaUrl(studioId, assetId)
+        }
+        Media3StudioCompositionMapper.map(composition, assets, mediaUris)
+    }
 
     suspend fun studioAssetThumbnailUrl(studioId: String, assetId: String): String =
         StudioApiClient.absoluteUrl(
