@@ -82,3 +82,7 @@ This does not yet connect Studio's persisted composition/assets to Media3, resol
 ### Media3 compatibility correction — 2026-12-31
 
 The initial Media3 1.11.2 dependency failed AAR metadata validation because it requires compileSdk 36, while CS is pinned to compileSdk 34 / AGP 8.5.1. The dependency is now pinned to Media3 1.5.1, which supports compileSdk 34; the adapter uses the 1.5.1 sequence builder and `androidx.media3.common.util.Size`, and explicitly rejects video gaps because `EditedMediaItemSequence.addGap` only supports audio sequences in this API. The corrected source is under Android validation in [run #52873050804](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873050804). No compile PASS is claimed until that run completes.
+
+### Media3 version correction — 2026-12-31
+
+The previous 1.5.1 compatibility note was incorrect: Android CI proved that Media3 1.5.1 also requires compileSdk 35, beyond CS's current AGP 8.5.1 / compileSdk 34 baseline. The adapter is now pinned to **Media3 1.4.1**, whose AAR metadata requires compileSdk 34 and which contains CompositionPlayer. The adapter was adjusted to the 1.4.1 API (list-based `EditedMediaItemSequence`, no sequence gap builder); any timeline gap now routes to the CS backend renderer rather than being represented incorrectly. Validation is running on exact commit `43f4268584066fada7f1f8665727a0f48639494f` in [run #52873630520](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52873630520). No PASS claimed yet.
