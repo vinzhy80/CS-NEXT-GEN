@@ -392,6 +392,11 @@ class EditingProjectTests(unittest.TestCase):
         self.assertEqual(props["fade_out_ms"], 250)
         moved = dispatch("editing.clip.move", {**base, "position": 1})
         self.assertEqual(moved["data"]["tracks"][0]["clips"][1]["id"], clip_id)
+        positioned = dispatch("editing.clip.move", {**base, "position_ms": 6250})
+        positioned_clip = next(
+            clip for clip in positioned["data"]["tracks"][0]["clips"] if clip["id"] == clip_id
+        )
+        self.assertEqual(positioned_clip["start_ms"], 6250)
         removed = dispatch("editing.clip.remove", base)
         self.assertEqual(len(removed["data"]["tracks"][0]["clips"]), 1)
         added = dispatch("editing.track.add", {"workspace_id": ws, "project_id": pr, "id": edit_id,
