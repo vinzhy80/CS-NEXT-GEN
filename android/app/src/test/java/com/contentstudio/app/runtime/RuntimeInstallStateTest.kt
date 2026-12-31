@@ -74,7 +74,7 @@ class RuntimeInstallStateTest {
     }
 
     @Test
-    fun bundledMikaLibrariesDoNotHideReadyTermuxFallback() = withTempDir { root ->
+    fun bundledMikaRuntimeTakesPrecedenceOverLegacyTermuxFallback() = withTempDir { root ->
         val nativeDir = File(root, "lib")
         val rootfs = File(root, "rootfs")
         val prefix = File(root, "prefix")
@@ -83,6 +83,26 @@ class RuntimeInstallStateTest {
         executable(prefix, "bin/python3")
         executable(prefix, "lib/node_modules/npm/bin/npm-cli.js")
 
+        // A ready Termux prefix must not make the Mika-first setup screen
+        // report ready when its selected Debian guest is still missing.
+        assertFalse(
+            RuntimeInstallState.hasUsableRuntime(
+                nativeLibraryDir = nativeDir,
+                rootfs = rootfs,
+                bootstrapInstalled = true,
+                prefixDir = prefix,
+            ),
+        )
+
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "etc/os-release").writeText("ID=debian\\n")
+        listOf(
+            "usr/bin/node",
+            "usr/bin/python3",
+            "usr/bin/ffmpeg",
+            "usr/bin/ffprobe",
+            "usr/local/bin/yt-dlp",
+        ).forEach { executable(rootfs, it) }
         assertTrue(
             RuntimeInstallState.hasUsableRuntime(
                 nativeLibraryDir = nativeDir,
@@ -91,11 +111,14 @@ class RuntimeInstallStateTest {
                 prefixDir = prefix,
             ),
         )
-        assertFalse(
+
+        // An older APK without Mika still uses its legacy Termux fallback.
+        val legacyNativeDir = File(root, "legacy-lib").apply { mkdirs() }
+        assertTrue(
             RuntimeInstallState.hasUsableRuntime(
-                nativeLibraryDir = nativeDir,
+                nativeLibraryDir = legacyNativeDir,
                 rootfs = rootfs,
-                bootstrapInstalled = false,
+                bootstrapInstalled = true,
                 prefixDir = prefix,
             ),
         )
