@@ -29,11 +29,11 @@ Official sources:
 
 ## Hard limitations — do not hide these
 
-1. CompositionPlayer is explicitly an early-preview/ExperimentalApi. Its public guide currently supports single-asset preview, a single sequential video sequence, and one video sequence plus one audio sequence. Multi-video-sequence overlays and complex multi-asset preview are still listed as active development.
+1. CompositionPlayer is explicitly an early-preview/ExperimentalApi. Its public guide currently supports a single sequential video sequence and one video sequence plus one audio sequence. Multi-video-sequence overlays and complex multi-asset preview are still listed as active development. Scrubbing mode can consume more resources and should only be enabled briefly while the user drags the playhead.
 2. Transformer Composition export does not support audio/video crossfades yet.
 3. Transformer output is limited to at most one video track and one audio track; other track types are ignored.
 4. Every media item in a Composition needs an explicit duration. Track gaps and start offsets must be represented deliberately in the generated sequences.
-5. Transformer and CompositionPlayer instances are single-application-thread objects. Export is asynchronous, but callbacks and API calls must respect the configured Looper.
+5. Transformer is annotated UnstableApi and CompositionPlayer is ExperimentalApi; both instances are single-application-thread objects. Export is asynchronous, but callbacks and API calls must respect the configured Looper.
 6. Transformer resume is limited to a single sequence with continuous audio/video tracks, MP4 output and no speed-changing effects. CS still needs its own durable job record and safe retry semantics for more complex compositions.
 
 These limitations mean Media3 is not a drop-in replacement for a complete multi-track NLE. It is a lightweight media pipeline, not a finished editor UI.
