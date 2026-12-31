@@ -10,6 +10,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/concat-engine-spike.yml"
+      - ".gitmodules"
+      - "third_party/Concat/**"
       - "scripts/prepare_concat_mobile_lite.py"
       - "native/concat-lite/**"
       - "android/app/build.gradle.kts"
@@ -32,26 +34,20 @@ jobs:
       TARGET: aarch64-linux-android
       ABI: arm64-v8a
     steps:
-      - name: Checkout CS
+      - name: Checkout CS and pinned Concat submodule
         uses: actions/checkout@v4
         with:
           path: cs
-
-      - name: Checkout pinned Concat source
-        uses: actions/checkout@v4
-        with:
-          repository: jub0t/Concat
-          ref: 09ec953ff2f3f3659065399c3db1dceb04acd150
-          path: upstream/Concat
+          submodules: recursive
 
       - name: Verify upstream source pin
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: |
           actual=$(git rev-parse HEAD)
           test "$actual" = "$UPSTREAM_COMMIT"
           grep -q '^version = "0.2.15"$' src/Cargo.toml
       - name: Apply CS lightweight Android profile
-        run: python3 cs/scripts/prepare_concat_mobile_lite.py upstream/Concat
+        run: python3 cs/scripts/prepare_concat_mobile_lite.py cs/third_party/Concat
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
@@ -78,7 +74,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake libclang-dev pkg-config
           cargo install cargo-ndk --locked
       - name: Verify lightweight dependency graph
-        working-directory: upstream/Concat/src
+        working-directory: cs/third_party/Concat/src
         run: |
           cargo tree -p concat-mobile --target aarch64-linux-android -e features > "$GITHUB_WORKSPACE/concat-dependency-tree.txt"
           if grep -E 'whisper-rs|concat-speech feature "transcribe"' "$GITHUB_WORKSPACE/concat-dependency-tree.txt"; then
@@ -90,16 +86,16 @@ jobs:
         id: ffmpeg-cache
         uses: actions/cache@v4
         with:
-          path: upstream/Concat/src/vendor/ffmpeg/aarch64-linux-android
-          key: concat-ffmpeg-arm64-8.1.4-${{ hashFiles('upstream/Concat/src/scripts/ffmpeg-mobile.sh') }}
+          path: cs/third_party/Concat/src/vendor/ffmpeg/aarch64-linux-android
+          key: concat-ffmpeg-arm64-8.1.4-${{ hashFiles('cs/third_party/Concat/src/scripts/ffmpeg-mobile.sh') }}
 
       - name: Build Android FFmpeg
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: src/scripts/ffmpeg-mobile.sh aarch64-linux-android
 
       - name: Prepare Android runtime libraries
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: src/scripts/android-libs.sh aarch64-linux-android
 
       - name: Provide build memory headroom
@@ -116,14 +112,14 @@ jobs:
           df -h / "$dir"
 
       - name: Build native Rust engine and UniFFI bindings (no APK)
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: |
           android-native/build-rust.sh release aarch64-linux-android
           test -s android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
           test -d android-native/app/src/main/java/uniffi
 
       - name: Strip unneeded native symbols and measure payload
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: |
           set -euo pipefail
           library=android-native/app/src/main/jniLibs/arm64-v8a/libconcat_mobile.so
@@ -136,7 +132,7 @@ jobs:
           test -s "$library"
 
       - name: Verify native binaries and prepare evidence
-        working-directory: upstream/Concat
+        working-directory: cs/third_party/Concat
         run: |
           set -euo pipefail
           out="$GITHUB_WORKSPACE/concat-engine-spike"
