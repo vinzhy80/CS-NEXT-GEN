@@ -647,7 +647,7 @@ object StudioRepository {
      */
     suspend fun studioAssetMediaUrl(studioId: String, assetId: String): String {
         val path = "/v1/studio/media/download?studio_id=${Uri.encode(studioId)}&asset_id=${Uri.encode(assetId)}"
-        return LinuxRuntimeManager.authenticatedMediaUrl(StudioApiClient.absoluteUrl(path))
+        return StudioApiClient.absoluteUrl(path)
     }
 
     /**
