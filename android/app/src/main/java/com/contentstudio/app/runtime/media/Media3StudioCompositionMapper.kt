@@ -6,9 +6,9 @@ import org.json.JSONObject
 /**
  * Adapts the persisted CS Studio composition schema to the bounded Media3 model.
  *
- * Asset bytes must first be staged through the authenticated Studio asset API.
- * Only app-owned file:// or content:// URIs are accepted here; protected bridge
- * download URLs are deliberately never handed to Media3's unauthenticated source.
+ * Asset URIs must be app-owned file/content URIs or authenticated loopback Studio
+ * download URLs. The latter are accepted only with the bridge access_token query
+ * and the exact per-session asset download route.
  */
 object Media3StudioCompositionMapper {
     data class Result(
@@ -61,8 +61,16 @@ object Media3StudioCompositionMapper {
                 }
                 val uri = stagedAssetUris[assetId].orEmpty()
                 val parsedUri = runCatching { Uri.parse(uri) }.getOrNull()
-                if (parsedUri == null || parsedUri.scheme !in setOf("file", "content")) {
-                    reasons += "Aset $assetId belum tersedia sebagai URI lokal terautentikasi."
+                val localUri = parsedUri?.scheme in setOf("file", "content")
+                val authenticatedStudioUri = parsedUri?.let { parsed ->
+                    parsed.scheme == "http" &&
+                        parsed.host == "127.0.0.1" &&
+                        parsed.port == 18950 &&
+                        parsed.path.matches(Regex("^/csnext/studio/sessions/[^/]+/assets/[^/]+/download$")) &&
+                        parsed.getQueryParameter("access_token").isNullOrBlank().not()
+                } == true
+                if (!localUri && !authenticatedStudioUri) {
+                    reasons += "Aset $assetId belum tersedia melalui URI lokal atau endpoint Studio terautentikasi."
                     continue
                 }
                 val clipKind = when (clip.optString("clip_type").lowercase()) {
