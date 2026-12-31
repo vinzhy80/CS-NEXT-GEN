@@ -33,8 +33,14 @@ internal object RuntimeInstallState {
         bootstrapInstalled: Boolean,
         prefixDir: File,
     ): Boolean =
-        hasMikaDebianRuntime(nativeLibraryDir, rootfs) ||
+        if (hasMikaNativeRuntime(nativeLibraryDir)) {
+            // When the APK bundles Mika, setup selects the Debian path and
+            // must not report a legacy Termux prefix as ready.
+            hasMikaDebianRuntime(nativeLibraryDir, rootfs)
+        } else {
+            // Older APKs without Mika libraries keep their Termux fallback.
             hasLegacyTermuxRuntime(bootstrapInstalled, prefixDir)
+        }
 
     fun hasLegacyTermuxRuntime(bootstrapInstalled: Boolean, prefixDir: File): Boolean {
         if (!bootstrapInstalled) return false
