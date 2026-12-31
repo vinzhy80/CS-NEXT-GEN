@@ -1,0 +1,58 @@
+# Studio UI and editing-surface gap review
+
+**Reviewed:** 2026-12-31  
+**Target:** `CS-NEXT-GEN/main`  
+**Source inspected:** `android/app/src/main/java/com/contentstudio/app/ui/screens/studio/StudioScreen.kt` (1,283 lines)  
+**Status:** NOT ACCEPTED as the final editing experience.
+
+## Current implementation evidence
+
+The current screen is a functional Compose shell around CS-owned Studio APIs, but it is not yet a professional mobile editing surface:
+
+1. It binds a Studio session to the active Workspace/Conversation using `bindStudioToConversation`; this ownership behavior is correct and must be preserved.
+2. It has three in-screen panes: Editor, Conversation and Media. The Conversation pane reuses the standard `ChatScreen` and same Workspace/Conversation IDs; do not replace this with a separate Studio chat.
+3. The editor preview stage displays either a selected media asset or a rendered preview asset. The Preview action calls `renderStudioComposition(... preview=true, previewDurationMs=8000)`, then opens the resulting asset. This is a rendered preview workflow, not a continuously updating live canvas. Keep that distinction visible.
+4. The timeline is a vertical list of tracks. Each track draws a static proportional strip of clip blocks and then a list of clip names, timing and text buttons. Clip edits are performed through buttons for ±1 second trim, move left/right, split, remove and settings. There is no direct touch-drag clip positioning, playhead scrub, timeline zoom, clip waveform, or synchronized playback cursor.
+5. Tracks are added through a row of text buttons (video/audio/image/text/graphics). Assets are inserted through text buttons in each track; the timeline itself does not show rich per-clip thumbnails/waveforms or a compact track-header toolset.
+6. Track mute/lock, clip settings, text overlays, media import, preview, render and media playback have backend calls, but the current visual hierarchy is a long vertically scrolling settings/action list. It exposes implementation actions instead of a focused editor workflow.
+7. The screen has refresh and status/error text, but no persistent transport controls, render queue surface, background-job recovery affordance or clear preview-vs-final-render state in the main editor hierarchy.
+
+## Keep from the existing implementation
+
+- Workspace/Conversation binding and the `bindStudioToConversation` contract.
+- CS-owned composition, asset and render API contracts until a new adapter has verified parity.
+- Asset provenance and rights state; unknown rights remain unknown.
+- Reuse of the standard ChatScreen/ChatController for the same Conversation if the user opens the Conversation pane.
+- Current clip/track actions as functional capabilities while the editing surface is replaced.
+
+## Replace / redesign
+
+Do not keep adding cosmetic cards or buttons to the current long-scroll layout. Replace the editor presentation as one coherent surface:
+
+- A compact contextual toolbar: Back, Conversation title, save/sync state, undo/redo and export/render state.
+- A substantial preview canvas with explicit selected-frame/asset state; never label a static asset as a live composite.
+- Persistent transport controls and a real playhead/time ruler.
+- Horizontal, touch-friendly timeline with track headers, clip thumbnails/waveforms, selected-clip handles and direct drag/trim/move interactions.
+- Contextual inspector for the selected clip/track; hide irrelevant settings until selection.
+- A compact add-media/action rail with media, text, audio, graphics and effects appropriate to the current deliverable.
+- Clear preview render vs final render, progress, cancellation, failure, retry and completed-output states.
+- Preserve one-thumb interaction and keep the drawer closed while editing; provide an explicit way back to the owning Conversation.
+
+## Engine decision
+
+Concat is the selected external candidate for a bounded editing-engine spike, not an approved replacement yet. The upstream Android engine has a Rust timeline/render API and a native preview path. Its exact source commit has passed upstream ARM64/x86_64 build and API 30/API 35 emulator export smoke. CS's own ARM64 native build spike is still pending. If it passes, map it behind a CS-owned adapter and prove real media import, preview, timeline edits, export, lifecycle and target-device performance before replacing the current editor path.
+
+Do not copy Concat's app shell, project picker or branding. Its internal `project.*` API must map to a private folder owned by the CS Workspace/Conversation, not become a user-facing Project concept. Do not accept FakeEngineBridge as an editor.
+
+## Acceptance gates
+
+- [ ] Exact CS Concat engine spike builds for Android ARM64 and passes ELF/16 KB checks.
+- [ ] Native bridge loads on Android and reports `isFake == false`.
+- [ ] Workspace/Conversation to engine-project mapping is stable and private.
+- [ ] Real preview, playback, seek, trim, split, move, transitions/effects and export work with imported media.
+- [ ] Timeline supports direct touch editing and lifecycle-safe preview Surface attach/detach.
+- [ ] Render jobs support progress, cancel, restart recovery and no duplicate side effects.
+- [ ] Peak RAM, frame drops, thermal behavior, storage and startup are measured on the target Snapdragon 870 class device.
+- [ ] The final UI is reviewed on device; source compilation alone is insufficient.
+
+**Current conclusion:** retain the current Studio APIs and data contracts as a temporary backend bridge, but replace the current long-scroll editor UI after the Concat spike and adapter gates. Do not package the APK yet.
