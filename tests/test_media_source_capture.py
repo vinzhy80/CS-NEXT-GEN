@@ -94,7 +94,7 @@ class MediaSourceCaptureTests(unittest.TestCase):
 
             self.assertEqual(len(calls), 2)
             self.assertLessEqual(frame.stat().st_size, MAX_FRAME_BYTES)
-            self.assertIn("min(640,iw)", calls[1])
+            self.assertIn("min(640,iw)", " ".join(calls[1]))
 
     def test_video_frame_extraction_omits_frame_if_all_encodings_exceed_limit(self):
         with tempfile.TemporaryDirectory() as directory:
