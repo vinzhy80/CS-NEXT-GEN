@@ -512,7 +512,6 @@ private fun StudioSessionDetail(
                                     try {
                                         val media3Plan = StudioRepository.media3StudioPreviewPlan(session.id, compositionId)
                                         if (media3Plan.supported && media3Plan.plan != null) {
-                                            media3PreviewRuntime?.close()
                                             val runtime = Media3CompositionRuntime(context)
                                             runtime.preparePreview(media3Plan.plan)
                                             runtime.player.playWhenReady = true
@@ -530,7 +529,6 @@ private fun StudioSessionDetail(
                                             assets = latestAssets
                                             val previewAsset = latestAssets.firstOrNull { it.optString("id") == assetId }
                                             if (previewAsset != null) {
-                                                media3PreviewRuntime?.close()
                                                 media3PreviewRuntime = null
                                                 openAssetPreview(previewAsset, showDialog = false)
                                                 status = "Preview backend aktif; Media3 fallback: " + media3Plan.reasons.take(2).joinToString("; ")
