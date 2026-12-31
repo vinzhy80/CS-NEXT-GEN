@@ -645,8 +645,10 @@ object StudioRepository {
      * Convert only the known Studio download endpoint to its short-lived-in-process
      * loopback token URL; never expose arbitrary remote URLs to the editing engine.
      */
-    suspend fun studioAssetMediaUrl(studioId: String, assetId: String): String =
-        LinuxRuntimeManager.authenticatedMediaUrl(studioAssetDownloadUrl(studioId, assetId))
+    suspend fun studioAssetMediaUrl(studioId: String, assetId: String): String {
+        val path = "/v1/studio/media/download?studio_id=${Uri.encode(studioId)}&asset_id=${Uri.encode(assetId)}"
+        return LinuxRuntimeManager.authenticatedMediaUrl(StudioApiClient.absoluteUrl(path))
+    }
 
     /**
      * Resolve the authoritative persisted composition and its referenced assets
