@@ -10,7 +10,7 @@
 
 **NOT READY** · **APK GATE BLOCKED**
 
-- Latest inspected application/runtime-builder commit: `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`; Android source/JVM validation [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) **PASS** on this exact commit.
+- Latest inspected Android runtime source commit: `3b522f42931966d5a2174a5cad41990dcb29384e`; exact-code Android source/JVM validation [#52868948794](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868948794) is pending. The last completed PASS remains #52866755886 on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`.
 - Latest documentation checkpoint: `7f7c68f767d0b1621045c42da7defe83a092d6fc`.
 - Python validation: [run #52863660984](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863660984), **PASS** on engine/test commit `808d38efdaff9b5d83900aa9634602bcf549f45a`; all 699 tests passed, including four new yt-dlp cache/system-package fallback tests.
 - Android source/JVM validation: [run #52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886), **PASS** (`BUILD SUCCESSFUL`) on exact commit `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. It compiles Kotlin and runs JVM tests, including the Debian setup/download, Bridge health check, rollback/finalization path and Mika launcher tests. No APK was assembled.
@@ -91,3 +91,5 @@ Source presence, mocks, catalogue discovery, documentation, upstream CI, source 
 - Selected replacement for Android sandbox target: Mika PRoot 5.4.0 approach. Its reference CI passed (run `50009888110`), but its device tests are compiled rather than executed. CS implementation/device validation remain NOT DONE.
 - Rust agent runtime: architecture decision documented; implementation NOT DONE.
 - Final APK: NOT BUILT; acceptance gate remains blocked.
+
+- 2026-12-31 follow-up: added pure redirect/size/SHA-256 validation for Debian rootfs downloads and corrected SetupScreen readiness detection to recognize the app-managed Debian+Mika runtime instead of only the legacy Termux prefix. Runtime readiness tests and the exact Android source/JVM rerun [#52868948794](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868948794) are pending.
