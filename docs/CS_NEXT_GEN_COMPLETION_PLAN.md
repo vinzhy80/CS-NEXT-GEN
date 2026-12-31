@@ -1,55 +1,66 @@
-# CS-NEXT-GEN — Peta Konsep & Penyelesaian
+# CS-NEXT-GEN — Clean Rebuild Map
 
-**Satu-satunya peta kerja aktif.** Branch: `main` · Acuan kode: HEAD saat peta diperbarui · APK belum dibuat.
+**Single source of execution status.** Repository: `vinzhy80/CS-NEXT-GEN` · branch: `main` · Product target: Android ARM64 · Final APK: NOT READY.
 
-## 1. Kenapa belum selesai
+## Direction
 
-1. **Pengerjaan terpecah menjadi banyak spike dan perbaikan lokal.** Lulus compile/unit test sering dicatat, tetapi alur produk utuh belum dibuktikan.
-2. **Integrasi inti ditunda.** Concat baru sampai eksperimen build ARM64 dan profil ringan; belum menjadi engine yang dipakai Studio. Pohon kode hanya menunjukkan `native/concat-lite` dan stub transkripsi, bukan integrasi penuh `concat-mobile`/Editor API.
-3. **Fokus editing tersedot ke adapter Media3.** Media3 hanya preview terbatas/fallback; ia bukan pengganti engine editing Concat. Memperluasnya sebelum Concat terpasang membuat jalur ganda.
-4. **Runtime agent belum diputuskan sampai implementasi.** Dokumen keputusan Rust menyatakan arsitektur disetujui tetapi implementasi belum dimulai. Penggantian Cybara dan lifecycle agent belum terbukti end-to-end.
-5. **Bukti validasi tidak setara dengan kesiapan produk.** Android source/JVM CI terbaru yang tercatat PASS pada SHA `a14e72e`; itu bukan bukti instalasi, runtime, playback, editing atau export pada perangkat.
-6. **Peta sebelumnya terlalu rinci dan mengarahkan pekerjaan ke pencatatan/validasi berulang.** Status dan langkah berikutnya tersebar di banyak dokumen. Ini memperlambat eksekusi dan membuat fokus integrasi mudah hilang.
+Rebuild the product around a clean architecture and integrate proven upstream source code instead of extending the current CS-NEXT-GEN implementation. Do not preserve legacy implementation merely to avoid deleting it. Preserve Git history and a recoverable snapshot; replace the working tree in coherent slices so the repository never becomes an empty, unbuildable shell.
 
-## 2. Konsep produk yang tidak boleh berubah
+The original CS APK v2 is the foundation/reference for the native Android shell and useful proven behavior. The current CS-NEXT-GEN UI and Cybara path are not design or runtime foundations.
 
-CS-NEXT-GEN adalah **studio produksi konten umum** berbasis Android, bukan wizard kaku.
+## Product ownership
 
-- **Workspace** menyimpan DNA, referensi, pengetahuan, aset, provenance, dan hasil.
-- **Conversation** adalah ruang kerja utama pengguna dengan AI; Project bukan konsep UI terpisah.
-- **AI/Agent Orchestrator milik CS** mengelola provider, tool/MCP, izin, biaya, job, cancel/retry, persistensi dan recovery. Cybara diganti; tidak boleh ada fallback berbayar diam-diam.
-- **Research dan Content Learning adalah backend**, dipanggil sesuai kebutuhan Conversation; bukan halaman/destinasi terpisah. Analisis referensi harus multimodal.
-- **Studio** adalah permukaan kerja visual yang terhubung ke Workspace/Conversation. Gunakan Concat sebagai subsistem editing Rust/native melalui adapter milik CS; jangan mengambil alih shell atau domain CS.
-- Alur produksi fleksibel: brief → riset/pembelajaran → konsep → aset → produksi/editing → QC → export hanya bila relevan. Tidak memaksa script, narasi, subtitle, musik atau scene.
-- UI native Android, mobile-first, ringkas dan profesional. Fondasi implementasi dari CS APK v2; desain layar CS-NEXT-GEN saat ini bukan acuan final.
+CS owns: Workspace, Conversation, Core DNA + Creative DNA, user approvals, provider/budget policy, AI/Agent orchestration policy, Research and Content Learning services, provenance/rights, workflow state, and the Android product experience.
 
-## 3. Peta pekerjaan tunggal
+Research and Content Learning are backend capabilities invoked from Conversation. Conversation is the main user/AI surface. Studio is the visual production surface. No forced script, narration, subtitles, presenter, music, or scene structure.
 
-| Urutan | Pekerjaan | Status faktual | Hasil yang wajib ada |
+## Source adoption decisions
+
+| Subsystem | Source / approach | Decision | Integration boundary |
 |---|---|---|---|
-| **1 — SEGERA** | **Integrasi Concat ke Studio** | **PROSES — PRASYARAT SAJA**: validasi spike kini terpicu saat file integrasi berubah; JNA UniFFI ditambahkan. Native bridge/engine belum dimuat aplikasi; `concat-lite` masih stub | Pin upstream; build Rust ARM64; UniFFI/bridge; adapter CS untuk project/timeline/media; preview Surface; operasi edit; render/export native; pastikan `isFake == false`; ukur ukuran, memori, performa dan kompatibilitas Android 13. Media3 hanya fallback sementara. |
-| 2 | Workspace + Conversation + UI CS v2 | **PARTIAL / BELUM DITERIMA** | Fondasi native CS v2 terpakai; satu Conversation persisten per Workspace; chat terbaca dan terhubung ke Studio; navigasi dan desain final konsisten. |
-| 3 | Agent runtime pengganti Cybara | **PARTIAL / MIGRASI RUST BELUM DIMULAI** | Satu orchestrator CS; provider routing; MCP/tool allowlist; approval; job persisten; streaming; cancel/retry/recovery; tanpa silent paid fallback. |
-| 4 | Research + Content Learning + media | **PARTIAL** — sebagian kontrak/backend dan 704 tes Python pernah PASS | Discovery dan analisis multimodal nyata; hasil, sumber, hak, dan provenance tersimpan serta dapat dipakai ulang dari Conversation. |
-| 5 | Produksi end-to-end | **BELUM TERBUKTI** | Brief sampai aset, editing Concat, render, QC file nyata, export dan checksum berjalan sebagai satu alur; tahapan opsional sesuai deliverable. |
-| 6 | Kesiapan perangkat dan rilis | **BLOCKED / BELUM DITERIMA** | Fresh install, setup runtime, provider, Conversation, editing, export, restart/recovery, UX, resource dan keamanan lulus pada Android ARM64 target. Baru setelah itu build APK final. |
+| Android shell and UX | CS repo APK v2 + fresh Compose architecture | ADOPT FOUNDATION; REPLACE CURRENT CS-NEXT-GEN UI | Keep useful native shell/runtime behavior; rebuild screens and navigation around Workspace → Conversation → Studio. |
+| Editing engine | [jub0t/Concat](https://github.com/jub0t/Concat) | REQUIRED CORE | Integrate upstream `concat-mobile`, Rust crates, UniFFI bridge and Editor API through CS adapters. Do not substitute `concat-lite` or build a second editor. |
+| Editor interaction reference | [bearcraft-studios/capcraft-android](https://github.com/bearcraft-studios/capcraft-android) | REFERENCE / SELECTIVE PORT ONLY | Inspect UI and Kotlin/Rust integration patterns. AGPL-3.0 requires license review before copying code; do not copy blindly. |
+| Agent runtime | CS-owned Rust orchestrator + official Rust MCP SDK (`rmcp`) | TARGET ARCHITECTURE; IMPLEMENT CLEANLY | One execution state machine owns provider routing, budgets, permission gate, MCP/tool calls, job persistence, cancellation, retry, recovery, event stream and audit. No Cybara dependency and no parallel legacy agent loop. |
+| Agent runtime research | [Loop-Harness](https://github.com/soketlabs/loop) | STUDY / PORT ONLY AFTER ANDROID VALIDATION | Rust and Apache-2.0 are promising, but published benchmark evidence is for constrained Linux harness tasks, not Android/Termux device acceptance. Do not label it Android-ready. |
+| Android/Termux runtime reference | [CyComAgent-MCP](https://github.com/Cytech-Team/CyComAgent-MCP) | EVALUATE COMPONENTS, NOT A PRODUCT DEPENDENCY | MIT and documents Android/Termux ARM64 development support, durable jobs, policy and MCP; Go runtime and Termux deployment are not automatically a fit for a native APK. |
+| Media acquisition / research | Reuse proven upstream libraries and existing provider APIs behind CS service contracts | REBUILD ADAPTERS, NOT DUPLICATE PROVIDERS | Verify license, Android support, provenance, rights metadata, caching, cancellation and offline/error behavior. |
+| Render/export | Concat engine | REQUIRED | Same timeline/document model must drive preview and export. No fake engine success or hidden Media3 editor fallback. |
 
-## 4. Aturan eksekusi
+## Execution order — one continuous rebuild
 
-- **Mulai dari Urutan 1 sekarang. Jangan mengulang audit menyeluruh atau menunda Concat.**
-- Jangan membuat spike/prototipe kedua jika dapat langsung mengintegrasikan engine yang dipilih. Jika ada blocker, kerjakan adapter atau solusi teknis yang mengisolasi blocker sambil menjaga integrasi bergerak.
-- Media3 tidak boleh berkembang menjadi editor tandingan; pertahankan hanya fallback yang diperlukan.
-- Satu baris per pekerjaan. Perbarui status dan bukti pada baris yang sama setelah ada perubahan nyata; jangan membuat peta/daftar paralel.
-- Status hanya **BELUM**, **PROSES**, **SEBAGIAN**, **LULUS**. LULUS memerlukan bukti fungsi dan validasi yang sesuai; compile saja tidak cukup.
-- Catat commit, tautan CI, dan hasil perangkat langsung di baris terkait. Jangan menulis riwayat naratif panjang.
-- Jangan build APK final sebelum Urutan 1–5 terintegrasi dan acceptance perangkat pada Urutan 6 terpenuhi.
-- Dokumen audit lama hanya referensi teknis/historis; tidak menjadi antrean atau sumber status kedua. Jika bertentangan dengan peta ini atau Product Constitution, ikuti keputusan produk terbaru dan kode yang terbukti.
+| # | Work package | Status | Completion evidence |
+|---:|---|---|---|
+| 1 | Freeze legacy direction; identify and retain only reusable CS APK v2 foundation, product contracts, data and provider credentials/config migration | IN PROGRESS | Explicit keep/replace/delete inventory; no active Cybara path in the target architecture. |
+| 2 | Bring in pinned Concat upstream source and build its Android ARM64 Rust engine + UniFFI bindings | NOT STARTED | Reproducible CI build; real native library loads on Android; upstream revision and license recorded. |
+| 3 | Build the clean Android product shell and new Workspace / Conversation / Studio UX | NOT STARTED | Fresh-install navigation, readable chat, persistent Conversation, preview/editor surface; no old CS-NEXT-GEN screen reuse. |
+| 4 | Implement one CS-owned Rust AI/Agent Orchestrator using provider adapters and rmcp | NOT STARTED | One route for chat and agent work; durable jobs/events; permissions; spend guard; cancel/retry/recovery; no silent paid fallback. |
+| 5 | Rebuild backend Research + multimodal Content Learning as callable services | NOT STARTED | Video/frame/audio analysis, references, provenance/rights, caching, source verification and Conversation context. |
+| 6 | Connect orchestrator ↔ Workspace/Conversation ↔ Research/Learning ↔ Concat editor API | NOT STARTED | User request produces an editable real Concat timeline; every tool/action is scoped, auditable and cancellable. |
+| 7 | End-to-end production, QC and device acceptance | NOT STARTED | Real media import, edit, preview, render/export, file/codec checks, restart/recovery and Android ARM64 device verification. |
+| 8 | Final APK | BLOCKED UNTIL 1–7 PASS | Clean build, install/upgrade checks, no fake engine, no critical errors and acceptance evidence. |
 
-## 5. Checkpoint awal peta baru
+## Hard rules
 
-- Repo: `vinzhy80/CS-NEXT-GEN`, branch `main`.
-- HEAD saat pemeriksaan: `f81caecfa65d50ce47d8853b3ffc448c623289cc`.
-- Android source validation: run [#52880342668](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52880342668) **SUCCESS** pada SHA `a14e72e070a46f50718546fa546631adb4061984`; hasil ini hanya compile + JVM unit test, bukan device acceptance.
-- Concat: workflow eksperimen ARM64/profil ringan tersedia; belum ada adapter/editor Concat yang terintegrasi ke Studio.
-- Perubahan awal integrasi: `cdf30d8` (trigger validasi mencakup script/profil/Android source), `55ef567` (runtime JNA UniFFI), dan `0dcde94` (satu build Concat aktif per branch agar build mahal tidak bertumpuk). Ini belum merupakan integrasi engine.
-- Berikutnya: siapkan build pinned Concat + generate UniFFI bindings + native libraries ke source set CS, lalu buat CS-owned adapter yang menolak fake engine.
+- Replace the implementation, not merely its labels. Cybara is not to be retained as fallback or hidden dependency.
+- Do not keep two competing agent paths. All user-facing model/tool work must enter the CS-owned orchestrator.
+- Concat is the editor engine. Media3 may only serve a narrowly scoped platform playback function if required; it must not become a parallel timeline/export engine.
+- Use upstream code where it materially reduces implementation time, but pin revisions, inspect licenses and notices, preserve attribution, and validate Android ARM64 before adoption.
+- Do not copy AGPL/GPL code into the app without an explicit licensing decision. CapCraft is AGPL-3.0 and is reference-first.
+- Never claim platform support from a README alone. Require a successful build and real-device smoke test.
+- No silent paid provider fallback. No unapproved spend. No model/provider credentials in source or job records.
+- Keep only this map. Update each row in place with commit, CI and device evidence. No parallel progress maps.
+- No final APK build before package 7 passes. Intermediate native compile/CI is allowed to unblock integration, but is not a product release.
+
+## Verified starting facts
+
+- Current repo code contains a Python `engine/agent_orchestrator.py`, `engine/agent_service.py`, and `engine/llm_hub.py`. `llm_hub.py` still has both direct provider execution and a conditional durable-agent handoff; this is the split path to remove from the target architecture.
+- Current repo contains `native/concat-lite` and JNA dependency work, but the inspected tree does not show the full Concat `concat-mobile` engine integrated into the Android app.
+- Concat upstream documents Android ARM64 support, Kotlin/Compose `concat-mobile`, UniFFI, FFmpeg mobile cross-build and a JSON-RPC API with export jobs/events. This is a source capability claim; CS integration and target-device acceptance remain outstanding.
+- CapCraft Android repository declares AGPL-3.0. It is not a license-neutral code donor.
+- Loop-Harness technical report describes a Rust/Apache-2.0 runtime and Linux sandboxing; the published benchmark does not establish Android runtime support.
+- CyComAgent-MCP declares MIT and Android/Termux ARM64 development support, but it is Go + Termux-oriented and is not selected as CS's runtime.
+
+## Current checkpoint
+
+No clean rebuild commit or upstream source integration has been completed by this map update. The repository has not been wiped. The next implementation change must start package 1 and package 2 together: preserve a recoverable baseline, remove the obsolete runtime/UI from the active path, and land the pinned Concat Android engine integration rather than another analysis-only spike.
