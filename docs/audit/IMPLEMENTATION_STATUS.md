@@ -49,7 +49,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 
 - Source baseline: CS tag `debug-apk-20261218`, commit `4da59187b9b73ba9abe92865107f99c6fda8e35e`. The GitHub release has no attached APK asset and all five Actions runs on that exact tag commit failed. This is a source-level foundation, not proof of a retrievable/device-accepted APK.
 - The CS v2 `StudioPalette.kt` and `StudioDesignSystem.kt` blobs are byte-identical to the current target. ChatScreen and media components evolved and need behavioral parity review.
-- Current CS-NEXT-GEN HomeScreen and Studio layout are **NOT ACCEPTED** as final. Do not cosmetically patch the current screens or restore the old CS v2 screen hierarchy. Build the approved fresh Beranda/Studio surfaces using selected CS v2 native components/tokens.
+- Current CS-NEXT-GEN HomeScreen and Studio layout are **NOT ACCEPTED** as final. Do not cosmetically patch the current screens or restore the old CS v2 screen hierarchy. Build the approved fresh Beranda/Studio surfaces using selected CS v2 native components/tokens. The UI source audit also found remaining user-facing legacy `proyek` wording in Settings and an import error label, plus an unrouted legacy WorkspaceDetailsScreen with a Project tab; remove or replace these before UI acceptance.
 - Detailed decisions: [CS_V2_BASELINE_REVIEW.md](CS_V2_BASELINE_REVIEW.md).
 - Studio's current long-scroll timeline is a static proportional strip with text-button clip controls; Preview creates an 8-second rendered asset, not a live composite canvas. Replacement gates: [STUDIO_UI_GAP_REVIEW.md](STUDIO_UI_GAP_REVIEW.md).
 
