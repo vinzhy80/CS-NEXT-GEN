@@ -26,7 +26,7 @@ class Media3TimelineMapperTest {
             Media3CompositionPlan(
                 tracks = listOf(
                     Media3TrackPlan("video", Media3TrackKind.VIDEO, listOf(clip("v1", Media3ClipKind.VIDEO, 0, 5_000))),
-                    Media3TrackPlan("audio", Media3TrackKind.AUDIO, listOf(clip("a1", Media3ClipKind.AUDIO, 500, 4_000))),
+                    Media3TrackPlan("audio", Media3TrackKind.AUDIO, listOf(clip("a1", Media3ClipKind.AUDIO, 0, 4_000))),
                 ),
             ),
         )
@@ -51,6 +51,20 @@ class Media3TimelineMapperTest {
         assertTrue(report.exportSupported)
         assertFalse(report.previewSupported)
         assertTrue(report.previewReasons.any { it.contains("one video sequence") })
+    }
+
+    @Test
+    fun gapsFallBackToBackendRendererForAudioAndVideoTracks() {
+        val report = Media3TimelineMapper.assess(
+            Media3CompositionPlan(
+                tracks = listOf(
+                    Media3TrackPlan("video", Media3TrackKind.VIDEO, listOf(clip("v1", Media3ClipKind.VIDEO, 1_000, 5_000))),
+                    Media3TrackPlan("audio", Media3TrackKind.AUDIO, listOf(clip("a1", Media3ClipKind.AUDIO, 0, 2_000))),
+                ),
+            ),
+        )
+        assertFalse(report.exportSupported)
+        assertTrue(report.exportReasons.any { it.contains("Track gaps") })
     }
 
     @Test
