@@ -2,7 +2,7 @@ package com.contentstudio.app.runtime.media
 
 import android.content.Context
 import android.os.Looper
-import android.util.Size
+import androidx.media3.common.util.Size
 import android.view.Surface
 import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
