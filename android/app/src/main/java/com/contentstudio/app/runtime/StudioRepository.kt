@@ -670,7 +670,7 @@ object StudioRepository {
                 }
             }
         }
-        val knownIds = assets.mapNotNull { it.optString("id").takeIf(String::isNotBlank) }.toSet()
+        val knownIds = assets.mapNotNull { it.optString("id").takeIf { it.isNotBlank() } }.toSet()
         val missing = referencedIds - knownIds
         if (missing.isNotEmpty()) {
             return@withContext Media3StudioCompositionMapper.Result(
