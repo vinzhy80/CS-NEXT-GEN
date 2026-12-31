@@ -1,5 +1,6 @@
 package com.contentstudio.app.runtime
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.net.URL
@@ -46,7 +47,7 @@ class DebianRootfsDownloadPolicyTest {
             ).toString(),
         )
         assertEquals(
-            "https://github.com/next/rootfs.tar.gz",
+            "https://github.com/vinzhy80/CS-NEXT-GEN/releases/download/next/rootfs.tar.gz",
             DebianRootfsDownloadPolicy.resolveRedirectUrl(initial, "../next/rootfs.tar.gz").toString(),
         )
         assertThrows(IllegalArgumentException::class.java) {
