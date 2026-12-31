@@ -768,7 +768,7 @@ object LinuxRuntimeManager {
                             }
                             rootfsActivated = true
                         } else {
-                            appendLog("[1/4] Debian rootfs v2 dan komponen native Mika terdeteksi.")
+                            appendLog("[1/4] Debian rootfs dan komponen native Mika terdeteksi.")
                         }
 
                         val home = File(paths.homeDir)
