@@ -155,13 +155,13 @@ class Media3StudioCompositionMapperTest {
                     .put("clips", org.json.JSONArray().put(org.json.JSONObject()
                         .put("id", "clip-v").put("clip_type", "video")
                         .put("asset_id", "video-asset").put("start_ms", 0)
-                        .put("source_in_ms", 250).put("duration_ms", 4_000))))
+                        .put("source_in_ms", 250).put("source_out_ms", org.json.JSONObject.NULL).put("duration_ms", 4_000))))
                 .put(org.json.JSONObject()
                     .put("id", "sound").put("track_type", "audio")
                     .put("clips", org.json.JSONArray().put(org.json.JSONObject()
                         .put("id", "clip-a").put("clip_type", "audio")
                         .put("asset_id", "audio-asset").put("start_ms", 0)
-                        .put("duration_ms", 4_000)))),
+                        .put("source_out_ms", org.json.JSONObject.NULL).put("duration_ms", 4_000)))),
         ))
 
         val result = Media3StudioCompositionMapper.map(
@@ -173,7 +173,7 @@ class Media3StudioCompositionMapperTest {
             ),
         )
 
-        assertTrue(result.supported)
+        assertTrue(result.reasons.joinToString(), result.supported)
         assertTrue(result.reasons.isEmpty())
         val plan = result.plan!!
         assertEquals(2, plan.tracks.size)
@@ -256,7 +256,7 @@ class Media3StudioCompositionMapperTest {
             transitionComposition, assets, mapOf("asset-1" to uri),
         )
         assertFalse(transitionResult.supported)
-        assertTrue(transitionResult.reasons.any { it.contains("transisi") })
+        assertTrue(transitionResult.reasons.joinToString(), transitionResult.reasons.any { it.contains("transisi") })
 
         val transformClip = org.json.JSONObject()
             .put("id", "clip")
@@ -277,7 +277,7 @@ class Media3StudioCompositionMapperTest {
             transformComposition, assets, mapOf("asset-1" to uri),
         )
         assertFalse(transformResult.supported)
-        assertTrue(transformResult.reasons.any { it.contains("properti") })
+        assertTrue(transformResult.reasons.joinToString(), transformResult.reasons.any { it.contains("properti") })
     }
 
     @Test
