@@ -6,7 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from engine.media_source_capture import (
-    SourceCaptureError, _download_direct, _safe_duration, _sniff, capture_reference_media,
+    MAX_FRAME_BYTES, SourceCaptureError, _download_direct, _extract_bounded_frame,
+    _safe_duration, _sniff, capture_reference_media,
 )
 from engine.projects import create_project
 from engine.references import create_reference, get_reference, update_reference
@@ -73,6 +74,42 @@ class MediaSourceCaptureTests(unittest.TestCase):
                     path.write_bytes(payload)
                     actual, _suffix = _sniff(path, declared)
                     self.assertEqual(actual, expected)
+
+    def test_video_frame_extraction_retries_until_payload_fits_multimodal_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.mp4"
+            frame = root / "frame.jpg"
+            source.write_bytes(b"source")
+            calls = []
+
+            def fake_run(command, timeout):
+                calls.append(command)
+                output = Path(command[-1])
+                output.write_bytes(b"x" * (MAX_FRAME_BYTES + 1 if len(calls) == 1 else 100_000))
+                return None
+
+            with patch("engine.media_source_capture._run", side_effect=fake_run):
+                self.assertTrue(_extract_bounded_frame(source, frame, 1.25))
+
+            self.assertEqual(len(calls), 2)
+            self.assertLessEqual(frame.stat().st_size, MAX_FRAME_BYTES)
+            self.assertIn("min(640,iw)", calls[1])
+
+    def test_video_frame_extraction_omits_frame_if_all_encodings_exceed_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source.mp4"
+            frame = root / "frame.jpg"
+            source.write_bytes(b"source")
+
+            def fake_run(command, timeout):
+                Path(command[-1]).write_bytes(b"x" * (MAX_FRAME_BYTES + 1))
+                return None
+
+            with patch("engine.media_source_capture._run", side_effect=fake_run):
+                self.assertFalse(_extract_bounded_frame(source, frame, 2.0))
+            self.assertFalse(frame.exists())
 
     def test_duration_uses_stream_metadata_when_container_duration_is_missing(self):
         self.assertEqual(_safe_duration({
