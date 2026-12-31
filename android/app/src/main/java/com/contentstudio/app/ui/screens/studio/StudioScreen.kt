@@ -452,6 +452,18 @@ private fun StudioSessionDetail(
                 val compositionId = composition.optString("id")
                 val data = composition.optJSONObject("data") ?: JSONObject()
                 val tracks = data.optJSONArray("tracks") ?: JSONArray()
+                val compositionContentEndMs = (0 until tracks.length()).mapNotNull { trackIndex ->
+                    val trackClips = tracks.optJSONObject(trackIndex)?.optJSONArray("clips") ?: return@mapNotNull null
+                    (0 until trackClips.length()).mapNotNull { clipIndex ->
+                        trackClips.optJSONObject(clipIndex)?.let {
+                            it.optLong("start_ms") + it.optLong("duration_ms")
+                        }
+                    }.maxOrNull()
+                }.maxOrNull() ?: 0L
+                val timelineEnd = (compositionContentEndMs + maxOf(compositionContentEndMs / 4L, 2_000L))
+                    .coerceAtLeast(10_000L)
+                val timelineWidthDp = (timelineEnd.toFloat() / 1000f * 36f * timelineZoom)
+                    .coerceAtLeast(320f)
                 val timelineScrollState = remember(compositionId) { ScrollState(0) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -647,15 +659,6 @@ private fun StudioSessionDetail(
                         } else {
                             val clipItems = (0 until clips.length()).mapNotNull { clips.optJSONObject(it) }
                                 .sortedBy { it.optLong("start_ms") }
-                            val contentEnd = clipItems.maxOfOrNull {
-                                it.optLong("start_ms") + it.optLong("duration_ms")
-                            }?.coerceAtLeast(0L) ?: 0L
-                            // Keep a touch-friendly tail beyond the last clip so users can drag
-                            // a clip later without first creating a dummy spacer clip.
-                            val timelineEnd = (contentEnd + maxOf(contentEnd / 4L, 2_000L))
-                                .coerceAtLeast(10_000L)
-                            val timelineWidthDp = (timelineEnd.toFloat() / 1000f * 36f * timelineZoom)
-                                .coerceAtLeast(320f)
                             Row(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(timelineScrollState),
                             ) {
