@@ -85,3 +85,17 @@ The v2 artifact was downloaded and its package/copyright inventory was inspected
 5. Publish only through a durable, versioned release endpoint with a signed or APK-pinned manifest. The current GitHub Actions artifact is temporary and expires; it is not a production download URL. The v2 artifact is not cleared for redistribution.
 
 **Do not embed, publish or distribute this rootfs until the package-level review is completed.** The earlier artifact from workflow `52816085575` predates the copyright-preservation fix and is not for redistribution. The Node-enabled artifact from workflow `52830318259` is superseded by this DNS-clean build.
+
+
+## Current candidate rootfs v3 — build verified, redistribution still blocked
+
+- Workflow: [Build Debian ARM64 runtime rootfs #52866756104](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866756104)
+- Exact build commit: `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`
+- Artifact: `cs-debian-trixie-arm64-rootfs`, ID `18289870000`, ZIP size 289,730,712 bytes, artifact SHA-256 `08dc0ab4c4a721da6891c373c021e6e95a47c28c60618ab75c9063d5b581027f`; temporary artifact expires 2027-01-14.
+- Rootfs archive: 286,378,474 bytes; expanded tree: 807,836,514 bytes; archive SHA-256 `b56d9329e26e55d03c0f771a0d82d78f634d5e45fb895d37a79d5a2bfa27a6c6`.
+- CI reported 346 installed Debian binary packages and 241 unique Debian source-package/version entries. The artifact contains the exact package inventory, source-package inventory, copyright-file path inventory, manifest, checksum sidecar and pinned yt-dlp source material.
+- yt-dlp is now upstream release `2026.12.12`, not the older Debian package version from v2. Its binary, source archive and upstream checksum file are pinned by SHA-256; its source archive is attached to the artifact.
+- Native ARM64 Python/pip, Git, Node runtime, FFmpeg/ffprobe, yt-dlp, authenticated Node Bridge (including unauthenticated rejection) and Python Agent Hub CLI smoke checks passed.
+- The prior build failure was a stale duplicated script tail after the manifest heredoc. It was removed; the exact cleaned script now completed and uploaded the artifact.
+
+This is a **new candidate**, not a replacement for the currently pinned installer constants. The Android installer still points to the unpublished v2 URL/hash/size. Do not silently repoint first-run installation to v3 until the v3 package/source/notice and codec review is completed and a durable release is approved. The v3 artifact does not include the full Debian source archives for all 241 source packages; a complete source-offer/relinking strategy remains open. The package and copyright inventories have not yet been independently extracted and reviewed for this exact artifact. **REDISTRIBUTION NOT CLEARED.**
