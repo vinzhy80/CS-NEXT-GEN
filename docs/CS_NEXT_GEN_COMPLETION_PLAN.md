@@ -257,3 +257,18 @@ Status: FIXED / REVALIDATION PENDING.
 Validasi ulang: Android #52879433798.
 Risiko: CI masih berjalan; playback fisik belum diverifikasi.
 ```
+
+
+### Catatan unit — T4.2 fallback saat Media3 runtime gagal
+
+```text
+Waktu: 2026-12-31 (Asia/Jakarta)
+Task ID: T4.2
+Perubahan/unit: Preview Studio kini menangani kegagalan runtime Media3 (inisialisasi, prepare, atau pemutaran awal) dengan menutup runtime yang gagal lalu menjalankan backend preview. Runtime preview sebelumnya dilepas sebelum preview baru dimulai.
+Status: IMPLEMENTED / ANDROID SOURCE VALIDATION PENDING.
+Commit: a93e1c585fdc3d0b62e63af659da892db39e4c63.
+File: android/app/src/main/java/com/contentstudio/app/ui/screens/studio/StudioScreen.kt.
+Validasi dan bukti: perubahan telah dikomit ke main; Android source validation otomatis dipicu oleh push. Run spesifik dan hasil compile/JVM belum dikonfirmasi.
+Risiko/yang belum terverifikasi: belum ada uji fisik Media3 playback, pergantian route/session, dan keberhasilan fallback backend pada perangkat. Exception yang terjadi setelah playback mulai masih perlu dipantau melalui Player.Listener.
+Langkah berikutnya: verifikasi Android CI commit ini; lanjutkan penanganan lifecycle Player.Listener dan smoke test pada API 33/Snapdragon 870.
+```
