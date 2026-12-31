@@ -73,7 +73,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: upstream/Concat/src/vendor/ffmpeg/aarch64-linux-android
-          key: concat-ffmpeg-arm64-8.1.4-\${{ hashFiles('upstream/Concat/src/scripts/ffmpeg-mobile.sh') }}
+          key: concat-ffmpeg-arm64-8.1.4-${{ hashFiles('upstream/Concat/src/scripts/ffmpeg-mobile.sh') }}
 
       - name: Build Android FFmpeg
         if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
