@@ -10,7 +10,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 ## Current source checkpoint
 
 - Latest Android source commit: `c715f5dc01f071b1122f563501629ab3a66b3a66` (Studio drag timeline sizing adjustment).
-- Exact-code Android source/JVM validation: [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) is in progress. The last completed PASS is [#52869695884](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52869695884) on `ae8130bb9f9ec056ffa7bdc23ebcba8ad3d3943f`.
+- Exact-code Android source/JVM validation: [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019) **PASS**. It includes the Debian download/runtime-readiness tests, removal of the dead Project screen, and the current Studio drag interaction. No APK was assembled.
 - Last completed Android source/JVM PASS: [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886) on `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479`. This pass predates the latest redirect/readiness changes.
 - No APK has been assembled from the current candidate source. Do not build one before the [product acceptance gate](PRODUCT_ACCEPTANCE_GATE.md) is accepted.
 
@@ -19,7 +19,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 | Area | Exact evidence | What it proves |
 |---|---|---|
 | Python engine | [#52871378554](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871378554), commit `13ecc7352be737e2c0a479f90512bf57571762da` | 699 Python tests pass, including the absolute timeline-position bridge contract and media auth policy. Unit/contract coverage only. |
-| Android source/JVM | [#52866755886](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866755886), commit `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479` | Kotlin compilation and then-current JVM tests pass. No APK or device execution. |
+| Android source/JVM | [#52871761019](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52871761019), commit `c715f5dc01f071b1122f563501629ab3a66b3a66` | Kotlin compilation and JVM tests pass for the current Android source. No APK or device execution. |
 | Mika native runtime | [#52863070388](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52863070388), commit `2b658a5ea33e9a1c94190909ed41ca531410e4e1` | PRoot 5.4.0, loader and `mikarun` built for Android ARM64; AArch64 ELF, 16 KB LOAD alignment, platform dependency and source/artifact checksum checks passed. Artifact ID `18287228323`. |
 | Debian Trixie rootfs v3 candidate | [#52866756104](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866756104), commit `6364de711d9e888fe4b5cb9a4d7a007b7ea7e479` | Rootfs archive 286,378,474 bytes, expanded 807,836,514 bytes, SHA-256 `b56d9329e26e55d03c0f771a0d82d78f634d5e45fb895d37a79d5a2bfa27a6c6`; artifact ID `18289870000`, ZIP SHA-256 `08dc0ab4c4a721da6891c373c021e6e95a47c28c60618ab75c9063d5b581027f`. 346 binary packages, 241 source-package/version entries and 338 retained copyright files. Python/pip, Git, Node, FFmpeg/ffprobe, yt-dlp 2026.12.12, authenticated Node Bridge (including unauthenticated rejection) and Python Agent Hub smoke checks passed. |
 | Concat upstream | [#52724326290](https://github.com/jub0t/Concat/actions/runs/52724326290), upstream commit `09ec953ff2f3f3659065399c3db1dceb04acd150` | Upstream Android ARM64/x86_64 builds, 16 KB alignment and API 30/API 35 emulator launch/export smoke passed. This is upstream evidence, not CS integration or target-device acceptance. |
