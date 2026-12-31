@@ -45,6 +45,13 @@ This file is the single current implementation snapshot. Older run-by-run histor
 - CS native ARM64 spike [#52868580801](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868580801) **PASS**. Artifact ID `18291120669`, ZIP SHA-256 `dcc1bd2b3a1e7ec404fddbbad9dabb353555e3daae2542aae81a10ef9333ca31`. AArch64, 16 KB LOAD alignment, Android platform-only dependencies, UniFFI generation and checksums passed. However, `libconcat_mobile.so` is 95,617,504 bytes and `libc++_shared.so` is 9,236,352 bytes (~100 MB uncompressed). This is not accepted as lightweight without feature pruning and device performance measurements. No Concat code is integrated into the CS app.
 - Do not adopt the Concat app shell or expose its project model. If accepted, map its internal engine project folder privately to the CS Workspace/Conversation and require `isFake == false`.
 
+### Lightweight Android media pipeline candidate
+
+- Media3 1.11.2 is the preferred lightweight candidate for a bounded Android-native editing spike: Apache 2.0, API 23+, MediaCodec hardware encode/decode and OpenGL effects. It supports multi-sequence compositions, image/audio/video inputs and asynchronous export.
+- It is **not** a complete NLE replacement: CompositionPlayer remains Experimental and currently has limited multi-video preview; Composition export does not support crossfades and outputs at most one video plus one audio track.
+- The detailed API/limitation matrix and acceptance gates are in [MEDIA3_ENGINE_ADOPTION_REVIEW.md](MEDIA3_ENGINE_ADOPTION_REVIEW.md). No Media3 dependency or editor integration has been committed yet.
+- Concat is technically built for ARM64, but its ~100 MB uncompressed native payload and AGPL/Free Licence conditions mean the untrimmed mobile crate is not accepted as the base runtime. See [CONCAT_ENGINE_ADOPTION_REVIEW.md](CONCAT_ENGINE_ADOPTION_REVIEW.md).
+
 ### CS v2 source foundation and UI
 
 - Source baseline: CS tag `debug-apk-20261218`, commit `4da59187b9b73ba9abe92865107f99c6fda8e35e`. The GitHub release has no attached APK asset and all five Actions runs on that exact tag commit failed. This is a source-level foundation, not proof of a retrievable/device-accepted APK.
