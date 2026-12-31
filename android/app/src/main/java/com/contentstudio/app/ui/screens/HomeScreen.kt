@@ -85,7 +85,129 @@ fun HomeScreen(
     val workspaces by StudioRepository.csNextWorkspaces.collectAsState()
     val conversations by StudioRepository.csNextConversations.collectAsState()
     var prompt by remember { mutableStateOf("") }
-    val visibleRecent = recent
+    var filter by remember { mutableStateOf("Semua") }
+    var openingConversation by remember { mutableStateOf(false) }
+    var embeddedConversation by remember { mutableStateOf<Pair<String, String>?>(null) }
+    BackHandler(enabled = embeddedConversation != null) { embeddedConversation = null }
+
+    val pickAttachment = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val uploaded = withContext(Dispatchers.IO) {
+                        LinuxRuntimeManager.uploadHubAttachment(context, uri)
+                    }
+                    val displayName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "file" } ?: "file"
+                    when (val result = HubAttachmentContract.resolveUpload(uploaded, displayName)) {
+                        is HubAttachmentContract.UploadResult.Uploaded -> ChatController.addAttachment(result.bridgePath)
+                        is HubAttachmentContract.UploadResult.Rejected ->
+                            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                    }
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message ?: "Lampiran gagal ditambahkan.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            StudioRepository.refreshCsNextWorkspaces().forEach { workspace ->
+                try {
+                    StudioRepository.refreshCsNextConversations(workspace.id)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    // Keep the last known-good conversation list.
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // Home remains usable with the last successful snapshot.
+        }
+    }
+
+    fun openConversationInline(workspaceId: String, conversationId: String, initialPrompt: String = "") {
+        onOpenConversation(workspaceId, conversationId, initialPrompt)
+        embeddedConversation = workspaceId to conversationId
+    }
+
+    fun openWorkspaceConversation(createNew: Boolean, initialPrompt: String = "") {
+        if (openingConversation) return
+        openingConversation = true
+        scope.launch {
+            try {
+                var availableWorkspaces = StudioRepository.refreshCsNextWorkspaces()
+                var workspace = availableWorkspaces.firstOrNull { it.id == activeWorkspaceId }
+                    ?: availableWorkspaces.firstOrNull()
+                if (workspace == null) {
+                    StudioRepository.createCsNextWorkspace("Workspace Utama")
+                    availableWorkspaces = StudioRepository.refreshCsNextWorkspaces()
+                    workspace = availableWorkspaces.firstOrNull()
+                        ?: throw IllegalStateException("Workspace baru tidak berhasil dibuat")
+                }
+
+                val existing = StudioRepository.refreshCsNextConversations(workspace.id)
+                val active = existing.firstOrNull { it.id == activeConversationId }
+                val selected = if (!createNew && active != null) {
+                    active
+                } else if (!createNew && existing.isNotEmpty()) {
+                    existing.first()
+                } else {
+                    val title = initialPrompt.trim().take(64).ifBlank { "Conversation baru" }
+                    val created = StudioRepository.createCsNextConversation(
+                        workspaceId = workspace.id,
+                        title = title,
+                        brief = "",
+                    )
+                    val refreshed = StudioRepository.refreshCsNextConversations(workspace.id)
+                    val createdId = created?.optString("id").orEmpty()
+                    refreshed.firstOrNull { it.id == createdId }
+                        ?: refreshed.firstOrNull { it.title == title }
+                        ?: refreshed.firstOrNull()
+                        ?: throw IllegalStateException("Conversation baru tidak berhasil dibuat")
+                }
+
+                LinuxRuntimeManager.setActiveCsNextWorkspaceId(workspace.id, selected.id)
+                if (initialPrompt.isNotBlank()) prompt = ""
+                openConversationInline(workspace.id, selected.id, initialPrompt.trim())
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                Toast.makeText(
+                    context,
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Conversation tidak dapat dibuka. Coba lagi.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } finally {
+                openingConversation = false
+            }
+        }
+    }
+
+    val activeWorkspace = workspaces.firstOrNull { it.id == activeWorkspaceId }
+    val activeConversation = conversations[activeWorkspaceId]
+        .orEmpty()
+        .firstOrNull { it.id == activeConversationId }
+    val recent = remember(workspaces, conversations) {
+        workspaces.flatMap { workspace ->
+            conversations[workspace.id].orEmpty().map { conversation ->
+                Triple(workspace, conversation, conversation.title.ifBlank { "Conversation baru" })
+            }
+        }.sortedByDescending { it.second.updatedAt }
+            .take(12)
+    }
+    val visibleRecent = remember(recent, filter) {
+        when (filter) {
+            "Aktif" -> recent.filter { it.second.status.equals("active", ignoreCase = true) }
+            "Draft" -> recent.filter { it.second.status.equals("draft", ignoreCase = true) }
+            else -> recent
+        }
+    }
 
     var activeMessages by remember(activeWorkspaceId, activeConversationId) {
         mutableStateOf<List<JSONObject>>(emptyList())
