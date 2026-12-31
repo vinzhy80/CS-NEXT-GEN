@@ -101,6 +101,19 @@ CS's isolated native build [#52868580801](https://github.com/vinzhy80/CS-NEXT-GE
 
 This proves the upstream native engine can be built for CS's Android ARM64 target. It also exposes the lightweight-runtime concern: the two native libraries alone total about 100 MB uncompressed. Do not integrate this untrimmed build into the base APK before measuring stripped size and pruning optional speech/cutout modules or justifying their cost.
 
+### Follow-up stripped-size measurement — CS run #52872367691
+
+The second isolated ARM64 spike on the same pinned upstream source completed build, symbol stripping, ELF validation and checksum verification:
+
+- `libconcat_mobile.so`: **95,617,408 → 79,593,600 bytes** after `llvm-strip --strip-unneeded` (about 16.8% reduction).
+- `libc++_shared.so`: **9,236,352 bytes**.
+- Native pair after stripping: **88,829,952 bytes** (about 84.7 MiB).
+- Artifact ZIP: **41,680,986 bytes**, SHA-256 `3d9002a4d6b5e5e3e31ddc5e26d24dea6f20385dd99bff52aefaa88f6559ca13`.
+- [CS ARM64 strip spike #52872367691](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52872367691).
+
+The reduction is useful but does not close the lightweight gate. The 79.6 MB engine is still too large to add blindly to the base APK. The measured dependency graph confirms two likely optional native-cost sources: whisper.cpp through `concat-speech`, and ONNX Runtime through `concat-vision/infer`. The next engineering experiment should produce a pinned CS-only feature-trimmed build and compare binary size, startup, memory and retained editor capabilities against this baseline. Do not claim pruning until the resulting ARM64 binary and real export smoke test pass.
+
+
 ## Lightweight-runtime risk found in the dependency graph
 
 The upstream mobile crate is not a minimal timeline-only library. At the reviewed commit it unconditionally depends on concat-speech (which pulls whisper-rs/whisper.cpp), concat-host with gpu rendering, concat-vision inference (which pulls ONNX Runtime/ort), concat-render, concat-export, wgpu, and ONNX Runtime. Model weights may be downloaded separately/on demand, but native code and its transitive build/runtime dependencies are still part of the mobile engine.
