@@ -33,6 +33,17 @@ Useful source locations:
 - [Android engine bridge contract](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/android-native/app/src/main/java/app/concat/editor/engine/EngineBridge.kt)
 - [Android build script](https://github.com/jub0t/Concat/blob/09ec953ff2f3f3659065399c3db1dceb04acd150/android-native/build-rust.sh)
 
+## Upstream CI evidence on the reviewed source commit
+
+The exact reviewed commit is not merely source-present. Upstream workflow [#52724326290](https://github.com/jub0t/Concat/actions/runs/52724326290) completed **SUCCESS** on commit `09ec953ff2f3f3659065399c3db1dceb04acd150`:
+
+- Android ARM64 and x86_64 APK build jobs passed.
+- The ARM64 job's 16 KB native-library alignment check passed.
+- Android emulator smoke on API 30 and API 35 passed, including app launch and a real export.
+- The workflow used the upstream Rust/NDK toolchain and the native Android engine, not a source-only Kotlin compile.
+
+This is strong upstream evidence that the standalone Concat Android app and its native engine build and run in those emulator environments. It does **not** prove performance, stability, storage/thermal behavior or GPU compatibility on the target Poco F3/Snapdragon 870 device, and it does not prove CS adapter, Workspace/Conversation or provenance integration. CS must repeat its own exact-commit acceptance.
+
 ## Licensing and redistribution blockers
 
 The upstream repository's default declared licence is AGPL-3.0-or-later. It also publishes a separate **Concat Free Licence 1.0** offer for Concat's own code. That offer is not a blanket licence for third-party components.
