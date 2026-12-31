@@ -36,6 +36,28 @@ class DebianRootfsDownloadPolicyTest {
     }
 
     @Test
+    fun validatesEachRedirectBeforeFollowingIt() {
+        val initial = URL("https://github.com/vinzhy80/CS-NEXT-GEN/releases/download/tag/rootfs.tar.gz")
+        assertEquals(
+            "https://release-assets.githubusercontent.com/assets/rootfs.tar.gz",
+            DebianRootfsDownloadPolicy.resolveRedirectUrl(
+                initial,
+                "https://release-assets.githubusercontent.com/assets/rootfs.tar.gz",
+            ).toString(),
+        )
+        assertEquals(
+            "https://github.com/next/rootfs.tar.gz",
+            DebianRootfsDownloadPolicy.resolveRedirectUrl(initial, "../next/rootfs.tar.gz").toString(),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            DebianRootfsDownloadPolicy.resolveRedirectUrl(initial, "http://github.com/rootfs.tar.gz")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            DebianRootfsDownloadPolicy.resolveRedirectUrl(initial, "https://example.com/rootfs.tar.gz")
+        }
+    }
+
+    @Test
     fun acceptsOnlyExactHttp200AndPinnedContentLength() {
         DebianRootfsDownloadPolicy.validateResponse(200, 1024L, 1024L)
         assertThrows(IllegalArgumentException::class.java) {
