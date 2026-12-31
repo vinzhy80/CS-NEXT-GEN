@@ -195,7 +195,7 @@ class Media3StudioCompositionMapperTest {
         )
 
         assertFalse(result.supported)
-        assertTrue(result.reasons.any { it.contains("URI lokal terautentikasi") })
+        assertTrue(result.reasons.any { it.contains("endpoint Studio terautentikasi") })
     }
 
     @Test
