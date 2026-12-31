@@ -146,3 +146,15 @@ Relevant source:
 ## Current recommendation
 
 **Proceed with a bounded technical spike, not a product integration or APK build.** Concat is worth testing as the editing engine because it already has a real Rust media/timeline/export stack and an Android native bridge path. It is not yet proven on the target phone, and the mobile crate is explicitly a spike. Keep CS's own UX and backend architecture; take only the engine/API and the minimum native bridge pieces that pass the above gates.
+
+## CS ARM64 native spike measurement (2026-12-31)
+
+The pinned CS workflow completed successfully on exact commit `fe2314276015ee4be89c9ae4a8afce9ceca05ac2`: [run #52868580801](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52868580801). It verified AArch64 ELF headers, 16 KB LOAD alignment, ELF dynamic dependencies/RPATH and checksums, and generated UniFFI Kotlin bindings. This is a native cross-build result only; it does not establish Android loading, real editing, target-device performance or redistribution clearance.
+
+Measured ARM64 native payload from the successful job log:
+- `libconcat_mobile.so`: **95,617,504 bytes** (about 91.2 MiB).
+- `libc++_shared.so`: **9,236,352 bytes** (about 8.8 MiB).
+- Combined native libraries: **104,853,856 bytes** (about 100.0 MiB), before Kotlin bindings, APK resources, runtime and other app code.
+- Uploaded evidence artifact: 44,456,501 bytes compressed; artifact ID `18291120669`; SHA-256 `dcc1bd2b3a1e7ec404fddbbad9dabb353555e3daae2542aae81a10ef9333ca31`.
+
+**Decision update:** the full upstream mobile crate is not yet acceptable as CS's lightweight base editor. Do not copy its native payload into the APK. First investigate a CS-specific minimal engine build that excludes on-device speech/transcription and cutout/model inference while retaining timeline, preview, media and export. Compare the resulting binary, startup/RAM and functionality against the full build. If the source/API cannot be safely trimmed without maintaining a fragile fork, keep Concat as a non-shipping research candidate and implement a smaller CS-owned adapter around the necessary editing crates instead. This size measurement strengthens, rather than closes, the dependency-weight gate above.
