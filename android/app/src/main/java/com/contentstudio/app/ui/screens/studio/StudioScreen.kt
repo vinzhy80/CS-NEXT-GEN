@@ -631,9 +631,13 @@ private fun StudioSessionDetail(
                         } else {
                             val clipItems = (0 until clips.length()).mapNotNull { clips.optJSONObject(it) }
                                 .sortedBy { it.optLong("start_ms") }
-                            val timelineEnd = clipItems.maxOfOrNull {
+                            val contentEnd = clipItems.maxOfOrNull {
                                 it.optLong("start_ms") + it.optLong("duration_ms")
-                            }?.coerceAtLeast(1L) ?: 1L
+                            }?.coerceAtLeast(0L) ?: 0L
+                            // Keep a touch-friendly tail beyond the last clip so users can drag
+                            // a clip later without first creating a dummy spacer clip.
+                            val timelineEnd = (contentEnd + maxOf(contentEnd / 4L, 2_000L))
+                                .coerceAtLeast(10_000L)
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -721,6 +725,14 @@ private fun StudioSessionDetail(
                                         )
                                     }
                                     cursorMs = startMs + durationMs
+                                }
+                                val trailingMs = (timelineEnd - cursorMs).coerceAtLeast(0L)
+                                if (trailingMs > 0L) {
+                                    Spacer(
+                                        Modifier.weight(
+                                            (trailingMs.toFloat() / timelineEnd).coerceAtLeast(0.001f)
+                                        )
+                                    )
                                 }
                             }
                             clipItems.forEachIndexed { clipIndex, clip ->
