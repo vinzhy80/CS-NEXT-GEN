@@ -31,8 +31,8 @@ Research and Content Learning are backend capabilities invoked from Conversation
 
 | # | Work package | Status | Completion evidence |
 |---:|---|---|---|
-| 1 | Freeze legacy direction; identify and retain only reusable CS APK v2 foundation, product contracts, data and provider credentials/config migration | IN PROGRESS | Explicit keep/replace/delete inventory; no active Cybara path in the target architecture. |
-| 2 | Bring in pinned Concat upstream source and build its Android ARM64 Rust engine + UniFFI bindings | NOT STARTED | Reproducible CI build; real native library loads on Android; upstream revision and license recorded. |
+| 1 | Freeze legacy direction; identify and retain only reusable CS APK v2 foundation, product contracts, data and provider credentials/config migration | IN PROGRESS | Git history preserved; target architecture excludes Cybara. Full keep/replace/delete inventory still outstanding. |
+| 2 | Bring in pinned Concat upstream source and build its Android ARM64 Rust engine + UniFFI bindings | IN PROGRESS — SOURCE PINNED | `third_party/Concat` submodule points to `09ec953ff2f3f3659065399c3db1dceb04acd150`; ARM64 workflow now checks out the submodule and builds from it. Native bridge integration and device load are still NOT DONE. |
 | 3 | Build the clean Android product shell and new Workspace / Conversation / Studio UX | NOT STARTED | Fresh-install navigation, readable chat, persistent Conversation, preview/editor surface; no old CS-NEXT-GEN screen reuse. |
 | 4 | Implement one CS-owned Rust AI/Agent Orchestrator using provider adapters and rmcp | NOT STARTED | One route for chat and agent work; durable jobs/events; permissions; spend guard; cancel/retry/recovery; no silent paid fallback. |
 | 5 | Rebuild backend Research + multimodal Content Learning as callable services | NOT STARTED | Video/frame/audio analysis, references, provenance/rights, caching, source verification and Conversation context. |
@@ -55,12 +55,12 @@ Research and Content Learning are backend capabilities invoked from Conversation
 ## Verified starting facts
 
 - Current repo code contains a Python `engine/agent_orchestrator.py`, `engine/agent_service.py`, and `engine/llm_hub.py`. `llm_hub.py` still has both direct provider execution and a conditional durable-agent handoff; this is the split path to remove from the target architecture.
-- Current repo contains `native/concat-lite` and JNA dependency work, but the inspected tree does not show the full Concat `concat-mobile` engine integrated into the Android app.
-- Concat upstream documents Android ARM64 support, Kotlin/Compose `concat-mobile`, UniFFI, FFmpeg mobile cross-build and a JSON-RPC API with export jobs/events. The current upstream repo declares AGPL-3.0 and includes a separate Concat Free Licence v1.0 with revenue threshold and Powered By attribution conditions. This is a source capability claim; CS integration, exact licence eligibility and target-device acceptance remain outstanding.
+- Current repo contains `native/concat-lite` and JNA dependency work. A pinned upstream Concat source submodule is now present at `third_party/Concat`; the ARM64 engine workflow consumes that submodule. The app still does not load or use Concat's native engine.
+- Concat upstream is pinned in the CS repository and its ARM64 engine workflow now builds from that exact submodule revision. Upstream documents Kotlin/Compose `concat-mobile`, UniFFI, FFmpeg mobile cross-build and JSON-RPC export jobs/events. Upstream declares AGPL-3.0 and also publishes a separate Concat Free Licence v1.0 with a revenue threshold and Powered By attribution conditions. Native bridge integration, exact licence eligibility and target-device acceptance remain outstanding.
 - CapCraft Android repository declares AGPL-3.0. It is not a license-neutral code donor.
 - Loop-Harness technical report describes a Rust/Apache-2.0 runtime and Linux sandboxing; the published benchmark does not establish Android runtime support.
 - CyComAgent-MCP declares MIT and Android/Termux ARM64 development support, but it is Go + Termux-oriented and is not selected as CS's runtime.
 
 ## Current checkpoint
 
-No clean rebuild commit or upstream source integration has been completed by this map update. The repository has not been wiped. The next implementation change must start package 1 and package 2 together: preserve a recoverable baseline, remove the obsolete runtime/UI from the active path, and land the pinned Concat Android engine integration rather than another analysis-only spike.
+Clean-rebuild direction is committed. Concat source is pinned as a Git submodule and the ARM64 engine workflow now builds from that pinned submodule; this is source adoption and build-path wiring, not yet an app integration. The repository has not been wiped: Git history remains recoverable, and active legacy code is not yet replaced. Next: generate/load Concat UniFFI bindings in the CS app, port the native bridge behind a CS-owned adapter, fail closed when the real engine is unavailable, then replace the old UI/runtime in coherent slices.
