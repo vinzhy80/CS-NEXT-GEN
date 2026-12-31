@@ -69,8 +69,8 @@ object Media3TimelineMapper {
                 if (clip.timelineStartMs < cursorMs) {
                     exportReasons += "Track ${track.id} contains overlapping clips; split them into separate sequences."
                 }
-                if (track.kind == Media3TrackKind.VIDEO && clip.timelineStartMs > cursorMs) {
-                    exportReasons += "Video track gaps require the CS backend renderer."
+                if (clip.timelineStartMs > cursorMs) {
+                    exportReasons += "Track gaps require the CS backend renderer."
                 }
                 val kindMatches = when (track.kind) {
                     Media3TrackKind.VIDEO -> clip.kind == Media3ClipKind.VIDEO || clip.kind == Media3ClipKind.IMAGE
@@ -108,12 +108,12 @@ object Media3TimelineMapper {
     }
 
     private fun buildSequence(track: Media3TrackPlan): EditedMediaItemSequence {
-        val builder = EditedMediaItemSequence.Builder()
+        val items = mutableListOf<EditedMediaItem>()
         var cursorMs = 0L
 
         track.clips.sortedBy { it.timelineStartMs }.forEach { clip ->
-            if (clip.timelineStartMs > cursorMs) {
-                builder.addGap((clip.timelineStartMs - cursorMs) * 1_000L)
+            require(clip.timelineStartMs == cursorMs) {
+                "Track gaps require the CS backend renderer."
             }
 
             val mediaItemBuilder = MediaItem.Builder().setUri(clip.uri)
@@ -134,12 +134,11 @@ object Media3TimelineMapper {
                 }
             }
 
-            val editedItem = EditedMediaItem.Builder(mediaItemBuilder.build())
+            items += EditedMediaItem.Builder(mediaItemBuilder.build())
                 .setDurationUs(itemDurationUs)
                 .build()
-            builder.addItem(editedItem)
             cursorMs = clip.timelineStartMs + clip.durationMs
         }
-        return builder.build()
+        return EditedMediaItemSequence(items)
     }
 }
