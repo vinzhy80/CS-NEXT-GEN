@@ -3,6 +3,7 @@ package com.contentstudio.app.ui.screens.studio
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -45,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -651,8 +654,10 @@ private fun StudioSessionDetail(
                                         .background(colors.border),
                                 )
                             }
+                            var timelineWidthPx by remember(trackId, timelineEnd) { mutableStateOf(0) }
                             Row(
                                 modifier = Modifier.fillMaxWidth().height(34.dp)
+                                    .onSizeChanged { timelineWidthPx = it.width }
                                     .clip(RoundedCornerShape(5.dp)).background(colors.pill),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -664,10 +669,49 @@ private fun StudioSessionDetail(
                                         Spacer(Modifier.weight((gapMs.toFloat() / timelineEnd).coerceAtLeast(0.001f)))
                                     }
                                     val durationMs = clip.optLong("duration_ms").coerceAtLeast(1L)
+                                    var dragDeltaPx by remember(clip.optString("id")) { mutableStateOf(0f) }
+                                    val clipIdForDrag = clip.optString("id")
                                     Box(
                                         modifier = Modifier.weight((durationMs.toFloat() / timelineEnd).coerceAtLeast(0.02f))
                                             .fillMaxHeight().padding(horizontal = 1.dp)
-                                            .clip(RoundedCornerShape(4.dp)).background(colors.action),
+                                            .clip(RoundedCornerShape(4.dp)).background(colors.action)
+                                            .pointerInput(clipIdForDrag, startMs, timelineEnd, timelineWidthPx) {
+                                                detectDragGestures(
+                                                    onDragStart = { dragDeltaPx = 0f },
+                                                    onDragCancel = { dragDeltaPx = 0f },
+                                                    onDragEnd = {
+                                                        val width = timelineWidthPx
+                                                        if (width > 0 && dragDeltaPx != 0f && !track.optBoolean("locked", false)) {
+                                                            val deltaMs = (dragDeltaPx / width.toFloat() * timelineEnd).toLong()
+                                                            val targetStartMs = (startMs + deltaMs).coerceAtLeast(0L)
+                                                            if (targetStartMs != startMs && !studioBusy) {
+                                                                scope.launch {
+                                                                    compositionActionBusy = true
+                                                                    error = null
+                                                                    try {
+                                                                        StudioRepository.studioCompositionAction(
+                                                                            session.id, compositionId,
+                                                                            JSONObject().put("studio_action", "clip.move")
+                                                                                .put("track_id", trackId)
+                                                                                .put("clip_id", clipIdForDrag)
+                                                                                .put("target_track_id", trackId)
+                                                                                .put("position_ms", targetStartMs),
+                                                                        )
+                                                                        status = "Posisi clip diperbarui."
+                                                                        refresh()
+                                                                    } catch (e: Exception) {
+                                                                        error = e.message ?: "Posisi clip tidak dapat diperbarui."
+                                                                    } finally {
+                                                                        compositionActionBusy = false
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        dragDeltaPx = 0f
+                                                    },
+                                                    onDrag = { _, dragAmount -> dragDeltaPx += dragAmount.x },
+                                                )
+                                            },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
