@@ -244,3 +244,16 @@ Commit review: 2f65e4402a1d69091dba511a88127fd11b918c70.
 Risiko: native pair masih besar untuk base APK; whisper.cpp dan ONNX Runtime merupakan target pruning yang teridentifikasi dari dependency graph. Belum ada trimmed build atau device benchmark.
 Langkah berikutnya: buat eksperimen pinned CS-only feature trim dan bandingkan ukuran serta fungsi editor sebelum memutuskan packaging.
 ```
+
+
+### Koreksi validasi — konstruksi fixture test Media3
+
+```text
+Task ID: T4.2
+Run gagal: Android #52878965639.
+Temuan: dua fixture JSON untuk tes fallback transisi/transform tidak seimbang tanda kurung sehingga Kotlin test source gagal dikompilasi.
+Perbaikan: fixture dibangun bertahap (clip → track → composition) pada commit 47ce8a1592b5631d65c2881fa400ea34e06f78a8.
+Status: FIXED / REVALIDATION PENDING.
+Validasi ulang: Android #52879433798.
+Risiko: CI masih berjalan; playback fisik belum diverifikasi.
+```
