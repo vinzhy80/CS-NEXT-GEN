@@ -3,6 +3,7 @@ package com.contentstudio.app.ui.screens.studio
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -181,6 +182,7 @@ private fun StudioSessionDetail(
     var compositionActionBusy by remember { mutableStateOf(false) }
     var activePane by remember(session.id) { mutableStateOf("editor") }
     var activeCompositionId by remember(session.id) { mutableStateOf("") }
+    var timelineZoom by remember(session.id) { mutableStateOf(1f) }
     var previewMedia by remember { mutableStateOf<StudioMediaFile?>(null) }
     var previewUrl by remember { mutableStateOf("") }
     var showPreviewDialog by remember { mutableStateOf(false) }
@@ -450,6 +452,7 @@ private fun StudioSessionDetail(
                 val compositionId = composition.optString("id")
                 val data = composition.optJSONObject("data") ?: JSONObject()
                 val tracks = data.optJSONArray("tracks") ?: JSONArray()
+                val timelineScrollState = remember(compositionId) { ScrollState(0) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -462,7 +465,20 @@ private fun StudioSessionDetail(
                             fontSize = 10.sp, color = colors.textSecondary,
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            enabled = timelineZoom > 0.5f,
+                            onClick = { timelineZoom = (timelineZoom / 1.25f).coerceAtLeast(0.5f) },
+                        ) { Text("−") }
+                        Text(
+                            "${(timelineZoom * 100).toInt()}%",
+                            fontSize = 9.sp,
+                            color = colors.textMuted,
+                        )
+                        TextButton(
+                            enabled = timelineZoom < 4f,
+                            onClick = { timelineZoom = (timelineZoom * 1.25f).coerceAtMost(4f) },
+                        ) { Text("+") }
                         TextButton(
                             enabled = !studioBusy && tracks.length() > 0,
                             onClick = {
@@ -638,33 +654,45 @@ private fun StudioSessionDetail(
                             // a clip later without first creating a dummy spacer clip.
                             val timelineEnd = (contentEnd + maxOf(contentEnd / 4L, 2_000L))
                                 .coerceAtLeast(10_000L)
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                            val timelineWidthDp = (timelineEnd.toFloat() / 1000f * 36f * timelineZoom)
+                                .coerceAtLeast(320f)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(timelineScrollState),
+                            ) {
+                                Column(
+                                    modifier = Modifier.width(timelineWidthDp.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    for (tickIndex in 0..4) {
-                                        val tickMs = timelineEnd * tickIndex / 4L
-                                        Text(
-                                            "${tickMs / 1000}s",
-                                            fontSize = 8.sp,
-                                            color = colors.textMuted,
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        for (tickIndex in 0..4) {
+                                            val tickMs = timelineEnd * tickIndex / 4L
+                                            Text(
+                                                "${tickMs / 1000}s",
+                                                fontSize = 8.sp,
+                                                color = colors.textMuted,
+                                            )
+                                        }
                                     }
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(colors.border),
+                                    )
                                 }
-                                Box(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(colors.border),
-                                )
                             }
                             var timelineWidthPx by remember(trackId, timelineEnd) { mutableStateOf(0) }
                             Row(
-                                modifier = Modifier.fillMaxWidth().height(34.dp)
-                                    .onSizeChanged { timelineWidthPx = it.width }
-                                    .clip(RoundedCornerShape(5.dp)).background(colors.pill),
-                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(timelineScrollState),
                             ) {
+                                Row(
+                                    modifier = Modifier.width(timelineWidthDp.dp).height(34.dp)
+                                        .onSizeChanged { timelineWidthPx = it.width }
+                                        .clip(RoundedCornerShape(5.dp)).background(colors.pill),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                 var cursorMs = 0L
                                 clipItems.forEach { clip ->
                                     val originalStartMs = clip.optLong("start_ms").coerceAtLeast(0L)
@@ -733,6 +761,7 @@ private fun StudioSessionDetail(
                                             (trailingMs.toFloat() / timelineEnd).coerceAtLeast(0.001f)
                                         )
                                     )
+                                }
                                 }
                             }
                             clipItems.forEachIndexed { clipIndex, clip ->
