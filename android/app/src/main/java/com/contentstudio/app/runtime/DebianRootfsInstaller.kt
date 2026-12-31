@@ -75,13 +75,12 @@ internal class DebianRootfsInstaller(context: Context) {
 
             try {
                 val response = connection.responseCode
-                check(response == HttpURLConnection.HTTP_OK) {
-                    "Unduhan rootfs gagal: HTTP $response"
-                }
-                val contentLength = connection.contentLengthLong
-                require(contentLength == ROOTFS_ARCHIVE_BYTES) {
-                    "Ukuran rootfs tidak sesuai manifest: $contentLength"
-                }
+                DebianRootfsDownloadPolicy.validateFinalUrl(connection.url)
+                DebianRootfsDownloadPolicy.validateResponse(
+                    responseCode = response,
+                    contentLength = connection.contentLengthLong,
+                    expectedBytes = ROOTFS_ARCHIVE_BYTES,
+                )
 
                 val digest = MessageDigest.getInstance("SHA-256")
                 var downloaded = 0L
@@ -103,13 +102,13 @@ internal class DebianRootfsInstaller(context: Context) {
                         output.fd.sync()
                     }
                 }
-                require(downloaded == ROOTFS_ARCHIVE_BYTES) {
-                    "Unduhan rootfs terpotong: $downloaded byte"
-                }
                 val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                require(actualSha.equals(ROOTFS_SHA256, ignoreCase = true)) {
-                    "Checksum rootfs tidak cocok"
-                }
+                DebianRootfsDownloadPolicy.validatePayload(
+                    downloadedBytes = downloaded,
+                    actualSha256 = actualSha,
+                    expectedBytes = ROOTFS_ARCHIVE_BYTES,
+                    expectedSha256 = ROOTFS_SHA256,
+                )
                 check(temporary.renameTo(archive)) {
                     "Tidak dapat menyimpan arsip rootfs terverifikasi"
                 }
