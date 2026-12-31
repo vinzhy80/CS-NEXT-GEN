@@ -369,6 +369,9 @@ object LinuxRuntimeManager {
     private const val TAG = "LinuxRuntimeManager"
     const val BRIDGE_PORT = 18950
     const val BRIDGE_BASE_URL = "http://127.0.0.1:$BRIDGE_PORT"
+    private const val YTDLP_VERSION = "2026.12.12"
+    private const val YTDLP_URL = "https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/yt-dlp"
+    private const val YTDLP_SHA256 = "64dc23fcd1838b1c085d20b4e60c63add7d8847f93348f58f28dc91ddf9a07cf"
 
     /** Match engine.workspace_paths.validate_workspace_name before constructing legacy paths. */
     private fun requireWorkspaceName(value: String): String {
@@ -956,6 +959,26 @@ object LinuxRuntimeManager {
                 }
                 appendLog("[2/4] FFmpeg dan FFprobe terverifikasi: $prefix/bin/ffmpeg, $prefix/bin/ffprobe")
 
+                // Pin the same current upstream zipimport executable used by Debian.
+                // Do not rely on the older yt-dlp package version in Termux mirrors.
+                val ytDlpBin = File(prefix, "bin/yt-dlp")
+                val ytDlpVerifyCommand = "test \"\$(yt-dlp --version 2>/dev/null)\" = \"$YTDLP_VERSION\""
+                val ytDlpHealthy = ytDlpBin.isFile &&
+                    runInPrefix(context, ytDlpVerifyCommand) == 0
+                if (!ytDlpHealthy) {
+                    appendLog("[2/4] Memasang yt-dlp $YTDLP_VERSION dengan SHA-256 terverifikasi...")
+                    val installCode = runInPrefix(context, buildYtDlpInstallCommand(prefix))
+                    if (installCode != 0) {
+                        throw RuntimeException("Unduhan/verifikasi yt-dlp gagal (exit=$installCode)")
+                    }
+                    patchShebangs(File(prefix, "bin"), prefix)
+                    val verifyCode = runInPrefix(context, ytDlpVerifyCommand)
+                    if (verifyCode != 0) {
+                        throw RuntimeException("yt-dlp tidak dapat dijalankan setelah instalasi (exit=$verifyCode)")
+                    }
+                }
+                appendLog("[2/4] yt-dlp $YTDLP_VERSION terverifikasi.")
+
                 // edge-tts is an optional TTS integration; report its real state.
                 appendLog("[2/4] Memeriksa modul edge-tts...")
                 try {
@@ -1221,6 +1244,27 @@ object LinuxRuntimeManager {
         return !isProcessAlive(proc)
     }
 
+    internal fun buildYtDlpInstallCommand(prefix: String): String {
+        require(prefix.startsWith("/") && !prefix.contains('\\n') && !prefix.contains('\\r')) {
+            "Prefix Termux tidak valid"
+        }
+        fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+        val prefixArg = quote(prefix)
+        val tempArg = quote("$prefix/tmp/yt-dlp-$YTDLP_VERSION.download")
+        val targetArg = quote("$prefix/bin/yt-dlp")
+        val urlArg = quote(YTDLP_URL)
+        return """
+            set -e
+            mkdir -p $prefixArg/bin $prefixArg/tmp
+            tmp=$tempArg
+            trap 'rm -f "$tmp"' EXIT
+            curl --fail --location --retry 3 --silent --show-error $urlArg -o "$tmp"
+            echo "$YTDLP_SHA256  $tmp" | sha256sum --check --status
+            chmod 0755 "$tmp"
+            mv -f "$tmp" $targetArg
+        """.trimIndent()
+    }
+
     private fun hasMikaNativeRuntime(context: Context): Boolean {
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         return listOf("libmikarun.so", "libproot.so", "libproot_loader.so").all { name ->
@@ -1230,11 +1274,14 @@ object LinuxRuntimeManager {
 
     private fun hasMikaDebianRuntime(context: Context): Boolean {
         val rootfs = File(context.noBackupFilesDir, "debian-runtime/rootfs")
+        val requiredTools = listOf("usr/bin/node", "usr/bin/python3", "usr/bin/ffmpeg", "usr/bin/ffprobe")
+        val ytDlpAvailable = listOf("usr/local/bin/yt-dlp", "usr/bin/yt-dlp")
+            .any { File(rootfs, it).canExecute() }
         return hasMikaNativeRuntime(context) &&
             rootfs.isDirectory &&
             File(rootfs, "etc/os-release").isFile &&
-            listOf("usr/bin/node", "usr/bin/python3", "usr/bin/yt-dlp", "usr/bin/ffmpeg")
-                .all { File(rootfs, it).canExecute() }
+            requiredTools.all { File(rootfs, it).canExecute() } &&
+            ytDlpAvailable
     }
 
     private fun startBackgroundNodeServers(context: Context, paths: BootstrapInstaller.Paths): Boolean {
