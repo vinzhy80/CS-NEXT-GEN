@@ -33,6 +33,7 @@ This file is the single current implementation snapshot. Older run-by-run histor
 - **Rust installer helper:** streaming SHA-256, compressed/unpacked/per-file/entry limits, archive path/link validation, rejection of special files, app-private staging, activation, interrupted-activation recovery, rollback and finalize-after-health-check are implemented. The helper's earlier host security tests and ARM64 build passed; Android device execution is still unverified.
 - **Workspace/Conversation:** the current app binds Studio to the active Workspace/Conversation and reuses the shared ChatScreen for the same Conversation. Legacy `project_id` may remain internal for migration/API compatibility; no separate user-facing Project concept is approved.
 - **Provider catalogue:** OpenRouter and NVIDIA NIM entries exist in `engine/provider_registry.json`. Live credentials, current model availability, quota and tool/modality behavior are not verified without real provider accounts.
+- **OpenCode / agent stack:** OpenCode is treated as a workflow/UI reference, not an embedded content-production runtime. The target remains a CS-owned orchestrator; Rig/Tokio is the approved Rust worker direction, not yet implemented. OpenRouter and NVIDIA NIM are provider entries, not runtime frameworks.
 - **Research and Content Learning:** backend capabilities exist in the Python engine. They must remain contextual backend operations, not standalone Research pages or manual frontend wizards.
 
 ## Current candidate investigations
