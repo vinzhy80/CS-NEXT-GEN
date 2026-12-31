@@ -120,7 +120,7 @@ fun AppShell(
         }.onFailure { error ->
             Toast.makeText(
                 context,
-                "Impor .csproject gagal: ${error.message ?: "File tidak dapat diproses"}",
+                "Impor paket konten gagal: ${error.message ?: "File tidak dapat diproses"}",
                 Toast.LENGTH_LONG,
             ).show()
         }

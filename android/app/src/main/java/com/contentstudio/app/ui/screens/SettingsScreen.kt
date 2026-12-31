@@ -482,7 +482,7 @@ fun SettingsRuntimeScreen(
                     color = StudioDesignSystem.TextPrimary,
                 )
                 Text(
-                    text = runtime.activeWorkspace.ifBlank { "Belum ada proyek aktif" },
+                    text = runtime.activeWorkspace.ifBlank { "Belum ada Workspace aktif" },
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     color = StudioDesignSystem.TextSecondary,
@@ -497,7 +497,7 @@ fun SettingsRuntimeScreen(
                     color = StudioDesignSystem.TextPrimary,
                 )
                 Text(
-                    text = "Mulai ulang bridge bila perintah AI tidak merespons. Data proyek tidak terhapus.",
+                    text = "Mulai ulang bridge bila perintah AI tidak merespons. Data Workspace dan Conversation tidak terhapus.",
                     fontSize = 11.sp,
                     color = StudioDesignSystem.TextMuted,
                 )
