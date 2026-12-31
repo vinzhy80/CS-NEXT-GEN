@@ -48,7 +48,7 @@ Current state: **BLOCKED**.
 
 ### Implemented but NOT VERIFIED end-to-end
 - MikaSandboxLauncher, DebianBridgeRuntime and Debian-first setup selection are present in Android source. The new-app path skips Termux bootstrap when the bundled Mika runtime and a valid Debian rootfs are present. Kotlin/JVM validation passed, but no physical Android 13 device has executed the launcher, PRoot guest, Bridge, mounts, DNS/TLS or process recovery.
-- The Debian installer still pins the older **unpublished v2** release URL/hash/size. Rootfs v3 is a newer CI artifact but has not been legally cleared, published as a durable release, or wired into the installer. Fresh-install setup therefore remains blocked.
+- The Debian installer source now pins the **v3 candidate** URL/hash/size and is wired into the Debian-first setup path. The corresponding GitHub Release tag is not published; package/source/notice and codec/patent review remain open. Fresh-install setup therefore remains blocked.
 - The current CS-NEXT-GEN HomeScreen/Studio presentation is not accepted as final UI. A coherent fresh Beranda/Studio redesign based on selected CS v2 native components and design tokens remains incomplete. The exact CS v2 source tag has no attached APK asset and all five exact-tag Actions workflows failed; it is a source baseline, not a successful APK acceptance result.
 - Concat is selected for a bounded native-engine spike only. CS's pinned ARM64 engine build [run #52866868324](https://github.com/vinzhy80/CS-NEXT-GEN/actions/runs/52866868324) is pending; no Concat code is integrated into CS.
 - Debian rootfs v3's full package/copyright/source-offer inventory, FFmpeg/codec/patent review and redistribution route remain open. Do not publish or redistribute the rootfs until cleared.
