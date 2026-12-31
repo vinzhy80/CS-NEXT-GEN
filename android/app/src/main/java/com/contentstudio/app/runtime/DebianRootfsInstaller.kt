@@ -65,13 +65,7 @@ internal class DebianRootfsInstaller(context: Context) {
             if (archive.exists() && !archive.delete()) {
                 error("Tidak dapat membersihkan arsip rootfs lama")
             }
-            val connection = (URL(ROOTFS_URL).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 30_000
-                readTimeout = 120_000
-                instanceFollowRedirects = true
-                setRequestProperty("Accept-Encoding", "identity")
-            }
+            val connection = openRootfsDownloadConnection()
 
             try {
                 val response = connection.responseCode
@@ -125,6 +119,42 @@ internal class DebianRootfsInstaller(context: Context) {
                 archive.delete()
             }
         }
+
+    private fun openRootfsDownloadConnection(): HttpURLConnection {
+        val redirectCodes = setOf(
+            HttpURLConnection.HTTP_MOVED_PERM,
+            HttpURLConnection.HTTP_MOVED_TEMP,
+            HttpURLConnection.HTTP_SEE_OTHER,
+            307,
+            308,
+        )
+        var currentUrl = URL(ROOTFS_URL)
+        for (hop in 0..MAX_ROOTFS_REDIRECTS) {
+            DebianRootfsDownloadPolicy.validateFinalUrl(currentUrl)
+            val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 30_000
+                readTimeout = 120_000
+                instanceFollowRedirects = false
+                setRequestProperty("Accept-Encoding", "identity")
+            }
+            val response = try {
+                connection.responseCode
+            } catch (error: Exception) {
+                connection.disconnect()
+                throw error
+            }
+            if (response !in redirectCodes) return connection
+
+            val location = connection.getHeaderField("Location")
+            connection.disconnect()
+            check(hop < MAX_ROOTFS_REDIRECTS) {
+                "Terlalu banyak pengalihan unduhan rootfs"
+            }
+            currentUrl = DebianRootfsDownloadPolicy.resolveRedirectUrl(currentUrl, location.orEmpty())
+        }
+        error("Terlalu banyak pengalihan unduhan rootfs")
+    }
 
     suspend fun install(archive: File, expectedSha256: String): File = withContext(Dispatchers.IO) {
         require(expectedSha256.matches(Regex("[A-Fa-f0-9]{64}"))) {
@@ -357,6 +387,7 @@ internal class DebianRootfsInstaller(context: Context) {
     }
 
     private companion object {
+        const val MAX_ROOTFS_REDIRECTS = 5
         const val HELPER_ASSET = "runtime/cs-runtime-android-arm64"
         const val ROOTFS_URL = "https://github.com/vinzhy80/CS-NEXT-GEN/releases/download/cs-debian-trixie-arm64-v3/debian-trixie-arm64.tar.gz"
         const val ROOTFS_SHA256 = "b56d9329e26e55d03c0f771a0d82d78f634d5e45fb895d37a79d5a2bfa27a6c6"
