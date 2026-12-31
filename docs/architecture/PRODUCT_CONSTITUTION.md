@@ -109,7 +109,7 @@ These rules refine the UX principles above and take precedence over older naviga
 
 ## 8.2 Navigation and Concat adoption decision (2026-12-31)
 
-These decisions supersede the 2026-12-30 bottom-navigation description in section 8.1:
+These decisions clarify the single-drawer navigation rule in section 8.1 and explicitly prohibit reintroducing bottom navigation:
 
 - **Primary navigation moves to a collapsible left-side navigation drawer.** It is closed by default on narrow phones, opens from the left edge/menu control, supports a compact state where practical, and must not permanently consume the editing canvas on small screens. Do not retain the old bottom navigation as a second competing primary navigation.
 - The navigation hierarchy remains concise: Beranda, Workspace, Studio (contextual to the active Workspace/Conversation), Galeri, and Pengaturan. Conversation is opened from Beranda or its owning Workspace and is not a separate top-level destination. Research and Content Learning remain backend capabilities.
