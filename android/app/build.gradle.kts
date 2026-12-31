@@ -96,6 +96,8 @@ dependencies {
     implementation("androidx.media3:media3-effect:1.4.1")
     implementation("androidx.media3:media3-transformer:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
+    // UniFFI-generated Kotlin bindings for the Concat native editing engine.
+    implementation("net.java.dev.jna:jna:5.15.0@aar")
     implementation("androidx.compose.material:material-icons-extended")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
