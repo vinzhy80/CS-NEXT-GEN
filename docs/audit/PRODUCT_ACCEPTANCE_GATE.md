@@ -65,3 +65,7 @@ Current state: **BLOCKED**.
 - No claim of product readiness, final UI acceptance, live provider quota availability, or Concat production integration is made.
 
 The gate remains **BLOCKED**. Historical workflow records remain in the completion plan; this snapshot supersedes older evidence statements above the current source checkpoint.
+
+### Runtime integration correction — 2026-12-31
+
+The earlier historical note that fresh-install setup does not invoke `DebianRootfsInstaller` is superseded. Current `LinuxRuntimeManager.startSetup()` contains a Mika-native first-run path that downloads/verifies/installs the pinned rootfs when absent, extracts Studio core, launches the authenticated Node Bridge under Mika/PRoot, health-checks it and finalizes or rolls back rootfs activation. **This is source integration, not acceptance.** The pinned Debian v3 release asset is still not published because redistribution/source-offer and FFmpeg codec/patent review remain open; target-device download, install, launch, DNS/TLS, Bridge and recovery remain NOT VERIFIED. Do not publish the rootfs or mark these criteria complete until legal review and device evidence are available.
